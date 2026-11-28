@@ -13,12 +13,11 @@ Turns uncalibrated photos of a static scene into a metric 3D point cloud split i
 | `src/scenetiq/storage/` | Scene records (SQLite) and Reconstruction files |
 | `src/scenetiq/query/` | Query ranking, the Query parser, the spatial solver |
 | `src/scenetiq/pipeline/` | The Model Pipeline: `stages/` (DA3 → TSDF fusion → gravity alignment → SAM2 + MV3DIS → SigLIP2 + Qwen3-VL Captions) and `models/` (the resident models shared with Queries) |
-| `src/scenetiq/evaluation/`, `deployment/` | Scoring Queries against labels; the GPU runtime notebook's helpers |
+| `src/scenetiq/deployment/` | The GPU runtime notebook's helpers |
 | `src/scenetiq/config.py`, `server.py` | Every setting and its default; wiring the Ports into the app |
 | `frontend/` | React + Vite + TypeScript viewer |
 | `notebooks/` | Starts the backend on a GPU runtime |
-| `tests/` | `unit/` and `integration/` run on CPU; `stubs/` stands in for the models |
-| `evaluation/` | The Model Pipeline on a GPU, and how to score Queries against hand-labelled Instances |
+| `tests/` | `unit/` and `integration/` run on CPU; `smoke/` runs the Model Pipeline on a GPU; `stubs/` stands in for the models |
 | `GLOSSARY.md`, `docs/adr/` | Domain terms and design decisions |
 
 ## Local development

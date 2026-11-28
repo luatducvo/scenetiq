@@ -9,6 +9,7 @@ from scenetiq.pipeline.model_pipeline import ModelPipeline
 from .support import StageRecorder, configured_settings
 
 SMOKE_CAPTURE_ENV = "SCENETIQ_SMOKE_CAPTURE"
+SMOKE_DIR = Path(__file__).parent
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -20,9 +21,11 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         has_cuda = False
     if has_cuda:
         return
-    skip = pytest.mark.skip(reason="the evaluation suite needs a CUDA GPU and the gpu extra")
+    skip = pytest.mark.skip(reason="smoke tests need a CUDA GPU and the gpu extra")
+    # pytest passes every collected item here, so `pytest tests` must still run the CPU layers.
     for item in items:
-        item.add_marker(skip)
+        if item.path.is_relative_to(SMOKE_DIR):
+            item.add_marker(skip)
 
 
 @pytest.fixture(scope="session")

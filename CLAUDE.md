@@ -9,7 +9,7 @@ uv run pre-commit install         # once per clone: lint + ty on commit, pytest 
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
 uv run pytest                      # unit + integration, on CPU
-uv run pytest evaluation           # evaluation suite: the Model Pipeline (GPU runtime only)
+uv run pytest tests/smoke          # smoke tests: the Model Pipeline (GPU runtime only)
 npm --prefix frontend run lint && npm --prefix frontend run typecheck && npm --prefix frontend run build
 SCENETIQ_TOKEN=dev uv run uvicorn --factory tests.stubs.server:build_app --port 8001   # local backend on Stubs, no GPU
 ```
@@ -41,8 +41,8 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 
 ### Tests
 
-- Three layers (ADR 0008). **Unit**, `tests/unit/`: pure, model-free functions. **Integration**, `tests/integration/`: the HTTP API through TestClient, with the Stubs of `tests/stubs/` on a temp storage root; most behaviour is tested here. **Evaluation**, `evaluation/` at the root, outside `testpaths`: the Model Pipeline on a GPU, skipped as a whole without CUDA.
-- Model-loading code (DA3, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding, MV3DIS, `ModelPipeline.run`) is covered by the evaluation suite alone. Elsewhere stand it in only with the Stubs of `tests/stubs/`, at the integration layer. Constructing those classes is fine anywhere: models load on first use.
+- Three layers (ADR 0008). **Unit**, `tests/unit/`: pure, model-free functions. **Integration**, `tests/integration/`: the HTTP API through TestClient, with the Stubs of `tests/stubs/` on a temp storage root; most behaviour is tested here. **Smoke**, `tests/smoke/`, outside `testpaths`: the Model Pipeline on one Capture on a GPU, plausibility checks only, skipped as a whole without CUDA.
+- Model-loading code (DA3, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding, MV3DIS, `ModelPipeline.run`) is covered by the smoke tests alone. Elsewhere stand it in only with the Stubs of `tests/stubs/`, at the integration layer. Constructing those classes is fine anywhere: models load on first use.
 - `src/scenetiq/` never imports `tests`, and `scenetiq.server` always builds the models (ADR 0009): Stubs run only through `tests.stubs.server` or a test. A new Port gets its Stub in `tests/stubs/components.py`.
 - Shared test helpers live in a `helpers.py` or `support.py` next to the tests; a `conftest.py` holds fixtures only and is never imported.
 - Derive every expectation from hand-worked values, so a test checks the formula instead of restating it.
@@ -84,4 +84,4 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 
 ### Unverified
 
-Nothing has run end to end on a GPU. The ranking and spatial defaults named in ADR 0006 and ADR 0007, and DA3 from the fork on numpy 2 without xformers, are guesses until `pytest evaluation` and `python -m scenetiq.evaluation` say otherwise.
+Nothing has run end to end on a GPU. DA3 from the fork on numpy 2 without xformers is a guess until `uv run pytest tests/smoke` passes. The ranking and spatial defaults named in ADR 0006 and ADR 0007 are guesses that nothing measures: the smoke tests only check that results are plausible.

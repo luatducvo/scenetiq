@@ -97,8 +97,8 @@ select = [
 exclude = ["src/scenetiq/vendor", "notebooks", "frontend"]
 
 [tool.pytest.ini_options]
-# The evaluation suite (evaluation/) needs a CUDA GPU: run it with `uv run pytest evaluation`.
-testpaths = ["tests"]
+# The smoke tests (tests/smoke/) need a CUDA GPU: run them with `uv run pytest tests/smoke`.
+testpaths = ["tests/unit", "tests/integration"]
 
 [tool.ty.analysis]
 # GPU-only model stack from the gpu extra, imported lazily inside pipeline stages.
