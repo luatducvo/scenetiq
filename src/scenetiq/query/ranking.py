@@ -6,8 +6,6 @@ import numpy as np
 
 from scenetiq.domain.scene import Aspect, FloatArray, Instance
 
-QUERY_LOGGER = "scenetiq.query"
-
 
 class MissingEmbeddingsError(ValueError): ...
 

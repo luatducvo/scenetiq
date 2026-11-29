@@ -77,5 +77,5 @@ repos:
         name: openapi.json and api-schema.ts are current
         entry: bash -c 'uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api && git diff --exit-code -- frontend/openapi.json frontend/src/api-schema.ts'
         language: system
-        files: ^(src/scenetiq/(api/|config\.py|server\.py)|scripts/export_openapi\.py)
+        files: ^(src/scenetiq/(api/|config\.py|main\.py)|scripts/export_openapi\.py)
         pass_filenames: false

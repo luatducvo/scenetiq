@@ -13,7 +13,7 @@ _BATCH_SIZE = 32
 _MAX_LENGTH = 256
 
 
-class Qwen3TextEmbedder:
+class Qwen3Embedder:
     def __init__(self) -> None:
         self._model: Any = None
         self._tokenizer: Any = None

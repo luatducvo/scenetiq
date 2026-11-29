@@ -1,10 +1,11 @@
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
-from scenetiq.domain.scene import View
+from scenetiq.domain.scene import Camera, FloatArray, View
+from scenetiq.pipeline.cameras import w2c_to_c2w
 from scenetiq.pipeline.gpu_memory import free_gpu_memory
-from scenetiq.pipeline.stages.da3_adapters import camera_from_da3, confident_depth
 from scenetiq.pipeline.view_data import ViewData
 
 _MODEL_ID = "depth-anything/DA3NESTED-GIANT-LARGE-1.1"
@@ -51,10 +52,32 @@ class DA3Reconstructor:
         _, height, width = depth.shape
         min_conf = float(np.percentile(conf, _CONF_PERCENTILE))
         cameras = [
-            camera_from_da3(pred.extrinsics[i], pred.intrinsics[i], height=height, width=width)
+            _camera_from_da3(pred.extrinsics[i], pred.intrinsics[i], height=height, width=width)
             for i in range(len(views))
         ]
         filtered = np.stack(
-            [confident_depth(depth[i], conf[i], min_conf, _MAX_DEPTH) for i in range(len(views))]
+            [_confident_depth(depth[i], conf[i], min_conf, _MAX_DEPTH) for i in range(len(views))]
         )
         return ViewData(images=images, depth=filtered, cameras=cameras)
+
+
+def _camera_from_da3(
+    w2c: npt.ArrayLike, intrinsics: npt.ArrayLike, height: int, width: int
+) -> Camera:
+    return Camera(
+        cam_to_world=w2c_to_c2w(w2c),
+        intrinsics=np.asarray(intrinsics, dtype=np.float32),
+        width=width,
+        height=height,
+    )
+
+
+def _confident_depth(
+    depth: npt.ArrayLike, conf: npt.ArrayLike, min_conf: float, max_depth: float
+) -> FloatArray:
+    d = np.asarray(depth, dtype=np.float32)
+    c = np.asarray(conf, dtype=np.float32)
+    if d.shape != c.shape:
+        raise ValueError(f"depth shape {d.shape} != confidence shape {c.shape}")
+    keep = np.isfinite(d) & (d > 0) & (d <= max_depth) & (c >= min_conf)
+    return np.where(keep, d, 0.0).astype(np.float32)

@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from scenetiq.domain.scene import Stage
+
+
+class JobCancelledError(Exception): ...
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class JobEventKind(StrEnum):
+    STAGE = "stage"
+    NOTE = "note"
+
+
+@dataclass(frozen=True)
+class JobEvent:
+    at: str
+    kind: JobEventKind
+    stage: str | None
+    message: str
+
+
+class JobReporter(Protocol):
+    def stage(self, stage: Stage) -> None: ...
+
+    def checkpoint(self) -> None: ...
+
+    def note(self, message: str) -> None: ...

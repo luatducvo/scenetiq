@@ -1,5 +1,5 @@
+import contextlib
 import json
-import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -11,12 +11,8 @@ from scenetiq.domain.scene import Aspect, Camera, Caption, EmbeddedCaption, Floa
 from scenetiq.pipeline.stages.embedding import ViewPlans, crop_box, photo_pixels
 
 if TYPE_CHECKING:
-    from scenetiq.pipeline.models.qwen3_embedding import Qwen3TextEmbedder
-    from scenetiq.pipeline.models.qwen3_vl import QwenVLCaptioner
-
-CAPTIONING_LOGGER = "scenetiq.captioning"
-
-_logger = logging.getLogger(CAPTIONING_LOGGER)
+    from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
+    from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
 
 MAX_SYNONYMS = 3
 
@@ -145,7 +141,7 @@ def caption_instances(
     plans: ViewPlans,
     image_paths: Sequence[Path],
     cameras: Sequence[Camera],
-    captioner: "QwenVLCaptioner",
+    captioner: "Qwen3VL",
     checkpoint: Callable[[], None],
 ) -> dict[int, Caption]:
     chosen = {iid: plan[:_VIEWS_PER_INSTANCE] for iid, plan in plans.items() if plan}
@@ -167,18 +163,14 @@ def caption_instances(
         images = [crop for _, crop in sorted(ordered, key=lambda pair: pair[0])]
         checkpoint()
         reply = captioner.describe(images)
-        try:
+        # An unusable reply leaves the Instance without a Caption; it is still queryable.
+        with contextlib.suppress(UnusableReplyError):
             captions[iid] = parse_caption(reply)
-        except UnusableReplyError as exc:
-            _logger.info("captioning instance=%d no Caption: %s; reply=%.200r", iid, exc, reply)
-    _logger.info(
-        "captioning captioned=%d uncaptioned=%d", len(captions), len(plans) - len(captions)
-    )
     return captions
 
 
 def embed_descriptions(
-    captions: dict[int, Caption], encoder: "Qwen3TextEmbedder"
+    captions: dict[int, Caption], encoder: "Qwen3Embedder"
 ) -> dict[int, EmbeddedCaption]:
     owners = [(iid, aspect) for iid, c in captions.items() for aspect in c.descriptions()]
     embeddings = encoder.encode_documents([captions[iid].description(a) for iid, a in owners])

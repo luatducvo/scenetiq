@@ -17,4 +17,8 @@ bun install --cwd frontend
 bun run --cwd frontend dev
 ```
 
-The frontend needs a running backend to process Scenes. See `notebooks/` for GPU runtime setup.
+The frontend needs a running backend to process Scenes. The backend runs on a GPU machine with the `gpu` extra installed:
+
+```bash
+SCENETIQ_TOKEN=... uv run uvicorn --factory scenetiq.main:build_app
+```

@@ -9,11 +9,9 @@ from scenetiq.domain.scene import EmbeddedCaption, FloatArray, Instance
 def build_instances(
     points: FloatArray,
     instance_ids: npt.NDArray[np.int32],
-    embeddings: dict[int, FloatArray] | None = None,
-    captions: dict[int, EmbeddedCaption] | None = None,
+    embeddings: dict[int, FloatArray],
+    captions: dict[int, EmbeddedCaption],
 ) -> list[Instance]:
-    embeddings = embeddings or {}
-    captions = captions or {}
     instances: list[Instance] = []
     for iid in np.unique(instance_ids):
         if iid < 0:
@@ -32,9 +30,3 @@ def build_instances(
             )
         )
     return instances
-
-
-def l2_normalize(vector: npt.ArrayLike) -> FloatArray:
-    arr = np.asarray(vector, dtype=np.float32)
-    norm = float(np.linalg.norm(arr))
-    return arr if norm == 0.0 else (arr / norm).astype(np.float32)

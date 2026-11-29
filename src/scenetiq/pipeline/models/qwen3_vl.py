@@ -32,7 +32,7 @@ class _LoadedModel:
         return self.grammars[key]
 
 
-class QwenVLCaptioner:
+class Qwen3VL:
     def __init__(self) -> None:
         self._resident = ResidentModel(self._load)
 

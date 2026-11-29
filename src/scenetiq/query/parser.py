@@ -13,7 +13,7 @@ from scenetiq.domain.query import (
 from scenetiq.domain.scene import Aspect
 
 if TYPE_CHECKING:
-    from scenetiq.pipeline.models.qwen3_vl import QwenVLCaptioner
+    from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
 
 OBJECT_IDS = tuple("abcdefghijklmnopqrstuvwxyz"[:MAX_QUERY_OBJECTS])
 
@@ -223,7 +223,7 @@ def _constraint(item: object) -> Constraint:
 
 
 class VLMQueryParser:
-    def __init__(self, model: "QwenVLCaptioner") -> None:
+    def __init__(self, model: "Qwen3VL") -> None:
         self.model = model
 
     def parse(self, text: str) -> ParsedQuery:

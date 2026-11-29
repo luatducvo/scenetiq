@@ -19,7 +19,7 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 ## Every task
 
 - Name things with the `GLOSSARY.md` terms and steer clear of its *Avoid* list.
-- `docs/adr/` binds. When a change contradicts an ADR, name the ADR and wait for the owner's OK; then update or supersede it in the same change.
+- The source is the record of design decisions; there are no ADRs.
 - Import `torch`, `open3d`, `sam2`, `transformers`, `xgrammar` and `depth_anything_3` only inside functions, so the package imports on CPU.
 - The `ruff-pre-commit` and `ty-pre-commit` revs match the ruff and ty versions in `uv.lock`; move them together.
 - Comments are `#` lines that give a non-obvious *why*; write no docstrings (outside `src/scenetiq/vendor/`).
@@ -33,6 +33,6 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - [Queries](docs/agents/queries.md): Query ranking, the Query parser, Relations, stored embeddings.
 - [API](docs/agents/api.md): routes or their request and response models.
 - [Frontend](docs/agents/frontend.md): `frontend/` tooling and dependencies.
-- [Deployment](docs/agents/deployment.md): the notebook, `scenetiq.config` settings, logging.
+- [Settings](docs/agents/settings.md): `scenetiq.config`, `main.py`, logging.
 
-Skills: issues live in `.scratch/<feature>/` ([issue tracker](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md)); domain docs are `GLOSSARY.md` and `docs/adr/` ([domain](docs/agents/domain.md)).
+Skills: issues live in `.scratch/<feature>/` ([issue tracker](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md)); the domain doc is `GLOSSARY.md` ([domain](docs/agents/domain.md)).

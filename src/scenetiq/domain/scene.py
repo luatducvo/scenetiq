@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from scenetiq.domain.jobs import JobStatus
+
 FloatArray = npt.NDArray[np.float32]
 
 
@@ -90,3 +92,17 @@ class Reconstruction:
     instance_ids: npt.NDArray[np.int32]
     cameras: list[Camera] = field(default_factory=list)
     instances: list[Instance] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class SceneRecord:
+    scene_id: str
+    job_id: str
+    name: str
+    created_at: str
+    status: JobStatus
+    stage: str | None
+    error: str | None
+    started_at: str | None = None
+    finished_at: str | None = None
+    instance_count: int | None = None

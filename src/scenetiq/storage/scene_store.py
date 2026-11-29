@@ -4,12 +4,11 @@ import shutil
 import sqlite3
 import threading
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from enum import StrEnum
 from pathlib import Path
 
-from scenetiq.domain.scene import Reconstruction
+from scenetiq.domain.jobs import JobEvent, JobEventKind, JobStatus
+from scenetiq.domain.scene import Reconstruction, SceneRecord
 from scenetiq.storage.artifacts import save_reconstruction
 
 INTERRUPTED_REASON = "interrupted by restart"
@@ -17,41 +16,6 @@ _TEMP_SUFFIX = ".tmp"
 
 
 class UnknownCaptureError(LookupError): ...
-
-
-class JobStatus(StrEnum):
-    QUEUED = "queued"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-
-
-@dataclass(frozen=True)
-class SceneRecord:
-    scene_id: str
-    job_id: str
-    name: str
-    created_at: str
-    status: JobStatus
-    stage: str | None
-    error: str | None
-    started_at: str | None = None
-    finished_at: str | None = None
-    instance_count: int | None = None
-
-
-class JobEventKind(StrEnum):
-    STAGE = "stage"
-    NOTE = "note"
-
-
-@dataclass(frozen=True)
-class JobEvent:
-    at: str
-    kind: JobEventKind
-    stage: str | None
-    message: str
 
 
 _SCHEMA = """

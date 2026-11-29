@@ -1,4 +1,3 @@
-import logging
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -15,8 +14,6 @@ Float64Array = npt.NDArray[np.float64]
 
 CONVENTIONAL_UP = (0.0, -1.0, 0.0)
 
-ALIGNMENT_LOGGER = "scenetiq.alignment"
-
 _MAX_VIEWS = 12
 _CONSENSUS_ANGLE_DEG = 10.0
 _CONSENSUS_FRACTION = 0.5
@@ -26,8 +23,6 @@ _MIN_PLANE_FRACTION = 0.05
 _MAX_PLANE_ANGLE_DEG = 10.0
 _PLANE_MAX_POINTS = 200_000
 _PLANE_ITERATIONS = 1000
-
-_logger = logging.getLogger(ALIGNMENT_LOGGER)
 
 
 class GeoCalibUpEstimator:
@@ -150,20 +145,6 @@ def select_plane(
     return best
 
 
-def format_alignment_line(
-    method: str,
-    angle_deg: float,
-    views: int,
-    consensus: float,
-    plane_fraction: float | None = None,
-) -> str:
-    line = (
-        f"gravity-alignment method={method} angle={angle_deg:.1f}deg "
-        f"views={views} consensus={consensus:.2f}"
-    )
-    return line if plane_fraction is None else f"{line} plane={plane_fraction:.2f}"
-
-
 def gravity_align(
     geometry: FusedGeometry,
     view_data: ViewData,
@@ -184,7 +165,6 @@ def gravity_align(
     )
     consensus = find_up_consensus(world_ups, _CONSENSUS_ANGLE_DEG, _CONSENSUS_FRACTION)
     if consensus.direction is None:
-        _logger.info("%s", format_alignment_line("none", 0.0, len(chosen), consensus.fraction))
         return geometry, view_data, False
     plane = select_plane(
         find_planes(geometry.vertices),
@@ -193,15 +173,6 @@ def gravity_align(
         _MIN_PLANE_FRACTION,
     )
     up = consensus.direction if plane is None else plane.normal
-    cos_angle = float(np.clip(up @ np.array(CONVENTIONAL_UP), -1.0, 1.0))
-    line = format_alignment_line(
-        "geocalib" if plane is None else "plane",
-        float(np.rad2deg(np.arccos(cos_angle))),
-        len(chosen),
-        consensus.fraction,
-        None if plane is None else plane.fraction,
-    )
-    _logger.info("%s", line)
     return (*apply_rotation(geometry, view_data, rotation_between(up, CONVENTIONAL_UP)), True)
 
 

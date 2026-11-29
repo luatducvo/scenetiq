@@ -1,11 +1,9 @@
-import logging
 import threading
 from typing import Any
 
 import numpy as np
 
 from scenetiq.domain.scene import FloatArray
-from scenetiq.query.ranking import QUERY_LOGGER
 
 MAX_TEXT_TOKENS = 64
 
@@ -13,8 +11,6 @@ _MODEL_ID = "google/siglip2-giant-opt-patch16-384"
 _PROMPT = "This is a photo of {}."
 _PROMPT_MAX_WORDS = 4
 _BATCH_SIZE = 64
-
-_logger = logging.getLogger(QUERY_LOGGER)
 
 
 def siglip_query_text(text: str) -> str:
@@ -24,7 +20,7 @@ def siglip_query_text(text: str) -> str:
     return text.lower()
 
 
-class SigLIP2Encoder:
+class SigLIP2:
     def __init__(self) -> None:
         self._model: Any = None
         self._processor: Any = None
@@ -63,10 +59,6 @@ class SigLIP2Encoder:
 
         model, processor = self._load()
         query = siglip_query_text(text)
-        length = len(processor.tokenizer(query)["input_ids"])
-        if length > MAX_TEXT_TOKENS:
-            # The Caption channel still sees the whole Query; never log its text.
-            _logger.info("siglip query truncated to %d tokens (had %d)", MAX_TEXT_TOKENS, length)
         inputs = processor(
             text=[query],
             padding="max_length",

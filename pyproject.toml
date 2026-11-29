@@ -22,21 +22,20 @@ dependencies = [
   "scipy>=1.11",
   "uvicorn[standard]>=0.54",
 ]
-# GPU model stack of the Model Pipeline. `uv sync` does not select it; the GPU runtime installs it
-# from the exported lock (see CLAUDE.md, GPU stack). torch and torchvision come from the runtime.
+# GPU model stack of the Model Pipeline. `uv sync` does not select it; torch and torchvision come
+# from the GPU runtime (see docs/agents/dependencies.md).
 optional-dependencies.gpu = [
-  # Depth Anything 3 from our fork, which fixes its packaging (ADR 0001); the fork declares its
-  # dependencies. Code Apache-2.0; DA3NESTED-GIANT-LARGE-1.1 weights CC BY-NC 4.0, see ADR 0001.
+  # Depth Anything 3 from our fork, which fixes its packaging; the fork declares its dependencies.
   "depth-anything-3 @ git+https://github.com/luatducvo/Depth-Anything-3.git@879fcab51a72518a9249989e6dd352a9aac32f7d",
-  # GeoCalib for the Aligning stage (ADR 0005; code Apache-2.0, weights CC BY 4.0, fetched at run time)
+  # GeoCalib for the Aligning stage (weights fetched at run time)
   "geocalib @ git+https://github.com/cvg/GeoCalib.git@1dedb29f94fc11b896c5f572005978aeebccd67f",
   "open3d==0.20",
   # SAM2 from Meta's official repo (the PyPI "sam2" package is a third-party upload; do not use it)
   "sam-2 @ git+https://github.com/facebookresearch/sam2.git@2b90b9f5ceec907a1c18123530e92e794ad901a4",
   # Vendored MV3DIS
   "tqdm>=4.66",
-  # SigLIP2, Qwen3-VL-8B-Instruct and Qwen3-Embedding-0.6B (all Apache-2.0) via transformers;
-  # Qwen3-VL needs transformers >= 4.57 (ADR 0006)
+  # SigLIP2, Qwen3-VL-8B-Instruct and Qwen3-Embedding-0.6B via transformers;
+  # Qwen3-VL needs transformers >= 4.57
   "transformers==5.22.2",
   # JSON-schema constrained decoding for the Captioning stage (Apache-2.0).
   "xgrammar==0.2.8",
@@ -72,7 +71,6 @@ extend-exclude = [
   ".agents",
   ".claude",
   "frontend",
-  "notebooks",
   "src/scenetiq/vendor",
 ]
 lint.select = [
@@ -93,7 +91,7 @@ lint.select = [
 ignore-words-list = "queryin"
 
 [tool.ty]
-src.exclude = [ "src/scenetiq/vendor", "notebooks", "frontend" ]
+src.exclude = [ "src/scenetiq/vendor", "frontend" ]
 # GPU-only model stack from the gpu extra, imported lazily inside pipeline stages.
 analysis.allowed-unresolved-imports = [
   "open3d.**",
@@ -103,6 +101,4 @@ analysis.allowed-unresolved-imports = [
   "geocalib.**",
   "depth_anything_3.**",
   "xgrammar.**",
-  # Preinstalled in the GPU runtime's kernel; scenetiq.deployment.display imports it lazily.
-  "IPython.**",
 ]

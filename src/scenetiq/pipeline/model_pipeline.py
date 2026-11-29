@@ -1,12 +1,12 @@
 import numpy as np
 
-from scenetiq.domain.geometry import build_instances
-from scenetiq.domain.ports import JobReporter
+from scenetiq.domain.instances import build_instances
+from scenetiq.domain.jobs import JobReporter
 from scenetiq.domain.scene import Capture, Reconstruction, Stage
-from scenetiq.pipeline.gpu_memory import free_gpu_memory, report_merge_input, track_stage_memory
-from scenetiq.pipeline.models.qwen3_embedding import Qwen3TextEmbedder
-from scenetiq.pipeline.models.qwen3_vl import QwenVLCaptioner
-from scenetiq.pipeline.models.siglip2 import SigLIP2Encoder
+from scenetiq.pipeline.gpu_memory import free_gpu_memory
+from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
+from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
+from scenetiq.pipeline.models.siglip2 import SigLIP2
 from scenetiq.pipeline.stages.alignment import GeoCalibUpEstimator, gravity_align
 from scenetiq.pipeline.stages.captioning import caption_instances, embed_descriptions
 from scenetiq.pipeline.stages.embedding import embed_instances, plan_views
@@ -20,10 +20,7 @@ from scenetiq.pipeline.stages.superpoints import mesh_superpoints
 class ModelPipeline:
     # The three models are shared with the Query path, so the caller builds them once.
     def __init__(
-        self,
-        image_encoder: SigLIP2Encoder,
-        captioner: QwenVLCaptioner,
-        caption_encoder: Qwen3TextEmbedder,
+        self, image_encoder: SigLIP2, captioner: Qwen3VL, caption_encoder: Qwen3Embedder
     ) -> None:
         self.reconstructor = DA3Reconstructor()
         self.masker = SAM2Masker()
@@ -37,16 +34,14 @@ class ModelPipeline:
         free_gpu_memory()
 
         reporter.stage(Stage.RECONSTRUCTING)
-        with track_stage_memory(Stage.RECONSTRUCTING):
-            view_data = self.reconstructor.reconstruct(capture.views)
+        view_data = self.reconstructor.reconstruct(capture.views)
         reporter.note(f"Reconstructed {len(capture.views)} Views.")
 
         reporter.stage(Stage.FUSING)
         geometry = fuse(view_data)
 
         reporter.stage(Stage.ALIGNING)
-        with track_stage_memory(Stage.ALIGNING):
-            geometry, view_data, aligned = gravity_align(geometry, view_data, self.up_estimator)
+        geometry, view_data, aligned = gravity_align(geometry, view_data, self.up_estimator)
         if not aligned:
             reporter.note(
                 "The Scene could not be aligned to gravity: its Views did not agree on up, "
@@ -58,22 +53,17 @@ class ModelPipeline:
         primitive_ids = mesh_superpoints(points, geometry.triangles)
 
         reporter.stage(Stage.MASKING)
-        with track_stage_memory(Stage.MASKING):
-            view_masks = self.masker.masks_for(view_data, reporter.checkpoint)
+        view_masks = self.masker.masks_for(view_data, reporter.checkpoint)
 
         reporter.stage(Stage.MERGING)
-        report_merge_input(len(points), len(np.unique(primitive_ids)))
-        with track_stage_memory(Stage.MERGING):
-            instance_ids = merge_instances(points, primitive_ids, view_data, view_masks)
+        instance_ids = merge_instances(points, primitive_ids, view_data, view_masks)
         free_gpu_memory()
 
         reporter.stage(Stage.EMBEDDING)
-        with track_stage_memory(Stage.EMBEDDING):
-            # The fused points lie one TSDF voxel apart, which sizes the Instance masks.
-            plans = plan_views(points, instance_ids, view_data, VOXEL_SIZE)
-            embeddings = embed_instances(
-                plans, view_data, [v.path for v in capture.views], self.image_encoder
-            )
+        # The fused points lie one TSDF voxel apart, which sizes the Instance masks.
+        plans = plan_views(points, instance_ids, view_data, VOXEL_SIZE)
+        image_paths = [v.path for v in capture.views]
+        embeddings = embed_instances(plans, view_data, image_paths, self.image_encoder)
         # Instances no View sees well enough cannot be queried: drop them.
         merged = len(np.unique(instance_ids[instance_ids >= 0]))
         unseen = np.isin(instance_ids, list(embeddings), invert=True)
@@ -84,16 +74,15 @@ class ModelPipeline:
         )
 
         reporter.stage(Stage.CAPTIONING)
-        with track_stage_memory(Stage.CAPTIONING):
-            # The vision-language model stays on the GPU after the stage, also on failure.
-            captions = caption_instances(
-                {iid: plan for iid, plan in plans.items() if iid in embeddings},
-                [v.path for v in capture.views],
-                view_data.cameras,
-                self.captioner,
-                reporter.checkpoint,
-            )
-            caption_data = embed_descriptions(captions, self.caption_encoder)
+        # The vision-language model stays on the GPU after the stage, also on failure.
+        captions = caption_instances(
+            {iid: plan for iid, plan in plans.items() if iid in embeddings},
+            image_paths,
+            view_data.cameras,
+            self.captioner,
+            reporter.checkpoint,
+        )
+        caption_data = embed_descriptions(captions, self.caption_encoder)
         reporter.note(f"{len(captions)} of {len(embeddings)} Instances got a Caption.")
 
         return Reconstruction(
