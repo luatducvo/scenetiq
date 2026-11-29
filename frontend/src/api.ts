@@ -1,53 +1,30 @@
-/** Typed client for the SceneTIQ backend. */
+/** Typed client for the SceneTIQ backend; the types come from openapi.json (npm run generate:api). */
+import type { components } from './api-schema'
+
+type Schemas = components['schemas']
 
 export interface BackendConfig {
   url: string
   token: string
 }
 
-export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
-
+export type JobStatus = Schemas['JobStatus']
 /** When one Stage of a job started and ended (null while it runs); ISO 8601 UTC. */
-export interface StageTiming {
-  stage: string
-  started_at: string
-  finished_at: string | null
-}
-
+export type StageTiming = Schemas['StageOut']
 /** One line of a job's summary, with the Stage running when it was recorded. */
-export interface JobNote {
-  at: string
-  stage: string | null
-  message: string
-}
-
-export interface Job {
-  job_id: string
-  scene_id: string
-  status: JobStatus
-  stage: string | null
-  error: string | null
-  started_at: string | null
-  finished_at: string | null
-  /** Whether this unfinished job was asked to stop and has not yet. */
-  cancel_requested: boolean
-  /** Every Stage that started, in order. */
-  stages: StageTiming[]
-  notes: JobNote[]
-}
-
-export interface SceneSummary {
-  scene_id: string
-  job_id: string
-  name: string
-  created_at: string
-  status: JobStatus
-  /** When its job started and ended, ISO 8601 UTC; null until then. */
-  started_at: string | null
-  finished_at: string | null
-  /** How many Instances its Reconstruction has; null unless its job succeeded. */
-  instance_count: number | null
-}
+export type JobNote = Schemas['NoteOut']
+export type Job = Schemas['JobOut']
+export type SceneSummary = Schemas['SceneOut']
+/** The settings the frontend configures itself from (GET /options). */
+export type BackendOptions = Schemas['OptionsOut']
+export type InstanceInfo = Schemas['InstanceOut']
+/** An Instance a Match was measured against, and the phrase of the object it stands for. */
+export type AnchorInfo = Schemas['AnchorOut']
+/** One of the Instances returned for a Query, at most K (ADR 0006, ADR 0007). */
+export type MatchInfo = Schemas['MatchOut']
+/** A fixed side of an Instance that a Caption describes. */
+export type Aspect = Schemas['Aspect']
+export type QueryResult = Schemas['QueryOut']
 
 /** Raised for any non-2xx response, carrying the backend's reason. */
 export class ApiError extends Error {
@@ -95,7 +72,7 @@ export async function pingBackend(cfg: BackendConfig): Promise<BackendHealth> {
   const startedAt = performance.now()
   try {
     const resp = await request(cfg, '/health', { signal: AbortSignal.timeout(PING_TIMEOUT_MS) })
-    const body = (await resp.json()) as { job_running: boolean }
+    const body = (await resp.json()) as Schemas['HealthOut']
     return {
       state: 'online',
       latencyMs: Math.round(performance.now() - startedAt),
@@ -110,19 +87,6 @@ export async function pingBackend(cfg: BackendConfig): Promise<BackendHealth> {
     const timedOut = err instanceof DOMException && err.name === 'TimeoutError'
     return { state: 'offline', reason: timedOut ? 'no answer in time' : 'unreachable' }
   }
-}
-
-/** The settings the frontend configures itself from (GET /options). */
-export interface BackendOptions {
-  min_views: number
-  max_views: number
-  /** Photos are shrunk so that their long side is at most this many pixels (ADR 0004). */
-  upload_max_side: number
-  /** JPEG quality in (0, 1] that photos are re-encoded at. */
-  upload_jpeg_quality: number
-  /** How many Matches a Query returns when it does not ask, and at most. */
-  query_top_k: number
-  query_max_top_k: number
 }
 
 export async function getOptions(cfg: BackendConfig): Promise<BackendOptions> {
@@ -193,14 +157,14 @@ export async function createScene(
   name: string,
   images: File[],
   onProgress?: (progress: UploadProgress) => void,
-): Promise<{ scene_id: string; job_id: string }> {
+): Promise<Schemas['SceneCreatedOut']> {
   const { capture_id: captureId } = (await (
     await request(cfg, '/captures', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ view_count: images.length }),
+      body: JSON.stringify({ view_count: images.length } satisfies Schemas['CaptureIn']),
     })
-  ).json()) as { capture_id: string }
+  ).json()) as Schemas['CaptureOut']
 
   const bytesTotal = images.reduce((sum, img) => sum + img.size, 0)
   const startedAt = performance.now()
@@ -240,7 +204,7 @@ export async function createScene(
     await request(cfg, '/scenes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, capture_id: captureId }),
+      body: JSON.stringify({ name, capture_id: captureId } satisfies Schemas['SceneIn']),
     })
   ).json()
 }
@@ -267,56 +231,6 @@ export async function deleteScene(cfg: BackendConfig, sceneId: string): Promise<
   await request(cfg, `/scenes/${sceneId}`, { method: 'DELETE' })
 }
 
-export interface InstanceInfo {
-  instance_id: number
-  centroid: [number, number, number]
-  bbox_min: [number, number, number]
-  bbox_max: [number, number, number]
-  /** The Name of the Instance's Caption, or null when it has none (ADR 0006). */
-  name: string | null
-}
-
-/** An Instance a Match was measured against, and the phrase of the object it stands for. */
-export interface AnchorInfo {
-  instance_id: number
-  phrase: string
-}
-
-/** One of the Instances returned for a Query, at most K (ADR 0006, ADR 0007). */
-export interface MatchInfo {
-  instance_id: number
-  /**
-   * Fused value as a fraction of the best Match's, so the best Match scores 1, or the
-   * assignment score when Relations were applied; relative to this Query only.
-   */
-  score: number
-  image_score: number
-  /** Similarity of the best-matching Description, or null without a Caption. */
-  caption_score: number | null
-  /** The Aspect of that Description, or null without a Caption. */
-  caption_aspect: Aspect | null
-  /** The Anchors of the Match's assignment; empty when no Relation was applied. */
-  anchors: AnchorInfo[]
-}
-
-/** A fixed side of an Instance that a Caption describes. */
-export type Aspect = 'identity' | 'appearance' | 'material' | 'use'
-
-export interface QueryResult {
-  matches: MatchInfo[]
-  /** Whether the Query's Relations decided the Matches. */
-  relations_applied: boolean
-  /**
-   * Whether the parsed Query had a Relation. Stated but not applied means no set of
-   * Instances could satisfy the Relations, and the Query was matched as plain text.
-   */
-  relations_stated: boolean
-  /** The parts of the Query no Relation can express, as the parser quoted them; never applied. */
-  unsupported: string[]
-  /** Whether the parser could not read the Query, which was then matched as plain text. */
-  parse_failed: boolean
-}
-
 /** Per-point Instance ids (-1 = none), in the same order as the point cloud. */
 export async function getInstanceIds(cfg: BackendConfig, sceneId: string): Promise<Int32Array> {
   const buf = await (await request(cfg, `/scenes/${sceneId}/instance-ids`)).arrayBuffer()
@@ -338,7 +252,9 @@ export async function queryScene(
     await request(cfg, `/scenes/${sceneId}/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(topK === undefined ? { text } : { text, top_k: topK }),
+      body: JSON.stringify(
+        (topK === undefined ? { text } : { text, top_k: topK }) satisfies Schemas['QueryIn'],
+      ),
     })
   ).json()
 }

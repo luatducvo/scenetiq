@@ -20,4 +20,4 @@ A plain Query is ranked by the parser's English phrase and Aspects when it names
 - Scores are relative to one Query and one Scene; with two or three Instances standardization is coarse.
 - A Query waits for one Qwen3-VL generation (the parser), and the three Query models stay resident.
 - Stored Scenes keep the embeddings of the models that built them.
-- `query_score_ratio`, `negative_query_threshold`, `masked_weight`, `background_dim` and the splat radius are unvalidated guesses; `python -m scenetiq.evaluation` measures them against hand-labelled Queries.
+- `query_score_ratio`, `negative_query_threshold`, `masked_weight`, `background_dim` and the splat radius are unvalidated guesses, and nothing measures them.

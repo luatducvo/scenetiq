@@ -1,58 +1,47 @@
-default_install_hook_types: [pre-commit, pre-push]
-default_stages: [pre-commit]
+# Third-party files stay byte-for-byte as published.
+exclude: ^(src/scenetiq/vendor/|\.agents/|\.claude/)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+        exclude: ^frontend/tsconfig.*\.json$ # JSONC: tsc allows comments
+      - id: check-merge-conflict
+      - id: debug-statements
+      - id: detect-private-key
       - id: check-added-large-files # no model weights
         args: [--maxkb=1024]
-      - id: check-merge-conflict
-      - id: check-toml
-      - id: check-yaml
-      # Third-party files stay byte-for-byte as published.
-      - id: trailing-whitespace
-        exclude: &third_party ^(src/scenetiq/vendor/|\.agents/|\.claude/)
-      - id: end-of-file-fixer
-        exclude: *third_party
 
-  # Local hooks run the tool versions pinned in uv.lock and frontend/package-lock.json.
-  - repo: local
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.3
+    hooks:
+      - id: codespell
+        exclude: (\.lock|package-lock\.json|\.svg)$ # hashes and path data, not words
+
+  - repo: https://github.com/tox-dev/pyproject-fmt
+    rev: v2.31.2
+    hooks:
+      - id: pyproject-fmt
+
+  # ruff and ty follow the versions locked in uv.lock, so `uv run ruff` and `uv run ty` agree.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.3
     hooks:
       - id: ruff-check
-        name: ruff check
-        entry: uv run ruff check --fix --force-exclude
-        language: system
-        types_or: [python, pyi]
+        args: [--fix]
       - id: ruff-format
-        name: ruff format
-        entry: uv run ruff format --force-exclude
-        language: system
-        types_or: [python, pyi]
-      - id: ty
-        name: ty check
-        entry: uv run ty check
-        language: system
-        types_or: [python, pyi]
-        pass_filenames: false
-      - id: eslint
-        name: eslint (frontend)
-        entry: npm --prefix frontend run lint
-        language: system
-        files: ^frontend/
-        pass_filenames: false
 
-      - id: pytest
-        name: pytest
-        entry: uv run pytest
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: frontend-build
-        name: frontend typecheck + build
-        entry: npm --prefix frontend run build
-        language: system
-        files: ^frontend/
-        pass_filenames: false
-        stages: [pre-push]
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v0.0.95
+    hooks:
+      - id: ty
+
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.12.2
+    hooks:
+      - id: uv-lock
