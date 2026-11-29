@@ -30,6 +30,6 @@ If the concept you need isn't in the glossary yet, that's a signal: either you'r
 
 ## Flag ADR conflicts
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+If your output contradicts an existing ADR, name the ADR and wait for the owner's OK before updating or superseding it:
 
 > _Contradicts ADR-0005 (up is −Y), but worth reopening because…_
