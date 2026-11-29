@@ -259,7 +259,6 @@ def run_spatial_query(
         else _CANDIDATES_PER_OBJECT
         for o in parsed.objects
     }
-    # Objects that read the same are ranked once, to the deepest shortlist any of them needs.
     first: dict[tuple[str, tuple[Aspect, ...]], QueryObject] = {}
     depth: dict[tuple[str, tuple[Aspect, ...]], int] = {}
     for o in parsed.objects:

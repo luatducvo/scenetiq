@@ -129,7 +129,6 @@ export function UploadForm({ config, onStarted, onCancel }: Props) {
         {countError && <div className="banner warning-banner">{countError}</div>}
 
         <form onSubmit={handleSubmit} className="new-scene-layout">
-          {/* Left card: Upload form */}
           <div className="new-scene-card">
             <div className="form-field">
               <label htmlFor="scene-name" className="field-label">
@@ -223,7 +222,6 @@ export function UploadForm({ config, onStarted, onCancel }: Props) {
             )}
           </div>
 
-          {/* Right column: Tips & What happens next */}
           <div className="new-scene-sidebar">
             <div className="tips-card">
               <div className="tips-header">

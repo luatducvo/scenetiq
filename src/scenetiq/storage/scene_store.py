@@ -41,7 +41,6 @@ CREATE TABLE IF NOT EXISTS job_events (
 );
 """
 
-# Columns added after the first schema, so that an older database can be brought up to date.
 _ADDED_SCENE_COLUMNS = {
     "started_at": "TEXT",
     "finished_at": "TEXT",
@@ -272,7 +271,7 @@ class SceneStore:
 
 def _view_paths(directory: Path) -> list[Path]:
     views = (p for p in directory.iterdir() if p.suffix != _TEMP_SUFFIX)
-    return sorted(views, key=lambda p: int(p.stem))  # by name, View 10000 would precede 9999
+    return sorted(views, key=lambda p: int(p.stem))
 
 
 def _record(row: sqlite3.Row) -> SceneRecord:

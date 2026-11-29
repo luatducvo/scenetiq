@@ -42,7 +42,6 @@ export function SceneCard({ scene, onOpen, onOpenJob, onDelete, onCancel }: Scen
     }
   }
 
-  // Meta line formatting
   const metaParts: string[] = []
   if (scene.instance_count != null) {
     metaParts.push(`${scene.instance_count} objects`)

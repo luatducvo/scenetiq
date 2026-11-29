@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from scenetiq.domain.jobs import JobStatus
 from scenetiq.domain.scene import Aspect
 
-ID_PATTERN = "^[0-9a-f]{32}$"  # capture ids become directory names, so never accept a path
+ID_PATTERN = "^[0-9a-f]{32}$"
 BINARY_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
         "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}

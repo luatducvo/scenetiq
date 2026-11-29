@@ -25,7 +25,6 @@ class Qwen3Embedder:
                 import torch
                 from transformers import AutoModel, AutoTokenizer
 
-                # Left padding puts every sequence's last token in the last column.
                 self._tokenizer = AutoTokenizer.from_pretrained(_MODEL_ID, padding_side="left")
                 model = AutoModel.from_pretrained(_MODEL_ID, dtype=torch.bfloat16)
                 self._model = model.to("cuda").eval()

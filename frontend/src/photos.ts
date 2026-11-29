@@ -1,15 +1,6 @@
-/**
- * Prepare photos in the browser before upload (ADR 0004): apply the EXIF orientation,
- * shrink to a maximum long side, and re-encode as JPEG, which drops every metadata field.
- */
-
-/** A photo ready to upload, with a small preview. */
 export interface PreparedPhoto {
-  /** Unique within one selection, for React keys and removal. */
   id: string
-  /** The prepared JPEG, named like the original with a `.jpg` extension. */
   file: File
-  /** Object URL of a small JPEG preview; revoke it with {@link releasePhoto}. */
   thumbUrl: string
   originalBytes: number
   width: number
@@ -17,16 +8,12 @@ export interface PreparedPhoto {
 }
 
 export interface PrepareOptions {
-  /** Longest side in pixels; a smaller photo keeps its size. */
   maxSide: number
-  /** JPEG quality in (0, 1]. */
   quality: number
 }
 
 export interface PrepareResult {
-  /** The prepared photos, in the order of the input files. */
   photos: PreparedPhoto[]
-  /** Names of the files the browser could not decode. */
   failed: string[]
 }
 
@@ -34,7 +21,6 @@ const THUMB_SIDE = 160
 const THUMB_QUALITY = 0.7
 const CONCURRENCY = 3
 
-/** The size of a `width` x `height` image scaled to fit `maxSide`, never enlarged. */
 export function fitWithin(width: number, height: number, maxSide: number): [number, number] {
   const scale = Math.min(1, maxSide / Math.max(width, height))
   return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))]
@@ -51,7 +37,6 @@ function encode(
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return Promise.reject(new Error('no 2D canvas'))
-  // JPEG has no alpha: a transparent PNG would otherwise turn black.
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, width, height)
   ctx.imageSmoothingQuality = 'high'
@@ -70,9 +55,7 @@ function jpegName(name: string): string {
   return `${dot > 0 ? name.slice(0, dot) : name}.jpg`
 }
 
-/** Orient, shrink and re-encode one photo. Rejects when the browser cannot decode it. */
 export async function preparePhoto(file: File, opts: PrepareOptions): Promise<PreparedPhoto> {
-  // `from-image` applies the EXIF orientation to the pixels.
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
     const [width, height] = fitWithin(bitmap.width, bitmap.height, opts.maxSide)
@@ -94,11 +77,6 @@ export async function preparePhoto(file: File, opts: PrepareOptions): Promise<Pr
   }
 }
 
-/**
- * Prepare every file, a few at a time, keeping their order.
- *
- * @param onProgress Called after each file with how many are done.
- */
 export async function preparePhotos(
   files: File[],
   opts: PrepareOptions,
@@ -126,12 +104,10 @@ export async function preparePhotos(
   return { photos: results.filter((p): p is PreparedPhoto => p !== null), failed }
 }
 
-/** Free a photo's preview. */
 export function releasePhoto(photo: PreparedPhoto): void {
   URL.revokeObjectURL(photo.thumbUrl)
 }
 
-/** A byte count as "840 KB" or "3.2 MB". */
 export function formatBytes(bytes: number): string {
   return bytes < 1e6 ? `${Math.round(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`
 }

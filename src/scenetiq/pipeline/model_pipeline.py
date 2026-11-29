@@ -18,7 +18,6 @@ from scenetiq.pipeline.stages.superpoints import mesh_superpoints
 
 
 class ModelPipeline:
-    # The three models are shared with the Query path, so the caller builds them once.
     def __init__(
         self, image_encoder: SigLIP2, captioner: Qwen3VL, caption_encoder: Qwen3Embedder
     ) -> None:
@@ -30,7 +29,6 @@ class ModelPipeline:
         self.caption_encoder = caption_encoder
 
     def run(self, capture: Capture, reporter: JobReporter) -> Reconstruction:
-        # A job that ran out of memory could only be collected after its exception was handled.
         free_gpu_memory()
 
         reporter.stage(Stage.RECONSTRUCTING)
@@ -60,11 +58,9 @@ class ModelPipeline:
         free_gpu_memory()
 
         reporter.stage(Stage.EMBEDDING)
-        # The fused points lie one TSDF voxel apart, which sizes the Instance masks.
         plans = plan_views(points, instance_ids, view_data, VOXEL_SIZE)
         image_paths = [v.path for v in capture.views]
         embeddings = embed_instances(plans, view_data, image_paths, self.image_encoder)
-        # Instances no View sees well enough cannot be queried: drop them.
         merged = len(np.unique(instance_ids[instance_ids >= 0]))
         unseen = np.isin(instance_ids, list(embeddings), invert=True)
         instance_ids = np.where(unseen, -1, instance_ids).astype(np.int32)
@@ -74,7 +70,6 @@ class ModelPipeline:
         )
 
         reporter.stage(Stage.CAPTIONING)
-        # The vision-language model stays on the GPU after the stage, also on failure.
         captions = caption_instances(
             {iid: plan for iid, plan in plans.items() if iid in embeddings},
             image_paths,

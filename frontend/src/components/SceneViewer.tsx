@@ -52,11 +52,10 @@ function writePointScale(value: number): void {
   try {
     window.localStorage.setItem(POINT_SCALE_KEY, String(value))
   } catch {
-    /* ignore */
+    return
   }
 }
 
-/** Which Instances hover may name: the given ids, or every Instance when null. */
 interface HoverMode {
   shown: Set<number> | null
 }
@@ -78,7 +77,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
   const [showNames, setShowNames] = useState(false)
   const [pointScale, setPointScale] = useState(readPointScale)
   const [showDisplayOptions, setShowDisplayOptions] = useState(false)
-  /** The point under the pointer, and the hover mode it was picked in (see `hoverable`). */
   const [hovered, setHovered] = useState<{ hit: PointHit; mode: HoverMode } | null>(null)
 
   useEffect(() => {
@@ -148,11 +146,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
     scene.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   }, [scene, result, showNames, named])
 
-  /**
-   * Which Instances may be named on hover: every one in the Names view, only the Matched
-   * ones while a Query result is shown, and none otherwise. A new object on every change,
-   * so a point picked in an earlier mode is never named in a later one.
-   */
   const hoverable = useMemo<HoverMode | undefined>(() => {
     if (result) return { shown: new Set(result.matches.map((m) => m.instance_id)) }
     return showNames ? { shown: null } : undefined
@@ -227,9 +220,7 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
         </div>
       )}
 
-      {/* Floating UI Overlays */}
       <div className="viewer-ui-overlay">
-        {/* Top-left: Scene Chip matching Figma node 10:204 */}
         <div className="scene-chip" onClick={onBack} role="button" tabIndex={0}>
           <div className="scene-chip-brand">
             <img src={markSvg} alt="SceneTIQ" width={28} height={28} />
@@ -248,7 +239,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           </div>
         </div>
 
-        {/* Top-center: Search Bar matching Figma node 10:153 / 10:161 */}
         <div className="search-bar-container">
           <form className="viewer-search-bar" onSubmit={handleSearchSubmit}>
             <div className="search-bar-icon">
@@ -281,7 +271,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
             </button>
           </form>
 
-          {/* Suggestions chips below search bar matching Figma node 10:238 */}
           {!result && (
             <div className="suggestions-row">
               <span className="suggestions-try">Try</span>
@@ -314,7 +303,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           )}
         </div>
 
-        {/* Top-right: Tools buttons matching Figma node 10:225 */}
         <div className="viewer-tools">
           <button
             type="button"
@@ -336,7 +324,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           )}
         </div>
 
-        {/* Display Options panel matching Figma node 10:246 */}
         {showDisplayOptions && (
           <div className="display-options-panel">
             <h3 className="display-options-title">Display</h3>
@@ -375,7 +362,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           </div>
         )}
 
-        {/* Bottom-right: heatmap key for a Query result */}
         {result && result.matches.length > 0 && (
           <div className="heatmap-legend" aria-label="Match colours, best to lower">
             <span className="heatmap-legend-text">Best</span>
@@ -384,7 +370,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           </div>
         )}
 
-        {/* Bottom-center: Controls Hint matching Figma node 10:270 */}
         <div className="controls-hint">
           <span>Drag to turn</span>
           <span>·</span>
@@ -393,7 +378,6 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           <span>Right-drag to move</span>
         </div>
 
-        {/* Global errors or loading indicator */}
         {error && <div className="viewer-error-banner">{error}</div>}
         {queryError && <div className="viewer-error-banner">{queryError}</div>}
         {!scene && !error && (

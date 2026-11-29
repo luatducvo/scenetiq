@@ -79,7 +79,6 @@ class JobRunner:
         try:
             store.start_job(record.job_id)
             reconstruction = self._pipeline.run(capture, reporter)
-            # A cancellation during the last Stage still wins; once saving starts, it cannot.
             reporter.checkpoint()
             store.save_reconstruction(record.scene_id, reconstruction)
             outcome, error = JobStatus.SUCCEEDED, None
@@ -89,8 +88,6 @@ class JobRunner:
         except Exception as exc:
             error = str(exc) or repr(exc)
         finally:
-            # A client that sees the final status may start the next job at once: free the
-            # slot first, and publish the status last.
             self.release()
             store.finish_job(record.job_id, outcome, error=error)
 

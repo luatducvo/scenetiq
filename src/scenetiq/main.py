@@ -18,9 +18,8 @@ def build_models() -> Models:
     from scenetiq.pipeline.models.siglip2 import SigLIP2
     from scenetiq.query.parser import VLMQueryParser
 
-    siglip = SigLIP2()  # one model for Instance crops and Query text
-    embedder = Qwen3Embedder()  # Descriptions, Queries
-    # One vision-language model for Captioning and the Query parser; it stays loaded.
+    siglip = SigLIP2()
+    embedder = Qwen3Embedder()
     qwen_vl = Qwen3VL()
     pipeline = ModelPipeline(siglip, qwen_vl, embedder)
     return Models(pipeline, siglip, embedder, VLMQueryParser(qwen_vl))

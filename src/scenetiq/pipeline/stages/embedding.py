@@ -65,7 +65,6 @@ def instance_mask(
 ) -> npt.NDArray[np.bool_]:
     left, right = np.clip(u - radius, 0, width), np.clip(u + radius + 1, 0, width)
     top, bottom = np.clip(v - radius, 0, height), np.clip(v + radius + 1, 0, height)
-    # Mark each square's corners, then sum along both axes: the count of squares per pixel.
     corners = np.zeros((height + 1, width + 1), dtype=np.int32)
     np.add.at(corners, (top, left), 1)
     np.add.at(corners, (top, right), -1)

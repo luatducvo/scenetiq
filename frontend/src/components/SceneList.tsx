@@ -95,7 +95,6 @@ export function SceneList({ config, onOpen, onOpenJob, onNewScene }: Props) {
             />
           ))}
 
-          {/* New scene tile matching Figma node 8:172 */}
           <div className="new-scene-tile" onClick={onNewScene} role="button" tabIndex={0}>
             <div className="new-scene-tile-icon-wrap">
               <img src={iconPlusLargeSvg} alt="" width={24} height={24} />

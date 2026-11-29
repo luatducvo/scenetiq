@@ -163,7 +163,6 @@ def caption_instances(
         images = [crop for _, crop in sorted(ordered, key=lambda pair: pair[0])]
         checkpoint()
         reply = captioner.describe(images)
-        # An unusable reply leaves the Instance without a Caption; it is still queryable.
         with contextlib.suppress(UnusableReplyError):
             captions[iid] = parse_caption(reply)
     return captions

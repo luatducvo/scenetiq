@@ -36,7 +36,6 @@ def answer_query(
     caption_encoder: Qwen3Embedder,
     parser: VLMQueryParser,
 ) -> Answer:
-    # A Scene where no Instance got a Caption has no Caption ranking: skip encoding.
     captioned = any(inst.caption_embeddings for inst in instances)
 
     def rank(wanted: QueryObject, top_k: int | None, score_ratio: float | None) -> list[Match]:
@@ -50,7 +49,6 @@ def answer_query(
             phrase=wanted.phrase,
         )
 
-    # Only a parse failure the parser reports falls back; any other exception is a bug.
     parsed: ParsedQuery | None = None
     with contextlib.suppress(QueryParseError):
         parsed = parser.parse(text)
@@ -58,7 +56,7 @@ def answer_query(
     if parsed is not None and parsed.constraints:
         matches = run_spatial_query(instances, parsed, lambda o, k: rank(o, k, None), top_k)
     relations_applied = matches is not None
-    if matches is None:  # no Relation, no valid assignment or no parse: plain Query
+    if matches is None:
         matches = rank(_plain_object(text, parsed), top_k, _QUERY_SCORE_RATIO)
     return Answer(
         matches=matches,

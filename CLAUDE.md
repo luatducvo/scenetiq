@@ -1,7 +1,5 @@
 SceneTIQ turns uncalibrated photos into a 3D Reconstruction split into Instances that free-text Queries can find; the GPU backend runs on a GPU runtime, the React viewer runs in the browser.
 
-Python 3.13 on **uv**; `frontend/` is React + Vite + TS on **Bun** (no Node or npm). Nothing has run end to end on a GPU yet.
-
 ## Commands
 
 ```bash
@@ -22,7 +20,7 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - The source is the record of design decisions; there are no ADRs.
 - Import `torch`, `open3d`, `sam2`, `transformers`, `xgrammar` and `depth_anything_3` only inside functions, so the package imports on CPU.
 - The `ruff-pre-commit` and `ty-pre-commit` revs match the ruff and ty versions in `uv.lock`; move them together.
-- Comments are `#` lines that give a non-obvious *why*; write no docstrings (outside `src/scenetiq/vendor/`).
+- Write no comments and no docstrings (Python `#` and docstrings, TypeScript `//`, `/* */` and JSDoc, CSS `/* */`); only `src/scenetiq/vendor/` and the generated `frontend/src/api-schema.ts` keep theirs.
 - Done means: every check above passes (frontend ones when `frontend/` changed), and any new non-obvious constraint is recorded in this file (never what the code already says).
 
 ## Before working in an area, read its file

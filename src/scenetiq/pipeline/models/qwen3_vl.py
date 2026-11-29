@@ -44,8 +44,6 @@ class Qwen3VL:
         model = AutoModelForImageTextToText.from_pretrained(_MODEL_ID, dtype=torch.bfloat16)
         model = model.to("cuda").eval()
         processor = AutoProcessor.from_pretrained(_MODEL_ID)
-        # The mask must cover every logit, so size it by the output layer, which is
-        # padded beyond the tokenizer's vocabulary.
         vocab_size = model.get_output_embeddings().weight.shape[0]
         info = xgrammar.TokenizerInfo.from_huggingface(processor.tokenizer, vocab_size=vocab_size)
         return _LoadedModel(model, processor, xgrammar.GrammarCompiler(info))
@@ -69,7 +67,6 @@ class Qwen3VL:
                     **inputs,
                     max_new_tokens=max_new_tokens,
                     do_sample=False,
-                    # A processor keeps its matcher state, so it serves one generate call only.
                     logits_processor=[LogitsProcessor(loaded.grammar(schema))],
                 )
             reply = generated[:, inputs["input_ids"].shape[1] :]

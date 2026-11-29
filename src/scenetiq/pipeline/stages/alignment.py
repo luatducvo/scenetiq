@@ -44,7 +44,6 @@ class GeoCalibUpEstimator:
             tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255.0
             priors = {"focal": torch.tensor(float(focals[i]), device="cuda")}
             result = model.calibrate(tensor.to("cuda"), priors=priors)
-            # Despite the name, this vector is (0, -1, 0) for a level camera: it points up.
             ups.append(result["gravity"].vec3d.reshape(3).cpu().numpy())
         return np.stack(ups).astype(np.float32)
 
@@ -105,7 +104,6 @@ def find_planes(points: FloatArray) -> list[PlaneCandidate]:
         rng = np.random.default_rng(0)
         remaining = rng.choice(remaining, _PLANE_MAX_POINTS, replace=False, axis=0)
     total = len(remaining)
-    # A smaller remainder could not hold a plane that qualifies.
     smallest = max(3, math.ceil(_MIN_PLANE_FRACTION * total))
     candidates: list[PlaneCandidate] = []
     for _ in range(_MAX_PLANES):

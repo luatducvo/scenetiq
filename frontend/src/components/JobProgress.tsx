@@ -123,7 +123,6 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
     }
   }
 
-  // Determine current active pipeline step
   const currentBackendStage = job?.stage ?? ''
   let activeStepIndex = 0
   for (let i = 0; i < PIPELINE_STEPS.length; i++) {
@@ -191,14 +190,12 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
             </div>
           </div>
 
-          {/* Steps List matching Figma */}
           <div className="processing-steps-list">
             {PIPELINE_STEPS.map((step, idx) => {
               const isCompleted = idx < activeStepIndex
               const isCurrent = idx === activeStepIndex && running
               const isPending = idx > activeStepIndex
 
-              // Find step duration from backend stages
               let stepDuration = ''
               for (const stageName of step.backendStages) {
                 const s = timings.get(stageName)

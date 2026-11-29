@@ -22,7 +22,7 @@ def fuse(view_data: ViewData) -> FusedGeometry:
         block_count=_INITIAL_BLOCK_COUNT,
         device=device,
     )
-    depth_max = float(view_data.depth.max()) + 1.0  # Open3D requires one; this cuts nothing.
+    depth_max = float(view_data.depth.max()) + 1.0
     tsdf_args = {
         "depth_scale": 1.0,
         "depth_max": depth_max,
@@ -36,7 +36,6 @@ def fuse(view_data: ViewData) -> FusedGeometry:
         try:
             blocks = grid.compute_unique_block_coordinates(depth, intrinsics, w2c, **tsdf_args)
         except RuntimeError as exc:
-            # Open3D samples every 4th pixel and raises when none of them has depth.
             if "No block is touched" not in str(exc):
                 raise
             continue
@@ -47,7 +46,6 @@ def fuse(view_data: ViewData) -> FusedGeometry:
     if not integrated:
         raise RuntimeError("TSDF fusion produced an empty mesh; no View has reliable depth")
 
-    # Threshold 0 keeps every observed voxel; the default of 3 would need three observations.
     mesh = grid.extract_triangle_mesh(weight_threshold=0.0).to_legacy()
     mesh.remove_duplicated_vertices()
     mesh.remove_unreferenced_vertices()

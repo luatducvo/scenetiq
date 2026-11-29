@@ -46,7 +46,6 @@ def cancel_job(store: StoreDep, runner: RunnerDep, job_id: str) -> CancelOut:
 
 def _stage_timings(events: list[JobEvent], finished_at: str | None) -> list[StageOut]:
     starts = [e for e in events if e.kind is JobEventKind.STAGE and e.stage is not None]
-    # A Stage ends when the next one starts; the last one when the job ends.
     ends = [e.at for e in starts[1:]] + [finished_at][: len(starts)]
     return [
         StageOut(stage=e.stage or "", started_at=e.at, finished_at=end)

@@ -1,4 +1,3 @@
-/** Typed client for the SceneTIQ backend; the types come from openapi.json (bun run generate:api). */
 import type { components } from './api-schema'
 
 type Schemas = components['schemas']
@@ -9,24 +8,17 @@ export interface BackendConfig {
 }
 
 export type JobStatus = Schemas['JobStatus']
-/** When one Stage of a job started and ended (null while it runs); ISO 8601 UTC. */
 export type StageTiming = Schemas['StageOut']
-/** One line of a job's summary, with the Stage running when it was recorded. */
 export type JobNote = Schemas['NoteOut']
 export type Job = Schemas['JobOut']
 export type SceneSummary = Schemas['SceneOut']
-/** The settings the frontend configures itself from (GET /options). */
 export type BackendOptions = Schemas['OptionsOut']
 export type InstanceInfo = Schemas['InstanceOut']
-/** An Instance a Match was measured against, and the phrase of the object it stands for. */
 export type AnchorInfo = Schemas['AnchorOut']
-/** One of the Instances returned for a Query, at most K (ADR 0006, ADR 0007). */
 export type MatchInfo = Schemas['MatchOut']
-/** A fixed side of an Instance that a Caption describes. */
 export type Aspect = Schemas['Aspect']
 export type QueryResult = Schemas['QueryOut']
 
-/** Raised for any non-2xx response, carrying the backend's reason. */
 export class ApiError extends Error {
   readonly status: number
 
@@ -47,13 +39,8 @@ async function request(
     headers: { ...(init.headers ?? {}), Authorization: `Bearer ${cfg.token}` },
   })
   if (!resp.ok) {
-    let detail = resp.statusText
-    try {
-      const body = await resp.json()
-      if (typeof body.detail === 'string') detail = body.detail
-    } catch {
-      /* not JSON */
-    }
+    const body = await resp.json().catch(() => null)
+    const detail = typeof body?.detail === 'string' ? body.detail : resp.statusText
     throw new ApiError(resp.status, detail)
   }
   return resp
@@ -66,12 +53,6 @@ export type BackendHealth =
   | { state: 'unauthorized' }
   | { state: 'offline'; reason: string }
 
-/**
- * Ping the backend; never throws.
- *
- * A stopped tunnel gets a Cloudflare error page without CORS headers, which the
- * browser reports as a network error, so that case has no HTTP status to show.
- */
 export async function pingBackend(cfg: BackendConfig): Promise<BackendHealth> {
   const startedAt = performance.now()
   try {
@@ -97,7 +78,6 @@ export async function getOptions(cfg: BackendConfig): Promise<BackendOptions> {
   return (await request(cfg, '/options')).json()
 }
 
-/** How many Views are sent at once. */
 const VIEW_CONCURRENCY = 8
 const VIEW_ATTEMPTS = 5
 const RETRY_BASE_MS = 500
@@ -107,11 +87,9 @@ export interface UploadProgress {
   viewsTotal: number
   bytesDone: number
   bytesTotal: number
-  /** Average speed since the first View started, in bytes per second. */
   bytesPerSecond: number
 }
 
-/** Network failures, rate limits and gateway errors can pass; validation errors cannot. */
 function isRetryable(err: unknown): boolean {
   if (err instanceof DOMException && err.name === 'AbortError') return false
   if (err instanceof ApiError) return err.status === 408 || err.status === 429 || err.status >= 500
@@ -150,12 +128,6 @@ async function sendView(
   }
 }
 
-/**
- * Send a whole Capture, one request per View, and start its Scene's job.
- *
- * Views go separately because Cloudflare refuses large request bodies (see
- * docs/adr/0003). The first View that fails for good cancels the rest.
- */
 export async function createScene(
   cfg: BackendConfig,
   name: string,
@@ -217,7 +189,6 @@ export async function getJob(cfg: BackendConfig, jobId: string): Promise<Job> {
   return (await request(cfg, `/jobs/${jobId}`)).json()
 }
 
-/** Ask a queued or running job to stop at its next checkpoint; it stops later, not now. */
 export async function cancelJob(cfg: BackendConfig, jobId: string): Promise<void> {
   await request(cfg, `/jobs/${jobId}/cancel`, { method: 'POST' })
 }
@@ -226,7 +197,6 @@ export async function listScenes(cfg: BackendConfig): Promise<SceneSummary[]> {
   return (await request(cfg, '/scenes')).json()
 }
 
-/** Fetch a Scene's point cloud as raw binary PLY. */
 export async function getPointCloud(cfg: BackendConfig, sceneId: string): Promise<ArrayBuffer> {
   return (await request(cfg, `/scenes/${sceneId}/points`)).arrayBuffer()
 }
@@ -235,7 +205,6 @@ export async function deleteScene(cfg: BackendConfig, sceneId: string): Promise<
   await request(cfg, `/scenes/${sceneId}`, { method: 'DELETE' })
 }
 
-/** Per-point Instance ids (-1 = none), in the same order as the point cloud. */
 export async function getInstanceIds(cfg: BackendConfig, sceneId: string): Promise<Int32Array> {
   const buf = await (await request(cfg, `/scenes/${sceneId}/instance-ids`)).arrayBuffer()
   return new Int32Array(buf)
@@ -245,7 +214,6 @@ export async function getInstances(cfg: BackendConfig, sceneId: string): Promise
   return (await request(cfg, `/scenes/${sceneId}/instances`)).json()
 }
 
-/** Run a Query; `topK` asks for that many Matches instead of the backend's default. */
 export async function queryScene(
   cfg: BackendConfig,
   sceneId: string,

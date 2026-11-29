@@ -30,7 +30,6 @@ def start_capture(
     return CaptureOut(capture_id=store.start_capture(body.view_count))
 
 
-# One URL for every View, so that browsers reuse a single cached CORS preflight.
 @router.post("/captures/{capture_id}/views", status_code=status.HTTP_204_NO_CONTENT)
 def add_view(
     store: StoreDep,
@@ -61,7 +60,6 @@ def _validate_image(filename: str, data: bytes) -> None:
         )
     try:
         with Image.open(io.BytesIO(data)) as img:
-            # Phones write JPEGs with embedded pictures, which Pillow reports as MPO.
             actual = "JPEG" if img.format == "MPO" else img.format
             img.verify()
     except (UnidentifiedImageError, OSError, SyntaxError) as exc:
