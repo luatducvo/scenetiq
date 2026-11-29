@@ -60,7 +60,9 @@ export function SceneList({ config, onOpen, onOpenJob, onNewScene }: Props) {
       <div className="scenes-header">
         <div className="scenes-title-group">
           <h1 className="scenes-title">Your scenes</h1>
-          <p className="scenes-subtitle">Photograph a room, then find anything in it by describing it.</p>
+          <p className="scenes-subtitle">
+            Photograph a room, then find anything in it by describing it.
+          </p>
         </div>
         <button
           className="btn btn-ghost sort-btn"

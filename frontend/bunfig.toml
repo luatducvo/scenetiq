@@ -1,0 +1,10 @@
+# Run the scripts' node tools (vite, eslint) on Bun, so Node is not needed.
+[run]
+bun = true
+
+[fmt]
+printWidth = 100
+semi = false
+singleQuote = true
+# Generated: openapi-typescript and scripts/export_openapi.py own their layout.
+ignorePatterns = ["openapi.json", "src/api-schema.ts"]

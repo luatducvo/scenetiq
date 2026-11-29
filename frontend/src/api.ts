@@ -1,4 +1,4 @@
-/** Typed client for the SceneTIQ backend; the types come from openapi.json (npm run generate:api). */
+/** Typed client for the SceneTIQ backend; the types come from openapi.json (bun run generate:api). */
 import type { components } from './api-schema'
 
 type Schemas = components['schemas']
@@ -36,7 +36,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request(cfg: BackendConfig, path: string, init: RequestInit = {}): Promise<Response> {
+async function request(
+  cfg: BackendConfig,
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
   const base = cfg.url.replace(/\/+$/, '')
   const resp = await fetch(`${base}${path}`, {
     ...init,

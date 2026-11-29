@@ -21,7 +21,7 @@ repos:
     rev: v2.4.3
     hooks:
       - id: codespell
-        exclude: (\.lock|package-lock\.json|\.svg)$ # hashes and path data, not words
+        exclude: (\.lock|\.svg)$ # hashes and path data, not words
 
   - repo: https://github.com/tox-dev/pyproject-fmt
     rev: v2.31.2
@@ -45,3 +45,37 @@ repos:
     rev: 0.12.2
     hooks:
       - id: uv-lock
+
+  # Frontend: Bun runs the repo's own tools, so the versions come from frontend/bun.lock.
+  - repo: local
+    hooks:
+      - id: fmt # formats frontend files in place (bun fmt)
+        name: bun fmt
+        entry: bun run --cwd frontend format
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: eslint # lints TS/TSX/JS
+        name: eslint
+        entry: bun run --cwd frontend lint
+        language: system
+        files: ^frontend/.*\.(ts|tsx|js)$
+        pass_filenames: false
+      - id: check # type-checks the whole project (bun check)
+        name: bun check
+        entry: bun run --cwd frontend typecheck
+        language: system
+        files: ^frontend/(src/.*\.tsx?|tsconfig.*\.json|vite\.config\.ts)$
+        pass_filenames: false
+      - id: bun-lock # bun.lock must match package.json
+        name: bun.lock matches package.json
+        entry: bun install --cwd frontend --frozen-lockfile
+        language: system
+        files: ^frontend/(package\.json|bun\.lock)$
+        pass_filenames: false
+      - id: api-schema # regenerates openapi.json and api-schema.ts, fails if they differ from the commit
+        name: openapi.json and api-schema.ts are current
+        entry: bash -c 'uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api && git diff --exit-code -- frontend/openapi.json frontend/src/api-schema.ts'
+        language: system
+        files: ^(src/scenetiq/(api/|config\.py|server\.py)|scripts/export_openapi\.py)
+        pass_filenames: false

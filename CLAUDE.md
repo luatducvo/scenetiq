@@ -1,6 +1,6 @@
 SceneTIQ turns uncalibrated photos into a 3D Reconstruction split into Instances that free-text Queries can find; the GPU backend runs on a GPU runtime, the React viewer runs in the browser.
 
-Python 3.13 with **uv** (never `uv sync` on the GPU runtime, see [GPU stack](#gpu-stack)); React + Vite + TS in `frontend/`.
+Python 3.13 with **uv** (never `uv sync` on the GPU runtime, see [GPU stack](#gpu-stack)); React + Vite + TS in `frontend/` on **Bun** (no Node or npm).
 
 ## Commands
 
@@ -8,8 +8,8 @@ Python 3.13 with **uv** (never `uv sync` on the GPU runtime, see [GPU stack](#gp
 uv run pre-commit install         # once per clone: the hooks of .pre-commit-config.yaml on commit
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
-npm --prefix frontend run lint && npm --prefix frontend run typecheck && npm --prefix frontend run build
-uv run python scripts/export_openapi.py && npm --prefix frontend run generate:api   # after an API change
+bun run --cwd frontend format:check && bun run --cwd frontend lint && bun run --cwd frontend typecheck && bun run --cwd frontend build
+uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api   # after an API change
 ```
 
 ## Every task
@@ -37,6 +37,10 @@ The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready
 Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.
 
 ## Constraints the code does not show
+
+### Frontend tooling
+
+- Bun is the package manager and the runtime: `frontend/bun.lock` is the lockfile (never add a `package-lock.json`), and `frontend/bunfig.toml` makes `bun run` start the scripts' node tools on Bun instead of Node and holds the `bun fmt` settings. `bun fmt` and `bun check` replace Prettier and `tsc`; `typescript` stays only because `typescript-eslint` needs it.
 
 ### API contract
 

@@ -22,21 +22,21 @@ Turns uncalibrated photos of a static scene into a metric 3D point cloud split i
 
 ## Local development
 
-Needs [uv](https://docs.astral.sh/uv/) and Node.js. The frontend builds on its own: its API types come from the committed `frontend/openapi.json`, so no backend is needed to build it. To use it, point it at a backend on a GPU runtime (see below).
+Needs [uv](https://docs.astral.sh/uv/) and [Bun](https://bun.sh/) (no Node.js). The frontend builds on its own: its API types come from the committed `frontend/openapi.json`, so no backend is needed to build it. To use it, point it at a backend on a GPU runtime (see below).
 
 ```bash
 uv sync
-uv run pre-commit install                   # file checks, codespell, pyproject-fmt, ruff, ty and uv lock on every commit
+uv run pre-commit install                   # file checks, codespell, pyproject-fmt, ruff, ty, uv lock, bun fmt, ESLint, bun check, bun.lock and API schema drift on every commit
 
 cp frontend/.env.example frontend/.env      # then fill in the tunnel URL and token
-npm --prefix frontend install
-npm --prefix frontend run dev               # http://localhost:3000
+bun install --cwd frontend
+bun run --cwd frontend dev                  # http://localhost:3000
 ```
 
 After changing a route or its models, regenerate the schema and the frontend types:
 
 ```bash
-uv run python scripts/export_openapi.py && npm --prefix frontend run generate:api
+uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 ```
 
 Checks:
@@ -44,7 +44,7 @@ Checks:
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
-npm --prefix frontend run lint && npm --prefix frontend run typecheck && npm --prefix frontend run build
+bun run --cwd frontend format:check && bun run --cwd frontend lint && bun run --cwd frontend typecheck && bun run --cwd frontend build
 ```
 
 ## Running on a GPU
@@ -53,7 +53,7 @@ npm --prefix frontend run lint && npm --prefix frontend run typecheck && npm --p
 2. Add two secrets to the runtime: `SCENETIQ_TOKEN` (any long random string) and `CLOUDFLARE_TUNNEL_TOKEN`.
 3. Open the notebook in `notebooks/` on a GPU runtime. It clones `main`, so the repo must be public.
 4. Edit `CONFIG` in the first cell (every key is in `src/scenetiq/config.py`), then run all cells.
-5. Point `frontend/.env` at `https://<tunnel hostname>` with your `SCENETIQ_TOKEN`, and restart `npm run dev`.
+5. Point `frontend/.env` at `https://<tunnel hostname>` with your `SCENETIQ_TOKEN`, and restart `bun run dev`.
 
 Scenes live on the runtime's disk and are lost when it disconnects. The first real job downloads about 15 GB of weights. Vite bakes the token into the bundle, so never host a build publicly.
 

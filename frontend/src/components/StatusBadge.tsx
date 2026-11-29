@@ -3,7 +3,8 @@ import statusProcessingSvg from '../assets/icons/status-processing.svg'
 import statusQueuedSvg from '../assets/icons/status-queued.svg'
 import statusFailedSvg from '../assets/icons/status-failed.svg'
 
-export type StatusType = 'ready' | 'processing' | 'queued' | 'failed' | 'succeeded' | 'running' | 'cancelled'
+export type StatusType =
+  'ready' | 'processing' | 'queued' | 'failed' | 'succeeded' | 'running' | 'cancelled'
 
 interface StatusBadgeProps {
   status: StatusType | string
@@ -36,7 +37,13 @@ export function StatusBadge({ status, className = '' }: StatusBadgeProps) {
 
   return (
     <div className={`status-badge status-badge-${kind} ${className}`}>
-      <img src={icon} alt="" className={`badge-icon ${kind === 'processing' ? 'spin' : ''}`} width={14} height={14} />
+      <img
+        src={icon}
+        alt=""
+        className={`badge-icon ${kind === 'processing' ? 'spin' : ''}`}
+        width={14}
+        height={14}
+      />
       <span className="badge-text">{label}</span>
     </div>
   )

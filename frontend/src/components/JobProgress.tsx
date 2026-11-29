@@ -110,7 +110,10 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
   const isStopping = running && (stopping || job.cancel_requested)
 
   async function handleCancel() {
-    if (!window.confirm('Cancel this job? Its photos and unfinished reconstruction will be deleted.')) return
+    if (
+      !window.confirm('Cancel this job? Its photos and unfinished reconstruction will be deleted.')
+    )
+      return
     setCancelError(null)
     try {
       await cancelJob(config, jobId)
@@ -169,7 +172,8 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
           <div className="processing-progress-section">
             <div className="progress-label-row">
               <span className="progress-step-text">
-                Step {Math.min(activeStepIndex + 1, PIPELINE_STEPS.length)} of {PIPELINE_STEPS.length}
+                Step {Math.min(activeStepIndex + 1, PIPELINE_STEPS.length)} of{' '}
+                {PIPELINE_STEPS.length}
               </span>
               <span className="progress-estimate-text">
                 {job?.status === 'succeeded'
@@ -210,9 +214,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
                       isCompleted ? 'step-completed' : isCurrent ? 'step-current' : 'step-pending'
                     }`}
                   >
-                    {isCompleted && (
-                      <img src={iconCheckSvg} alt="" width={16} height={16} />
-                    )}
+                    {isCompleted && <img src={iconCheckSvg} alt="" width={16} height={16} />}
                     {isCurrent && (
                       <img src={iconLoaderSvg} alt="" className="spin" width={16} height={16} />
                     )}

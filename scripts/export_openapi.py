@@ -14,7 +14,8 @@ def main() -> None:
     # The schema never reads the token, and the models only load on first use.
     settings = Settings.from_overrides("openapi-export", {})
     app = create_app(settings, *build_components(settings))
-    out.write_text(json.dumps(app.openapi(), indent=2) + "\n", encoding="utf-8")
+    # LF on every OS, so the pre-commit drift check also holds on Windows.
+    out.write_text(json.dumps(app.openapi(), indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {out}")
 
 

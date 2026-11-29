@@ -20,7 +20,9 @@ export function heatmapColor(position: number): [number, number, number] {
  */
 export function heatmapGradient(): string {
   const stops = [0, 0.25, 0.5, 0.75, 1].map((s) =>
-    new THREE.Color().setHSL(s * COOLEST_HUE, 1, 0.5, THREE.SRGBColorSpace).getStyle(THREE.SRGBColorSpace),
+    new THREE.Color()
+      .setHSL(s * COOLEST_HUE, 1, 0.5, THREE.SRGBColorSpace)
+      .getStyle(THREE.SRGBColorSpace),
   )
   return `linear-gradient(to right, ${stops.join(', ')})`
 }

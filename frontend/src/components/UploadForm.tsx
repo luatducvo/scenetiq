@@ -216,8 +216,8 @@ export function UploadForm({ config, onStarted, onCancel }: Props) {
             {progress && (
               <div className="upload-progress-info">
                 <span>
-                  Uploading {progress.viewsDone}/{progress.viewsTotal} photos ({formatBytes(progress.bytesDone)}/
-                  {formatBytes(progress.bytesTotal)})
+                  Uploading {progress.viewsDone}/{progress.viewsTotal} photos (
+                  {formatBytes(progress.bytesDone)}/{formatBytes(progress.bytesTotal)})
                 </span>
               </div>
             )}

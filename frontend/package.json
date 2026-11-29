@@ -3,13 +3,16 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "bun check -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc -b",
-    "generate:api": "openapi-typescript openapi.json -o src/api-schema.ts"
+    "typecheck": "bun check -b",
+    "generate:api": "openapi-typescript openapi.json -o src/api-schema.ts",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check"
   },
   "dependencies": {
     "@react-three/drei": "^10.5.1",

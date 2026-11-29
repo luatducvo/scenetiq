@@ -33,7 +33,7 @@ export default function App() {
             <h2>Backend not configured</h2>
             <p>
               Set <code>VITE_BACKEND_URL</code> and <code>VITE_BACKEND_TOKEN</code> in{' '}
-              <code>frontend/.env</code>, then restart <code>npm run dev</code>.
+              <code>frontend/.env</code>, then restart <code>bun run dev</code>.
             </p>
           </div>
         </main>
@@ -42,13 +42,7 @@ export default function App() {
   }
 
   if (screen.kind === 'scene') {
-    return (
-      <SceneViewer
-        config={config}
-        sceneId={screen.sceneId}
-        onBack={openScenes}
-      />
-    )
+    return <SceneViewer config={config} sceneId={screen.sceneId} onBack={openScenes} />
   }
 
   return (
@@ -75,11 +69,7 @@ export default function App() {
           />
         )}
         {screen.kind === 'upload' && (
-          <UploadForm
-            config={config}
-            onStarted={(jobId) => openJob(jobId)}
-            onCancel={openScenes}
-          />
+          <UploadForm config={config} onStarted={(jobId) => openJob(jobId)} onCancel={openScenes} />
         )}
         {screen.kind === 'job' && (
           <JobProgress

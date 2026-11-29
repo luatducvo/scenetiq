@@ -47,7 +47,9 @@ export function PointCloudCanvas({ geometry, pointScale = 1, onPointHover, child
   const lastPointerType = useRef<string>('mouse')
 
   const hitOf = (e: ThreeEvent<MouseEvent | PointerEvent>): PointHit | null =>
-    e.index === undefined ? null : { index: e.index, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }
+    e.index === undefined
+      ? null
+      : { index: e.index, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }
 
   const pickHandlers = onPointHover && {
     onPointerDown: (e: ThreeEvent<PointerEvent>) => {

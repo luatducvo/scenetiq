@@ -59,17 +59,16 @@ export function SceneCard({ scene, onOpen, onOpenJob, onDelete, onCancel }: Scen
       onClick={handleClick}
     >
       <div className={`scene-card-thumb ${!isReady ? 'thumb-subtle' : ''}`}>
-        {isReady && (
-          <img
-            src={pointCloudSvg}
-            alt=""
-            className="scene-thumb-img"
-            loading="lazy"
-          />
-        )}
+        {isReady && <img src={pointCloudSvg} alt="" className="scene-thumb-img" loading="lazy" />}
         {isProcessing && (
           <div className="scene-thumb-status">
-            <img src={iconLoaderSvg} alt="" className="thumb-status-icon spin" width={28} height={28} />
+            <img
+              src={iconLoaderSvg}
+              alt=""
+              className="thumb-status-icon spin"
+              width={28}
+              height={28}
+            />
             <span className="thumb-status-text">Processing…</span>
           </div>
         )}

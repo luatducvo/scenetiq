@@ -164,9 +164,7 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
       : null
 
   function toggleFullscreen() {
-    const change = fullscreen
-      ? document.exitFullscreen()
-      : viewerRef.current?.requestFullscreen()
+    const change = fullscreen ? document.exitFullscreen() : viewerRef.current?.requestFullscreen()
     change?.catch((err) => setError(String(err)))
   }
 
@@ -209,8 +207,7 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
     setText('')
   }
 
-  const pointSizeLabel =
-    pointScale <= 0.6 ? 'Small' : pointScale <= 1.4 ? 'Medium' : 'Large'
+  const pointSizeLabel = pointScale <= 0.6 ? 'Small' : pointScale <= 1.4 ? 'Medium' : 'Large'
 
   return (
     <div className="scene-viewer-root" ref={viewerRef}>
@@ -219,9 +216,7 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           <PointCloudCanvas
             geometry={scene.geometry}
             pointScale={pointScale}
-            onPointHover={
-              hoverable && ((hit) => setHovered(hit ? { hit, mode: hoverable } : null))
-            }
+            onPointHover={hoverable && ((hit) => setHovered(hit ? { hit, mode: hoverable } : null))}
           />
         </div>
       )}
