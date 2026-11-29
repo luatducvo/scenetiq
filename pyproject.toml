@@ -93,7 +93,8 @@ ignore-words-list = "queryin"
 
 [tool.ty]
 src.exclude = [ "src/scenetiq/vendor", "frontend" ]
-# GPU-only model stack from the gpu extra, imported lazily inside pipeline stages.
+# GPU-only model stack from the gpu extra, imported lazily inside pipeline stages, and the
+# secret stores the notebook tries on Colab and Kaggle.
 analysis.allowed-unresolved-imports = [
   "open3d.**",
   "torch.**",
@@ -102,4 +103,6 @@ analysis.allowed-unresolved-imports = [
   "geocalib.**",
   "depth_anything_3.**",
   "xgrammar.**",
+  "google.colab.**",
+  "kaggle_secrets.**",
 ]

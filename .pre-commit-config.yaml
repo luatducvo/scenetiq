@@ -23,6 +23,11 @@ repos:
       - id: codespell
         exclude: (\.lock|\.svg)$ # hashes and path data, not words
 
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.9.2
+    hooks:
+      - id: nbstripout # outputs can hold tokens, hostnames and logs
+
   - repo: https://github.com/tox-dev/pyproject-fmt
     rev: v2.31.2
     hooks:

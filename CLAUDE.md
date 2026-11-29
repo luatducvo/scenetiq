@@ -31,6 +31,7 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - [Queries](docs/agents/queries.md): Query ranking, the Query parser, Relations, stored embeddings.
 - [API](docs/agents/api.md): routes or their request and response models.
 - [Frontend](docs/agents/frontend.md): `frontend/` tooling and dependencies.
+- [Deployment](docs/agents/deployment.md): `notebooks/`, the GPU runtime, the tunnel.
 - [Settings](docs/agents/settings.md): `scenetiq.config`, `main.py`, logging.
 
 Skills: issues live in `.scratch/<feature>/` ([issue tracker](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md)); the domain doc is `GLOSSARY.md` ([domain](docs/agents/domain.md)).
