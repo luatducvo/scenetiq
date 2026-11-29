@@ -4,26 +4,28 @@ from typing import Any
 
 import numpy as np
 
-from scenetiq.config import SigLIP2Options
 from scenetiq.domain.scene import FloatArray
 from scenetiq.query.ranking import QUERY_LOGGER
 
 MAX_TEXT_TOKENS = 64
 
+_MODEL_ID = "google/siglip2-giant-opt-patch16-384"
+_PROMPT = "This is a photo of {}."
+_PROMPT_MAX_WORDS = 4
+_BATCH_SIZE = 64
+
 _logger = logging.getLogger(QUERY_LOGGER)
 
 
-def siglip_query_text(text: str, prompt: str, prompt_max_words: int) -> str:
+def siglip_query_text(text: str) -> str:
     text = text.strip()
-    if 0 < len(text.split()) <= prompt_max_words:
-        text = prompt.format(text)
+    if 0 < len(text.split()) <= _PROMPT_MAX_WORDS:
+        text = _PROMPT.format(text)
     return text.lower()
 
 
 class SigLIP2Encoder:
-    def __init__(self, options: SigLIP2Options | None = None, device: str = "cuda") -> None:
-        self.options = options or SigLIP2Options()
-        self.device = device
+    def __init__(self) -> None:
         self._model: Any = None
         self._processor: Any = None
         self._load_lock = threading.Lock()
@@ -34,11 +36,9 @@ class SigLIP2Encoder:
                 import torch
                 from transformers import AutoModel, AutoProcessor
 
-                model = AutoModel.from_pretrained(self.options.model_id, dtype=torch.bfloat16).to(
-                    self.device
-                )
+                model = AutoModel.from_pretrained(_MODEL_ID, dtype=torch.bfloat16).to("cuda")
                 model.eval()
-                self._processor = AutoProcessor.from_pretrained(self.options.model_id)
+                self._processor = AutoProcessor.from_pretrained(_MODEL_ID)
                 self._model = model
             return self._model, self._processor
 
@@ -47,9 +47,9 @@ class SigLIP2Encoder:
 
         model, processor = self._load()
         out: list[np.ndarray] = []
-        for start in range(0, len(images), self.options.batch_size):
-            batch = images[start : start + self.options.batch_size]
-            inputs = processor(images=batch, return_tensors="pt").to(self.device)
+        for start in range(0, len(images), _BATCH_SIZE):
+            batch = images[start : start + _BATCH_SIZE]
+            inputs = processor(images=batch, return_tensors="pt").to("cuda")
             with torch.inference_mode():
                 feats = model.get_image_features(**inputs).pooler_output.float()
             feats = torch.nn.functional.normalize(feats, dim=-1)
@@ -62,7 +62,7 @@ class SigLIP2Encoder:
         import torch
 
         model, processor = self._load()
-        query = siglip_query_text(text, self.options.prompt, self.options.prompt_max_words)
+        query = siglip_query_text(text)
         length = len(processor.tokenizer(query)["input_ids"])
         if length > MAX_TEXT_TOKENS:
             # The Caption channel still sees the whole Query; never log its text.
@@ -73,7 +73,7 @@ class SigLIP2Encoder:
             truncation=True,
             max_length=MAX_TEXT_TOKENS,
             return_tensors="pt",
-        ).to(self.device)
+        ).to("cuda")
         with torch.inference_mode():
             feats = model.get_text_features(**inputs).pooler_output.float()
         feats = torch.nn.functional.normalize(feats, dim=-1)

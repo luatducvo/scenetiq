@@ -3,11 +3,15 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from scenetiq.api.progress import JobProgress, report_progress
-from scenetiq.domain.ports import JobCancelledError, Pipeline
+from scenetiq.domain.ports import JobCancelledError
 from scenetiq.domain.scene import Capture, Stage
 from scenetiq.storage.scene_store import JobStatus, SceneRecord, SceneStore
+
+if TYPE_CHECKING:
+    from scenetiq.pipeline.model_pipeline import ModelPipeline
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +20,7 @@ class JobBusyError(RuntimeError): ...
 
 
 class JobRunner:
-    def __init__(self, store: SceneStore, pipeline: Pipeline) -> None:
+    def __init__(self, store: SceneStore, pipeline: ModelPipeline) -> None:
         self._store = store
         self._pipeline = pipeline
         self._lock = threading.Lock()

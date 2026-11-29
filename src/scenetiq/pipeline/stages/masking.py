@@ -5,11 +5,16 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.config import SAM2Options
 from scenetiq.pipeline.gpu_memory import free_gpu_memory
 from scenetiq.pipeline.view_data import ViewData
 
 MAX_MASKS_PER_VIEW = 255
+
+_MODEL_ID = "facebook/sam2.1-hiera-large"
+_POINTS_PER_SIDE = 32
+_PRED_IOU_THRESH = 0.8
+_STABILITY_SCORE_THRESH = 0.9
+_MIN_AREA_FRACTION = 0.001
 
 
 @dataclass
@@ -32,9 +37,7 @@ def select_masks(
 
 
 class SAM2Masker:
-    def __init__(self, options: SAM2Options | None = None, device: str = "cuda") -> None:
-        self.options = options or SAM2Options()
-        self.device = device
+    def __init__(self) -> None:
         self._generator: Any = None
 
     def _load(self) -> Any:
@@ -42,13 +45,12 @@ class SAM2Masker:
             from sam2.automatic_mask_generator import SAM2AutomaticMaskGenerator
             from sam2.build_sam import build_sam2_hf
 
-            opts = self.options
-            model = build_sam2_hf(opts.model_id, device=self.device)
+            model = build_sam2_hf(_MODEL_ID, device="cuda")
             self._generator = SAM2AutomaticMaskGenerator(
                 model,
-                points_per_side=opts.points_per_side,
-                pred_iou_thresh=opts.pred_iou_thresh,
-                stability_score_thresh=opts.stability_score_thresh,
+                points_per_side=_POINTS_PER_SIDE,
+                pred_iou_thresh=_PRED_IOU_THRESH,
+                stability_score_thresh=_STABILITY_SCORE_THRESH,
             )
         return self._generator
 
@@ -68,7 +70,7 @@ class SAM2Masker:
 
         generator = self._load()
         _, height, width, _ = view_data.images.shape
-        min_area = int(self.options.min_area_fraction * height * width)
+        min_area = int(_MIN_AREA_FRACTION * height * width)
         result: list[ViewMasks] = []
         with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
             for image in view_data.images:

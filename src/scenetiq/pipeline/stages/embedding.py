@@ -1,23 +1,27 @@
 import math
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Any, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.config import EmbeddingOptions
 from scenetiq.domain.geometry import l2_normalize
 from scenetiq.domain.scene import Camera, FloatArray
 from scenetiq.pipeline.stages.da3_adapters import c2w_to_w2c
 from scenetiq.pipeline.view_data import ViewData
 
-
-class ImageEncoder(Protocol):
-    def encode_images(self, images: list) -> FloatArray: ...
-
+if TYPE_CHECKING:
+    from scenetiq.pipeline.models.siglip2 import SigLIP2Encoder
 
 MASK_FILL = (127, 127, 127)
+
+_VIEWS_PER_INSTANCE = 5
+_MIN_VISIBLE_PIXELS = 30
+_EXPANSIONS = (0.1, 0.4)
+_VISIBILITY_RTOL = 0.05
+_MASKED_WEIGHT = 0.5
+_MAX_SPLAT_RADIUS = 12
 
 
 def visible_pixels(
@@ -109,29 +113,23 @@ def plan_views(
     points: FloatArray,
     instance_ids: npt.NDArray[np.int32],
     view_data: ViewData,
-    options: EmbeddingOptions | None = None,
-    point_spacing: float | None = None,
+    point_spacing: float,
 ) -> ViewPlans:
-    opts = options or EmbeddingOptions()
     plans: ViewPlans = {}
     for iid in (int(i) for i in np.unique(instance_ids) if i >= 0):
         member = points[instance_ids == iid]
         per_view = [
-            _visible(member, cam, view_data.depth[i], opts.visibility_rtol)
+            _visible(member, cam, view_data.depth[i], _VISIBILITY_RTOL)
             for i, cam in enumerate(view_data.cameras)
         ]
         chosen = select_views(
-            [len(u) for u, _, _ in per_view], opts.views_per_instance, opts.min_visible_pixels
+            [len(u) for u, _, _ in per_view], _VIEWS_PER_INSTANCE, _MIN_VISIBLE_PIXELS
         )
         plan = []
         for vi in chosen:
             u, v, z = per_view[vi]
             focal = float(view_data.cameras[vi].intrinsics[0, 0])
-            radius = (
-                None
-                if point_spacing is None
-                else splat_radius(z, focal, point_spacing, opts.max_splat_radius)
-            )
+            radius = splat_radius(z, focal, point_spacing, _MAX_SPLAT_RADIUS)
             plan.append(PlannedView(vi, u, v, radius))
         plans[iid] = plan
     return plans
@@ -174,11 +172,8 @@ def embed_instances(
     plans: ViewPlans,
     view_data: ViewData,
     image_paths: Sequence[Path],
-    encoder: ImageEncoder,
-    options: EmbeddingOptions | None = None,
+    encoder: "SigLIP2Encoder",
 ) -> dict[int, FloatArray]:
-    opts = options or EmbeddingOptions()
-
     from PIL import Image
 
     crops: list = []
@@ -186,13 +181,13 @@ def embed_instances(
     masked: list[bool] = []
     for seen in photo_pixels(plans, image_paths, view_data.cameras):
         photo = seen.photo
-        for expand in opts.expansions:
+        for expand in _EXPANSIONS:
             box = crop_box(seen.u, seen.v, expand, photo.width, photo.height, min_size=16)
             crops.append(photo.crop(box))
             owners.append(seen.instance_id)
             masked.append(False)
-        if seen.mask is not None and opts.masked_weight > 0 and opts.expansions:
-            tight = min(opts.expansions)
+        if seen.mask is not None:
+            tight = min(_EXPANSIONS)
             box = crop_box(seen.u, seen.v, tight, photo.width, photo.height, min_size=16)
             crop = photo.crop(box)
             fill = Image.new("RGB", crop.size, MASK_FILL)
@@ -213,7 +208,6 @@ def embed_instances(
         embedding = l2_normalize(feats[own & ~masked_arr].mean(axis=0))
         if np.any(own & masked_arr):
             inside = l2_normalize(feats[own & masked_arr].mean(axis=0))
-            weight = opts.masked_weight
-            embedding = l2_normalize(weight * inside + (1 - weight) * embedding)
+            embedding = l2_normalize(_MASKED_WEIGHT * inside + (1 - _MASKED_WEIGHT) * embedding)
         embeddings[iid] = embedding
     return embeddings

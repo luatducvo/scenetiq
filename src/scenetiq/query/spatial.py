@@ -7,10 +7,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from scenetiq.config import SpatialOptions
 from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, Relation
 from scenetiq.domain.scene import Aspect, Instance
 from scenetiq.query.ranking import Anchor, Match
+
+_CANDIDATES_PER_OBJECT = 5
+_FALLOFF = 0.1
+_CAPTION_MARGIN = 0.1
+_IMAGE_MARGIN = 0.05
 
 
 class UnsupportedRelationError(NotImplementedError): ...
@@ -247,13 +251,12 @@ def run_spatial_query(
     parsed: ParsedQuery,
     rank_phrase: PhraseRanking,
     top_k: int,
-    options: SpatialOptions,
 ) -> list[Match] | None:
     by_id = {inst.instance_id: inst for inst in instances}
     wanted = {
-        o.object_id: max(options.candidates_per_object, top_k)
+        o.object_id: max(_CANDIDATES_PER_OBJECT, top_k)
         if o.object_id == parsed.target
-        else options.candidates_per_object
+        else _CANDIDATES_PER_OBJECT
         for o in parsed.objects
     }
     # Objects that read the same are ranked once, to the deepest shortlist any of them needs.
@@ -267,8 +270,8 @@ def run_spatial_query(
     candidates = {
         o.object_id: apply_candidate_margin(
             ranked[o.phrase, o.aspects][: wanted[o.object_id]],
-            options.caption_margin,
-            options.image_margin,
+            _CAPTION_MARGIN,
+            _IMAGE_MARGIN,
         )
         for o in parsed.objects
     }
@@ -277,7 +280,7 @@ def run_spatial_query(
         parsed.constraints,
         parsed.target,
         scene_extent(instances),
-        options.falloff,
+        _FALLOFF,
     )
     if not assignments:
         return None

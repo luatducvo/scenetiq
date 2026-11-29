@@ -1,64 +1,38 @@
-from dataclasses import dataclass, field
-
 import numpy as np
 
-from scenetiq.config import (
-    AlignmentOptions,
-    CaptioningOptions,
-    EmbeddingOptions,
-    FusionOptions,
-    MergingOptions,
-    SuperpointOptions,
-)
 from scenetiq.domain.geometry import build_instances
-from scenetiq.domain.ports import CaptionEncoder, JobReporter
+from scenetiq.domain.ports import JobReporter
 from scenetiq.domain.scene import Capture, Reconstruction, Stage
 from scenetiq.pipeline.gpu_memory import free_gpu_memory, report_merge_input, track_stage_memory
 from scenetiq.pipeline.models.qwen3_embedding import Qwen3TextEmbedder
 from scenetiq.pipeline.models.qwen3_vl import QwenVLCaptioner
 from scenetiq.pipeline.models.siglip2 import SigLIP2Encoder
-from scenetiq.pipeline.stages.alignment import GeoCalibUpEstimator, UpEstimator, gravity_align
-from scenetiq.pipeline.stages.captioning import Captioner, caption_instances, embed_descriptions
-from scenetiq.pipeline.stages.embedding import ImageEncoder, embed_instances, plan_views
-from scenetiq.pipeline.stages.fusion import fuse
+from scenetiq.pipeline.stages.alignment import GeoCalibUpEstimator, gravity_align
+from scenetiq.pipeline.stages.captioning import caption_instances, embed_descriptions
+from scenetiq.pipeline.stages.embedding import embed_instances, plan_views
+from scenetiq.pipeline.stages.fusion import VOXEL_SIZE, fuse
 from scenetiq.pipeline.stages.masking import SAM2Masker
 from scenetiq.pipeline.stages.merging import merge_instances
-from scenetiq.pipeline.stages.primitives import voxel_primitives
-from scenetiq.pipeline.stages.reconstructing import DA3Reconstructor, Reconstructor
+from scenetiq.pipeline.stages.reconstructing import DA3Reconstructor
 from scenetiq.pipeline.stages.superpoints import mesh_superpoints
 
 
-@dataclass
-class ModelPipelineOptions:
-    fusion: FusionOptions = field(default_factory=FusionOptions)
-    alignment: AlignmentOptions = field(default_factory=AlignmentOptions)
-    superpoints: SuperpointOptions = field(default_factory=SuperpointOptions)
-    merging: MergingOptions = field(default_factory=MergingOptions)
-    embedding: EmbeddingOptions = field(default_factory=EmbeddingOptions)
-    captioning: CaptioningOptions = field(default_factory=CaptioningOptions)
-
-
 class ModelPipeline:
+    # The three models are shared with the Query path, so the caller builds them once.
     def __init__(
         self,
-        reconstructor: Reconstructor | None = None,
-        masker: SAM2Masker | None = None,
-        image_encoder: ImageEncoder | None = None,
-        options: ModelPipelineOptions | None = None,
-        up_estimator: UpEstimator | None = None,
-        captioner: Captioner | None = None,
-        caption_encoder: CaptionEncoder | None = None,
+        image_encoder: SigLIP2Encoder,
+        captioner: QwenVLCaptioner,
+        caption_encoder: Qwen3TextEmbedder,
     ) -> None:
-        self.reconstructor = reconstructor or DA3Reconstructor()
-        self.masker = masker or SAM2Masker()
-        self.image_encoder = image_encoder or SigLIP2Encoder()
-        self.options = options or ModelPipelineOptions()
-        self.up_estimator = up_estimator or GeoCalibUpEstimator()
-        self.captioner = captioner or QwenVLCaptioner(self.options.captioning)
-        self.caption_encoder = caption_encoder or Qwen3TextEmbedder()
+        self.reconstructor = DA3Reconstructor()
+        self.masker = SAM2Masker()
+        self.up_estimator = GeoCalibUpEstimator()
+        self.image_encoder = image_encoder
+        self.captioner = captioner
+        self.caption_encoder = caption_encoder
 
     def run(self, capture: Capture, reporter: JobReporter) -> Reconstruction:
-        opts = self.options
         # A job that ran out of memory could only be collected after its exception was handled.
         free_gpu_memory()
 
@@ -68,13 +42,11 @@ class ModelPipeline:
         reporter.note(f"Reconstructed {len(capture.views)} Views.")
 
         reporter.stage(Stage.FUSING)
-        geometry = fuse(view_data, opts.fusion)
+        geometry = fuse(view_data)
 
         reporter.stage(Stage.ALIGNING)
         with track_stage_memory(Stage.ALIGNING):
-            geometry, view_data, aligned = gravity_align(
-                geometry, view_data, self.up_estimator, opts.alignment
-            )
+            geometry, view_data, aligned = gravity_align(geometry, view_data, self.up_estimator)
         if not aligned:
             reporter.note(
                 "The Scene could not be aligned to gravity: its Views did not agree on up, "
@@ -83,13 +55,7 @@ class ModelPipeline:
         points = geometry.vertices
 
         reporter.stage(Stage.SUPERPOINTS)
-        superpoints = opts.superpoints
-        if superpoints.primitives == "superpoints":
-            primitive_ids = mesh_superpoints(
-                points, geometry.triangles, superpoints.k_thresh, superpoints.min_verts
-            )
-        else:
-            primitive_ids = voxel_primitives(points, superpoints.primitive_voxel_size)
+        primitive_ids = mesh_superpoints(points, geometry.triangles)
 
         reporter.stage(Stage.MASKING)
         with track_stage_memory(Stage.MASKING):
@@ -98,23 +64,15 @@ class ModelPipeline:
         reporter.stage(Stage.MERGING)
         report_merge_input(len(points), len(np.unique(primitive_ids)))
         with track_stage_memory(Stage.MERGING):
-            instance_ids = merge_instances(
-                points, primitive_ids, view_data, view_masks, opts.merging
-            )
+            instance_ids = merge_instances(points, primitive_ids, view_data, view_masks)
         free_gpu_memory()
 
         reporter.stage(Stage.EMBEDDING)
         with track_stage_memory(Stage.EMBEDDING):
             # The fused points lie one TSDF voxel apart, which sizes the Instance masks.
-            plans = plan_views(
-                points, instance_ids, view_data, opts.embedding, opts.fusion.voxel_size
-            )
+            plans = plan_views(points, instance_ids, view_data, VOXEL_SIZE)
             embeddings = embed_instances(
-                plans,
-                view_data,
-                [v.path for v in capture.views],
-                self.image_encoder,
-                opts.embedding,
+                plans, view_data, [v.path for v in capture.views], self.image_encoder
             )
         # Instances no View sees well enough cannot be queried: drop them.
         merged = len(np.unique(instance_ids[instance_ids >= 0]))
@@ -133,7 +91,6 @@ class ModelPipeline:
                 [v.path for v in capture.views],
                 view_data.cameras,
                 self.captioner,
-                opts.captioning,
                 reporter.checkpoint,
             )
             caption_data = embed_descriptions(captions, self.caption_encoder)

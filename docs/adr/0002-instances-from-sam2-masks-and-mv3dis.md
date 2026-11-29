@@ -6,8 +6,7 @@ Instances must be findable by any free-text Query, so segmentation uses no vocab
 
 - Grounded-SAM2 or YOLO-World prompted with ScanNet200 class names (MV3DIS's default): an object outside the list never becomes an Instance.
 - Superpoints computed directly on the point cloud (cut-pursuit, VCCS): no mesh, but strays from the setup MV3DIS was tuned on.
-- `point_level=True`, every point its own primitive: broken at the vendored commit and allocates N×N matrices. The fallback primitive is a voxel grid (`superpoints.primitives = "voxel"`).
-
+- `point_level=True`, every point its own primitive: broken at the vendored commit and allocates N×N matrices.
 ## Consequences
 
 - Points keep the mesh vertex order and count from fusion onward; the PLY, `instance_ids.bin` and the MV3DIS input all rely on it.

@@ -1,13 +1,12 @@
 import logging
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Protocol
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.config import AlignmentOptions
 from scenetiq.domain.scene import FloatArray
 from scenetiq.pipeline.gpu_memory import free_gpu_memory
 from scenetiq.pipeline.view_data import FusedGeometry, ViewData
@@ -18,21 +17,22 @@ CONVENTIONAL_UP = (0.0, -1.0, 0.0)
 
 ALIGNMENT_LOGGER = "scenetiq.alignment"
 
+_MAX_VIEWS = 12
+_CONSENSUS_ANGLE_DEG = 10.0
+_CONSENSUS_FRACTION = 0.5
+_PLANE_DISTANCE = 0.03
+_MAX_PLANES = 5
+_MIN_PLANE_FRACTION = 0.05
+_MAX_PLANE_ANGLE_DEG = 10.0
+_PLANE_MAX_POINTS = 200_000
+_PLANE_ITERATIONS = 1000
+
 _logger = logging.getLogger(ALIGNMENT_LOGGER)
 
 
-class UpEstimator(Protocol):
-    def estimate(
-        self, images: npt.NDArray[np.uint8], focals: npt.NDArray[np.float32] | None
-    ) -> npt.ArrayLike: ...
-
-
 class GeoCalibUpEstimator:
-    def __init__(self, device: str = "cuda") -> None:
-        self.device = device
-
     def estimate(
-        self, images: npt.NDArray[np.uint8], focals: npt.NDArray[np.float32] | None
+        self, images: npt.NDArray[np.uint8], focals: npt.NDArray[np.float32]
     ) -> npt.NDArray[np.float32]:
         try:
             return self._estimate(images, focals)
@@ -43,14 +43,12 @@ class GeoCalibUpEstimator:
         import torch
         from geocalib import GeoCalib
 
-        model = GeoCalib().to(self.device)
+        model = GeoCalib().to("cuda")
         ups: list[np.ndarray] = []
         for i, image in enumerate(images):
             tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255.0
-            priors = None
-            if focals is not None:
-                priors = {"focal": torch.tensor(float(focals[i]), device=self.device)}
-            result = model.calibrate(tensor.to(self.device), priors=priors)
+            priors = {"focal": torch.tensor(float(focals[i]), device="cuda")}
+            result = model.calibrate(tensor.to("cuda"), priors=priors)
             # Despite the name, this vector is (0, -1, 0) for a level camera: it points up.
             ups.append(result["gravity"].vec3d.reshape(3).cpu().numpy())
         return np.stack(ups).astype(np.float32)
@@ -60,9 +58,6 @@ class GeoCalibUpEstimator:
 class PlaneCandidate:
     normal: Float64Array
     fraction: float
-
-
-PlaneSearch = Callable[[FloatArray, AlignmentOptions], list[PlaneCandidate]]
 
 
 @dataclass(frozen=True)
@@ -107,25 +102,25 @@ def evenly_spaced_views(view_count: int, max_views: int) -> list[int]:
     return [int(i) for i in np.linspace(0, view_count - 1, max_views).round()]
 
 
-def find_planes(points: FloatArray, options: AlignmentOptions) -> list[PlaneCandidate]:
+def find_planes(points: FloatArray) -> list[PlaneCandidate]:
     import open3d as o3d
 
     remaining = np.asarray(points, dtype=np.float64)
-    if len(remaining) > options.plane_max_points:
+    if len(remaining) > _PLANE_MAX_POINTS:
         rng = np.random.default_rng(0)
-        remaining = rng.choice(remaining, options.plane_max_points, replace=False, axis=0)
+        remaining = rng.choice(remaining, _PLANE_MAX_POINTS, replace=False, axis=0)
     total = len(remaining)
     # A smaller remainder could not hold a plane that qualifies.
-    smallest = max(3, math.ceil(options.min_plane_fraction * total))
+    smallest = max(3, math.ceil(_MIN_PLANE_FRACTION * total))
     candidates: list[PlaneCandidate] = []
-    for _ in range(options.max_planes):
+    for _ in range(_MAX_PLANES):
         if len(remaining) < smallest:
             break
         cloud = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(remaining))
         plane, inliers = cloud.segment_plane(
-            distance_threshold=options.plane_distance,
+            distance_threshold=_PLANE_DISTANCE,
             ransac_n=3,
-            num_iterations=options.plane_iterations,
+            num_iterations=_PLANE_ITERATIONS,
         )
         candidates.append(
             PlaneCandidate(normal=_unit(np.asarray(plane)[:3]), fraction=len(inliers) / total)
@@ -172,19 +167,14 @@ def format_alignment_line(
 def gravity_align(
     geometry: FusedGeometry,
     view_data: ViewData,
-    estimator: UpEstimator,
-    options: AlignmentOptions | None = None,
-    plane_search: PlaneSearch = find_planes,
+    estimator: GeoCalibUpEstimator,
 ) -> tuple[FusedGeometry, ViewData, bool]:
-    opts = options or AlignmentOptions()
-    chosen = evenly_spaced_views(len(view_data), opts.max_views)
+    chosen = evenly_spaced_views(len(view_data), _MAX_VIEWS)
     cameras = [view_data.cameras[i] for i in chosen]
-    focals = None
-    if opts.use_focal_prior:
-        focals = np.array(
-            [(cam.intrinsics[0, 0] + cam.intrinsics[1, 1]) / 2 for cam in cameras],
-            dtype=np.float32,
-        )
+    focals = np.array(
+        [(cam.intrinsics[0, 0] + cam.intrinsics[1, 1]) / 2 for cam in cameras],
+        dtype=np.float32,
+    )
     ups = np.asarray(estimator.estimate(view_data.images[chosen], focals), dtype=np.float64)
     world_ups = np.stack(
         [
@@ -192,15 +182,15 @@ def gravity_align(
             for cam, up in zip(cameras, ups, strict=True)
         ]
     )
-    consensus = find_up_consensus(world_ups, opts.consensus_angle_deg, opts.consensus_fraction)
+    consensus = find_up_consensus(world_ups, _CONSENSUS_ANGLE_DEG, _CONSENSUS_FRACTION)
     if consensus.direction is None:
         _logger.info("%s", format_alignment_line("none", 0.0, len(chosen), consensus.fraction))
         return geometry, view_data, False
     plane = select_plane(
-        plane_search(geometry.vertices, opts),
+        find_planes(geometry.vertices),
         consensus.direction,
-        opts.max_plane_angle_deg,
-        opts.min_plane_fraction,
+        _MAX_PLANE_ANGLE_DEG,
+        _MIN_PLANE_FRACTION,
     )
     up = consensus.direction if plane is None else plane.normal
     cos_angle = float(np.clip(up @ np.array(CONVENTIONAL_UP), -1.0, 1.0))

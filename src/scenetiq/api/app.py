@@ -4,7 +4,7 @@ import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePath
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi import Path as FastApiPath
@@ -17,7 +17,6 @@ from pydantic import BaseModel, Field
 from scenetiq.api.jobs import JobBusyError, JobRunner
 from scenetiq.api.progress import UploadProgress, report_progress
 from scenetiq.config import Settings
-from scenetiq.domain.ports import CaptionEncoder, Pipeline, QueryParser, TextEncoder
 from scenetiq.domain.query import ParsedQuery, QueryObject, QueryParseError
 from scenetiq.domain.scene import Aspect, Capture, View
 from scenetiq.query.ranking import QUERY_LOGGER, Match, MissingEmbeddingsError, run_query
@@ -32,11 +31,22 @@ from scenetiq.storage.scene_store import (
     UnknownCaptureError,
 )
 
+if TYPE_CHECKING:
+    from scenetiq.pipeline.model_pipeline import ModelPipeline
+    from scenetiq.pipeline.models.qwen3_embedding import Qwen3TextEmbedder
+    from scenetiq.pipeline.models.siglip2 import SigLIP2Encoder
+    from scenetiq.query.parser import VLMQueryParser
+
 logger = logging.getLogger(__name__)
 _query_logger = logging.getLogger(QUERY_LOGGER)
 
 _ALLOWED_FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}
 _ID_PATTERN = "^[0-9a-f]{32}$"  # capture ids become directory names, so never accept a path
+_QUERY_TOP_K = 5
+_QUERY_MAX_TOP_K = 20
+_QUERY_SCORE_RATIO = 0.5
+_UPLOAD_MAX_SIDE = 2048
+_UPLOAD_JPEG_QUALITY = 0.9
 _BINARY: dict[int | str, dict[str, Any]] = {
     200: {
         "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
@@ -46,10 +56,10 @@ _BINARY: dict[int | str, dict[str, Any]] = {
 
 def create_app(
     settings: Settings,
-    pipeline: Pipeline,
-    text_encoder: TextEncoder,
-    caption_encoder: CaptionEncoder,
-    query_parser: QueryParser,
+    pipeline: "ModelPipeline",
+    text_encoder: "SigLIP2Encoder",
+    caption_encoder: "Qwen3TextEmbedder",
+    query_parser: "VLMQueryParser",
 ) -> FastAPI:
 
     @asynccontextmanager
@@ -91,10 +101,10 @@ def create_app(
         return OptionsOut(
             min_views=settings.min_views,
             max_views=settings.max_views,
-            upload_max_side=settings.upload_max_side,
-            upload_jpeg_quality=settings.upload_jpeg_quality,
-            query_top_k=settings.query_top_k,
-            query_max_top_k=settings.query_max_top_k,
+            upload_max_side=_UPLOAD_MAX_SIDE,
+            upload_jpeg_quality=_UPLOAD_JPEG_QUALITY,
+            query_top_k=_QUERY_TOP_K,
+            query_max_top_k=_QUERY_MAX_TOP_K,
         )
 
     @app.post("/captures", status_code=status.HTTP_201_CREATED)
@@ -244,11 +254,11 @@ def create_app(
         text = body.text.strip()
         if not text:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Query text is empty")
-        top_k = settings.query_top_k if body.top_k is None else body.top_k
-        if not 1 <= top_k <= settings.query_max_top_k:
+        top_k = _QUERY_TOP_K if body.top_k is None else body.top_k
+        if not 1 <= top_k <= _QUERY_MAX_TOP_K:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                f"top_k must be 1-{settings.query_max_top_k}, got {top_k}",
+                f"top_k must be 1-{_QUERY_MAX_TOP_K}, got {top_k}",
             )
         instances = load_instances(directory)
         # A Scene where no Instance got a Caption has no Caption ranking: skip encoding.
@@ -263,7 +273,6 @@ def create_app(
                 caption_encoder.encode_query(wanted.phrase) if captioned else None,
                 wanted.aspects,
                 phrase=wanted.phrase,
-                negative_query_threshold=settings.negative_query_threshold,
             )
 
         # Only a parse failure the parser reports falls back; any other exception is a bug.
@@ -275,12 +284,10 @@ def create_app(
         try:
             matches = None
             if parsed is not None and parsed.constraints:
-                matches = run_spatial_query(
-                    instances, parsed, lambda o, k: rank(o, k, None), top_k, settings.spatial
-                )
+                matches = run_spatial_query(instances, parsed, lambda o, k: rank(o, k, None), top_k)
             relations_applied = matches is not None
             if matches is None:  # no Relation, no valid assignment or no parse: plain Query
-                matches = rank(_plain_object(text, parsed), top_k, settings.query_score_ratio)
+                matches = rank(_plain_object(text, parsed), top_k, _QUERY_SCORE_RATIO)
         except MissingEmbeddingsError as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
         return QueryOut(

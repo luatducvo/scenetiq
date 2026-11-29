@@ -3,9 +3,12 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from scenetiq.config import CaptioningOptions
 from scenetiq.pipeline.models.resident_model import ResidentModel
 from scenetiq.pipeline.stages.captioning import CAPTION_PROMPT, CAPTION_SCHEMA
+
+_MODEL_ID = "Qwen/Qwen3-VL-8B-Instruct"
+_MAX_PIXELS = 448 * 448
+_MAX_NEW_TOKENS = 320
 
 
 def fit_pixels(width: int, height: int, max_pixels: int) -> tuple[int, int]:
@@ -30,9 +33,7 @@ class _LoadedModel:
 
 
 class QwenVLCaptioner:
-    def __init__(self, options: CaptioningOptions | None = None, device: str = "cuda") -> None:
-        self.options = options or CaptioningOptions()
-        self.device = device
+    def __init__(self) -> None:
         self._resident = ResidentModel(self._load)
 
     def _load(self) -> _LoadedModel:
@@ -40,11 +41,9 @@ class QwenVLCaptioner:
         import xgrammar
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
-        model = AutoModelForImageTextToText.from_pretrained(
-            self.options.model_id, dtype=torch.bfloat16
-        )
-        model = model.to(self.device).eval()
-        processor = AutoProcessor.from_pretrained(self.options.model_id)
+        model = AutoModelForImageTextToText.from_pretrained(_MODEL_ID, dtype=torch.bfloat16)
+        model = model.to("cuda").eval()
+        processor = AutoProcessor.from_pretrained(_MODEL_ID)
         # The mask must cover every logit, so size it by the output layer, which is
         # padded beyond the tokenizer's vocabulary.
         vocab_size = model.get_output_embeddings().weight.shape[0]
@@ -64,7 +63,7 @@ class QwenVLCaptioner:
                 add_generation_prompt=True,
                 return_dict=True,
                 return_tensors="pt",
-            ).to(self.device)
+            ).to("cuda")
             with torch.inference_mode():
                 generated = loaded.model.generate(
                     **inputs,
@@ -77,10 +76,9 @@ class QwenVLCaptioner:
             return loaded.processor.batch_decode(reply, skip_special_tokens=True)[0]
 
     def describe(self, images: list[Any]) -> str:
-        budget = self.options.max_pixels
         content: list[dict[str, Any]] = [
-            {"type": "image", "image": image.resize(fit_pixels(*image.size, budget))}
+            {"type": "image", "image": image.resize(fit_pixels(*image.size, _MAX_PIXELS))}
             for image in images
         ]
         content.append({"type": "text", "text": CAPTION_PROMPT})
-        return self.generate(content, CAPTION_SCHEMA, self.options.max_new_tokens)
+        return self.generate(content, CAPTION_SCHEMA, _MAX_NEW_TOKENS)

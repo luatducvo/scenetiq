@@ -124,7 +124,6 @@ def run_query(
     caption_query: FloatArray | None = None,
     aspects: Sequence[Aspect] = (),
     phrase: str | None = None,
-    negative_query_threshold: float = 0.35,
 ) -> list[Match]:
     if not instances:
         return []
@@ -162,8 +161,7 @@ def run_query(
                 inst_by_id[i],
                 caption.get(i, (None, None))[0],
                 aspects,
-                negative_query_threshold,
-                image.get(i),
+                image_score=image.get(i),
             )
         }
         if not matching_ids:

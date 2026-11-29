@@ -1,7 +1,6 @@
 import json
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
 
-from scenetiq.config import QueryParserOptions
 from scenetiq.domain.query import (
     MAX_CONSTRAINTS,
     MAX_QUERY_OBJECTS,
@@ -13,6 +12,9 @@ from scenetiq.domain.query import (
 )
 from scenetiq.domain.scene import Aspect
 
+if TYPE_CHECKING:
+    from scenetiq.pipeline.models.qwen3_vl import QwenVLCaptioner
+
 OBJECT_IDS = tuple("abcdefghijklmnopqrstuvwxyz"[:MAX_QUERY_OBJECTS])
 
 MAX_PHRASE_LENGTH = 120
@@ -20,6 +22,8 @@ MAX_PHRASE_LENGTH = 120
 MAX_UNSUPPORTED = 4
 
 MAX_UNSUPPORTED_LENGTH = 80
+
+_MAX_NEW_TOKENS = 1024
 
 _ID = {"enum": list(OBJECT_IDS)}
 
@@ -218,18 +222,11 @@ def _constraint(item: object) -> Constraint:
     return Constraint(relation, subject, tuple(anchors))
 
 
-class SchemaGenerator(Protocol):
-    def generate(
-        self, content: list[dict[str, Any]], schema: dict[str, Any], max_new_tokens: int
-    ) -> str: ...
-
-
 class VLMQueryParser:
-    def __init__(self, model: SchemaGenerator, options: QueryParserOptions | None = None) -> None:
+    def __init__(self, model: "QwenVLCaptioner") -> None:
         self.model = model
-        self.options = options or QueryParserOptions()
 
     def parse(self, text: str) -> ParsedQuery:
         content = [{"type": "text", "text": parse_prompt(text)}]
-        reply = self.model.generate(content, PARSE_SCHEMA, self.options.max_new_tokens)
+        reply = self.model.generate(content, PARSE_SCHEMA, _MAX_NEW_TOKENS)
         return read_parsed_query(reply)

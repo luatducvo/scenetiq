@@ -1,7 +1,6 @@
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.config import MergingOptions
 from scenetiq.domain.scene import FloatArray
 from scenetiq.pipeline.stages.masking import ViewMasks
 from scenetiq.pipeline.view_data import ViewData
@@ -9,6 +8,10 @@ from scenetiq.pipeline.view_data import ViewData
 MIN_MERGE_POINTS = 8
 
 MIN_MERGE_PRIMITIVES = 2
+
+_VISIBILITY_RTOL = 0.05
+_MERGE_SMALL_POINTS = 200
+_MIN_INSTANCE_POINTS = 50
 
 
 def labels_to_instance_ids(labels: npt.ArrayLike, min_points: int) -> npt.NDArray[np.int32]:
@@ -27,7 +30,6 @@ def merge_instances(
     primitive_ids: npt.ArrayLike,
     view_data: ViewData,
     view_masks: list[ViewMasks],
-    options: MergingOptions | None = None,
 ) -> npt.NDArray[np.int32]:
     point_count = len(points)
     if point_count < MIN_MERGE_POINTS:
@@ -44,7 +46,6 @@ def merge_instances(
 
     from scenetiq.vendor.mv3dis.in_memory import InMemoryMV3DIS
 
-    opts = options or MergingOptions()
     used = [i for i, vm in enumerate(view_masks) if len(vm.masks) > 0]
     if not used:
         raise RuntimeError("no View produced any Mask; nothing to merge into Instances")
@@ -56,8 +57,8 @@ def merge_instances(
         depths=view_data.depth[used],
         mask_list=[view_masks[i].masks for i in used],
         pred_score=[view_masks[i].scores for i in used],
-        thres_dis=opts.visibility_rtol,
-        thres_merge=opts.merge_small_points,
+        thres_dis=_VISIBILITY_RTOL,
+        thres_merge=_MERGE_SMALL_POINTS,
     )
     labels = agent.run()
-    return labels_to_instance_ids(labels, opts.min_instance_points)
+    return labels_to_instance_ids(labels, _MIN_INSTANCE_POINTS)

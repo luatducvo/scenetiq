@@ -75,13 +75,7 @@ Answering Queries about Relations between Instances. The first slice covers Rela
 ## Architecture
 
 **Pipeline**:
-The stages that turn a Capture into a Reconstruction, in order: Reconstructing, Fusing, Aligning, Superpoints, Masking, Merging, Embedding, Captioning. Also the Port the API runs a job through.
-_Avoid_: Workflow, process
-
-**Port**:
-One of the interfaces in `scenetiq.domain.ports` that the API depends on without knowing what is behind it: Pipeline, TextEncoder, CaptionEncoder, QueryParser and JobReporter.
-_Avoid_: Backend, provider, service
+The stages that turn a Capture into a Reconstruction, in order: Reconstructing, Fusing, Aligning, Superpoints, Masking, Merging, Embedding, Captioning._Avoid_: Workflow, process
 
 **Model Pipeline**:
-The Pipeline that runs the models (DA3, SAM2, MV3DIS, SigLIP2, Qwen3-VL, Qwen3-Embedding); `ModelPipeline` in code. The only Pipeline the product runs.
-_Avoid_: Real pipeline, GPU pipeline, production pipeline
+The Pipeline that runs the models (DA3, SAM2, MV3DIS, SigLIP2, Qwen3-VL, Qwen3-Embedding); `ModelPipeline` in code._Avoid_: Real pipeline, GPU pipeline, production pipeline

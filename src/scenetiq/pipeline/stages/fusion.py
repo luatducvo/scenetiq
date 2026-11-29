@@ -1,29 +1,32 @@
 import numpy as np
 
-from scenetiq.config import FusionOptions
 from scenetiq.pipeline.stages.da3_adapters import c2w_to_w2c
 from scenetiq.pipeline.view_data import FusedGeometry, ViewData
 
+VOXEL_SIZE = 0.02
+_SDF_TRUNC_VOXELS = 4.0
+_BLOCK_RESOLUTION = 16
+_INITIAL_BLOCK_COUNT = 1000
 
-def fuse(view_data: ViewData, options: FusionOptions | None = None) -> FusedGeometry:
+
+def fuse(view_data: ViewData) -> FusedGeometry:
     import open3d as o3d
 
-    opts = options or FusionOptions()
     device = o3d.core.Device("CPU:0")
     grid = o3d.t.geometry.VoxelBlockGrid(
         attr_names=("tsdf", "weight", "color"),
         attr_dtypes=(o3d.core.float32, o3d.core.float32, o3d.core.float32),
         attr_channels=((1,), (1,), (3,)),
-        voxel_size=opts.voxel_size,
-        block_resolution=opts.block_resolution,
-        block_count=opts.initial_block_count,
+        voxel_size=VOXEL_SIZE,
+        block_resolution=_BLOCK_RESOLUTION,
+        block_count=_INITIAL_BLOCK_COUNT,
         device=device,
     )
     depth_max = float(view_data.depth.max()) + 1.0  # Open3D requires one; this cuts nothing.
     tsdf_args = {
         "depth_scale": 1.0,
         "depth_max": depth_max,
-        "trunc_voxel_multiplier": opts.sdf_trunc_voxels,
+        "trunc_voxel_multiplier": _SDF_TRUNC_VOXELS,
     }
     integrated = False
     for i, cam in enumerate(view_data.cameras):

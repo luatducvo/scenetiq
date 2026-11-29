@@ -33,11 +33,11 @@ def torch_family(lock: str | Path) -> list[str]:
     )
 
 
-def held_constraints(version: Callable[[str], str] = importlib.metadata.version) -> str:
+def held_constraints() -> str:
     lines = []
     for name in ("torch", "torchvision"):
         try:
-            installed = version(name)
+            installed = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
             continue
         lines.append(f"{name}=={installed.partition('+')[0]}")

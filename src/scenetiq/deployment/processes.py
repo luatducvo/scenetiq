@@ -10,7 +10,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import deque
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -94,10 +94,8 @@ class RunningServer:
         self,
         process: subprocess.Popen[str],
         max_lines: int = 1000,
-        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._process = process
-        self._clock = clock
         self._lock = threading.Lock()
         self._lines: deque[str] = deque(maxlen=max_lines)
         self._line_count = 0
@@ -145,7 +143,7 @@ class RunningServer:
         else:
             same = isinstance(current, JobProgress) and current.job_id == progress.job_id
             ended = progress.status != "running"
-        now = self._clock()
+        now = time.monotonic()
         if not same:
             self._activity_started = now
             self._activity_ended = None
@@ -164,7 +162,7 @@ class RunningServer:
 
     def status_line(self) -> str:
         with self._lock:
-            end = self._clock() if self._activity_ended is None else self._activity_ended
+            end = time.monotonic() if self._activity_ended is None else self._activity_ended
             elapsed = end - self._activity_started
             if isinstance(self._activity, UploadProgress):
                 return render_upload_bar(self._activity, elapsed)
@@ -193,12 +191,8 @@ def start_server(env: dict[str, str], port: int) -> RunningServer:
     return RunningServer(process)
 
 
-def watch(
-    server: RunningServer,
-    show: Callable[[str], None] | None = None,
-    poll: float = 1.0,
-) -> None:
-    draw = show or live_display()
+def watch(server: RunningServer, poll: float = 1.0) -> None:
+    draw = live_display()
     cursor = 0
     try:
         while True:

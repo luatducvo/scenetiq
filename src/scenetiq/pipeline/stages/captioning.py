@@ -2,15 +2,17 @@ import json
 import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.config import CaptioningOptions
-from scenetiq.domain.ports import CaptionEncoder
 from scenetiq.domain.scene import Aspect, Camera, Caption, EmbeddedCaption, FloatArray
 from scenetiq.pipeline.stages.embedding import ViewPlans, crop_box, photo_pixels
+
+if TYPE_CHECKING:
+    from scenetiq.pipeline.models.qwen3_embedding import Qwen3TextEmbedder
+    from scenetiq.pipeline.models.qwen3_vl import QwenVLCaptioner
 
 CAPTIONING_LOGGER = "scenetiq.captioning"
 
@@ -19,6 +21,10 @@ _logger = logging.getLogger(CAPTIONING_LOGGER)
 MAX_SYNONYMS = 3
 
 BOX_COLOR = (255, 0, 0)
+
+_VIEWS_PER_INSTANCE = 3
+_CONTEXT_EXPAND = 0.6
+_BACKGROUND_DIM = 0.35
 
 _ASPECT_PROMPTS = {
     Aspect.IDENTITY: "what the object is and what else people call it",
@@ -64,10 +70,6 @@ CAPTION_SCHEMA: dict[str, Any] = {
 
 
 class UnusableReplyError(ValueError): ...
-
-
-class Captioner(Protocol):
-    def describe(self, images: list[Any]) -> str: ...
 
 
 def parse_caption(reply: str) -> Caption:
@@ -143,30 +145,27 @@ def caption_instances(
     plans: ViewPlans,
     image_paths: Sequence[Path],
     cameras: Sequence[Camera],
-    captioner: Captioner,
-    options: CaptioningOptions | None = None,
-    checkpoint: Callable[[], None] | None = None,
+    captioner: "QwenVLCaptioner",
+    checkpoint: Callable[[], None],
 ) -> dict[int, Caption]:
-    opts = options or CaptioningOptions()
-    chosen = {iid: plan[: opts.views_per_instance] for iid, plan in plans.items() if plan}
+    chosen = {iid: plan[:_VIEWS_PER_INSTANCE] for iid, plan in plans.items() if plan}
     crops: dict[int, list[tuple[int, Any]]] = {iid: [] for iid in chosen}
     for seen in photo_pixels(chosen, image_paths, cameras):
         crop = boxed_crop(
             seen.photo,
             seen.u,
             seen.v,
-            opts.context_expand,
+            _CONTEXT_EXPAND,
             BOX_COLOR,
             seen.mask,
-            opts.background_dim,
+            _BACKGROUND_DIM,
         )
         crops[seen.instance_id].append((seen.rank, crop))
 
     captions: dict[int, Caption] = {}
     for iid, ordered in crops.items():
         images = [crop for _, crop in sorted(ordered, key=lambda pair: pair[0])]
-        if checkpoint is not None:
-            checkpoint()
+        checkpoint()
         reply = captioner.describe(images)
         try:
             captions[iid] = parse_caption(reply)
@@ -179,7 +178,7 @@ def caption_instances(
 
 
 def embed_descriptions(
-    captions: dict[int, Caption], encoder: CaptionEncoder
+    captions: dict[int, Caption], encoder: "Qwen3TextEmbedder"
 ) -> dict[int, EmbeddedCaption]:
     owners = [(iid, aspect) for iid, c in captions.items() for aspect in c.descriptions()]
     embeddings = encoder.encode_documents([captions[iid].description(a) for iid, a in owners])
