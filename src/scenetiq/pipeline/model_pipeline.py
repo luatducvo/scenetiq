@@ -51,7 +51,7 @@ class ModelPipeline:
         primitive_ids = mesh_superpoints(points, geometry.triangles)
 
         reporter.stage(Stage.MASKING)
-        view_masks = self.masker.masks_for(view_data, reporter.checkpoint)
+        view_masks = self.masker.masks_for(view_data, reporter.progress(len(view_data.images)))
 
         reporter.stage(Stage.MERGING)
         instance_ids = merge_instances(points, primitive_ids, view_data, view_masks)
@@ -70,12 +70,13 @@ class ModelPipeline:
         )
 
         reporter.stage(Stage.CAPTIONING)
+        caption_plans = {iid: plan for iid, plan in plans.items() if iid in embeddings and plan}
         captions = caption_instances(
-            {iid: plan for iid, plan in plans.items() if iid in embeddings},
+            caption_plans,
             image_paths,
             view_data.cameras,
             self.captioner,
-            reporter.checkpoint,
+            reporter.progress(len(caption_plans)),
         )
         caption_data = embed_descriptions(captions, self.caption_encoder)
         reporter.note(f"{len(captions)} of {len(embeddings)} Instances got a Caption.")

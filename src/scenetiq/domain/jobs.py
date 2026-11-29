@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
@@ -36,5 +37,7 @@ class JobReporter(Protocol):
     def stage(self, stage: Stage) -> None: ...
 
     def checkpoint(self) -> None: ...
+
+    def progress(self, total: int) -> Callable[[], None]: ...
 
     def note(self, message: str) -> None: ...

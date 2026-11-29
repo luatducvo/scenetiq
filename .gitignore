@@ -31,6 +31,9 @@ coverage.xml
 # Local storage root (Scenes, job database)
 /data/
 
+# Log files
+/logs/
+
 # Jupyter
 .ipynb_checkpoints/
 

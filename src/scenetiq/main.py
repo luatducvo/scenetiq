@@ -3,11 +3,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from loguru import logger
 
 from scenetiq.api.dependencies import Models, require_token
 from scenetiq.api.routes import captures, jobs, queries, scenes, system
 from scenetiq.config import Settings
 from scenetiq.jobs import JobRunner
+from scenetiq.log import configure_logging
 from scenetiq.storage.scene_store import SceneStore
 
 
@@ -29,12 +31,16 @@ def create_app(settings: Settings, models: Models) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         store = SceneStore(settings.storage_root)
-        store.fail_unfinished_jobs()
+        interrupted = store.fail_unfinished_jobs()
+        if interrupted:
+            logger.warning("{} unfinished job(s) marked failed after a restart", interrupted)
         app.state.store = store
         app.state.runner = JobRunner(store, models.pipeline)
+        logger.info("SceneTIQ started; storage root {}", settings.storage_root.resolve())
         yield
         app.state.runner.join(timeout=5)
         store.close()
+        logger.info("SceneTIQ stopped")
 
     app = FastAPI(title="SceneTIQ", lifespan=lifespan, dependencies=[Depends(require_token)])
     app.add_middleware(
@@ -51,4 +57,5 @@ def create_app(settings: Settings, models: Models) -> FastAPI:
 
 
 def build_app() -> FastAPI:
+    configure_logging()
     return create_app(Settings.from_env(), build_models())

@@ -1,4 +1,3 @@
-import contextlib
 import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -6,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
+from loguru import logger
 
 from scenetiq.domain.scene import Aspect, Camera, Caption, EmbeddedCaption, FloatArray
 from scenetiq.pipeline.stages.embedding import ViewPlans, crop_box, photo_pixels
@@ -163,8 +163,10 @@ def caption_instances(
         images = [crop for _, crop in sorted(ordered, key=lambda pair: pair[0])]
         checkpoint()
         reply = captioner.describe(images)
-        with contextlib.suppress(UnusableReplyError):
+        try:
             captions[iid] = parse_caption(reply)
+        except UnusableReplyError as exc:
+            logger.warning("Instance {} got no Caption: {}", iid, exc)
     return captions
 
 

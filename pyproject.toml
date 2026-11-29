@@ -16,6 +16,7 @@ classifiers = [
 ]
 dependencies = [
   "fastapi>=0.162",
+  "loguru>=0.8",
   "numpy>=1.26",
   "pillow>=13",
   "python-multipart>=0.0.33",

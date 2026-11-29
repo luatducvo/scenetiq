@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import contextlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
+from loguru import logger
 
 from scenetiq.domain.query import ParsedQuery, QueryObject, QueryParseError
 from scenetiq.domain.scene import Instance
@@ -50,8 +51,10 @@ def answer_query(
         )
 
     parsed: ParsedQuery | None = None
-    with contextlib.suppress(QueryParseError):
+    try:
         parsed = parser.parse(text)
+    except QueryParseError as exc:
+        logger.warning("Query parser failed; ranking without Relations: {}", exc)
     matches = None
     if parsed is not None and parsed.constraints:
         matches = run_spatial_query(instances, parsed, lambda o, k: rank(o, k, None), top_k)
