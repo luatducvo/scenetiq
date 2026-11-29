@@ -17,29 +17,33 @@ Turns uncalibrated photos of a static scene into a metric 3D point cloud split i
 | `src/scenetiq/config.py`, `server.py` | Every setting and its default; wiring the Ports into the app |
 | `frontend/` | React + Vite + TypeScript viewer |
 | `notebooks/` | Starts the backend on a GPU runtime |
-| `tests/` | `unit/` and `integration/` run on CPU; `smoke/` runs the Model Pipeline on a GPU; `stubs/` stands in for the models |
+| `scripts/export_openapi.py` | Writes the API's OpenAPI schema to `frontend/openapi.json` |
 | `GLOSSARY.md`, `docs/adr/` | Domain terms and design decisions |
 
 ## Local development
 
-Needs [uv](https://docs.astral.sh/uv/) and Node.js. The local backend runs on Stubs (a prepared Scene, no model), so no GPU is needed.
+Needs [uv](https://docs.astral.sh/uv/) and Node.js. The frontend builds on its own: its API types come from the committed `frontend/openapi.json`, so no backend is needed to build it. To use it, point it at a backend on a GPU runtime (see below).
 
 ```bash
 uv sync
-uv run pre-commit install
-SCENETIQ_TOKEN=dev uv run uvicorn --factory tests.stubs.server:build_app --port 8001
+uv run pre-commit install                   # file checks, codespell, pyproject-fmt, ruff, ty and uv lock on every commit
 
-cp frontend/.env.example frontend/.env      # already points at localhost:8001 with token "dev"
+cp frontend/.env.example frontend/.env      # then fill in the tunnel URL and token
 npm --prefix frontend install
 npm --prefix frontend run dev               # http://localhost:3000
 ```
 
-Checks (also run by the pre-commit hooks):
+After changing a route or its models, regenerate the schema and the frontend types:
+
+```bash
+uv run python scripts/export_openapi.py && npm --prefix frontend run generate:api
+```
+
+Checks:
 
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
-uv run pytest
 npm --prefix frontend run lint && npm --prefix frontend run typecheck && npm --prefix frontend run build
 ```
 

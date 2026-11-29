@@ -85,11 +85,3 @@ _Avoid_: Backend, provider, service
 **Model Pipeline**:
 The Pipeline that runs the models (DA3, SAM2, MV3DIS, SigLIP2, Qwen3-VL, Qwen3-Embedding); `ModelPipeline` in code. The only Pipeline the product runs.
 _Avoid_: Real pipeline, GPU pipeline, production pipeline
-
-**Stub**:
-A stand-in for a Port that gives prepared answers without any model, in `tests/stubs/`: `StubPipeline` returns the stub Scene (a chair, a table and a lamp with hand-picked points and embeddings). Used by integration tests and the local backend, never by the product.
-_Avoid_: Fake, mock, dummy, demo
-
-**Smoke test**:
-A test in `tests/smoke/` that runs the Model Pipeline and its models on one Capture on a GPU runtime and checks that the results are plausible. Pass or fail; it does not measure ranking quality.
-_Avoid_: Evaluation, evaluation suite, GPU test, end-to-end test

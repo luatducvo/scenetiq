@@ -4,7 +4,7 @@ import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePath
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi import Path as FastApiPath
@@ -37,6 +37,11 @@ _query_logger = logging.getLogger(QUERY_LOGGER)
 
 _ALLOWED_FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}
 _ID_PATTERN = "^[0-9a-f]{32}$"  # capture ids become directory names, so never accept a path
+_BINARY: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+    }
+}
 
 
 def create_app(
@@ -78,8 +83,8 @@ def create_app(
     app.state.text_encoder = text_encoder
 
     @app.get("/health")
-    def health(request: Request) -> dict[str, str | bool]:
-        return {"status": "ok", "job_running": request.app.state.runner.busy}
+    def health(request: Request) -> HealthOut:
+        return HealthOut(status="ok", job_running=request.app.state.runner.busy)
 
     @app.get("/options")
     def get_options() -> OptionsOut:
@@ -93,7 +98,7 @@ def create_app(
         )
 
     @app.post("/captures", status_code=status.HTTP_201_CREATED)
-    def start_capture(request: Request, body: CaptureIn) -> dict[str, str]:
+    def start_capture(request: Request, body: CaptureIn) -> CaptureOut:
         if not settings.min_views <= body.view_count <= settings.max_views:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -102,7 +107,7 @@ def create_app(
             )
         if request.app.state.runner.busy:
             raise HTTPException(status.HTTP_409_CONFLICT, "another job is running")
-        return {"capture_id": request.app.state.store.start_capture(body.view_count)}
+        return CaptureOut(capture_id=request.app.state.store.start_capture(body.view_count))
 
     # One URL for every View, so that browsers reuse a single cached CORS preflight.
     @app.post("/captures/{capture_id}/views", status_code=status.HTTP_204_NO_CONTENT)
@@ -130,7 +135,7 @@ def create_app(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown Capture") from exc
 
     @app.post("/scenes", status_code=status.HTTP_201_CREATED)
-    def create_scene(request: Request, body: SceneIn) -> dict[str, str]:
+    def create_scene(request: Request, body: SceneIn) -> SceneCreatedOut:
         runner: JobRunner = request.app.state.runner
         store: SceneStore = request.app.state.store
         try:
@@ -156,7 +161,7 @@ def create_app(
             raise
         selected = paths[:: settings.view_stride]
         runner.start(record, Capture(views=[View(path=p) for p in selected]))
-        return {"scene_id": record.scene_id, "job_id": record.job_id}
+        return SceneCreatedOut(scene_id=record.scene_id, job_id=record.job_id)
 
     @app.get("/jobs/{job_id}")
     def get_job(request: Request, job_id: str) -> JobOut:
@@ -168,7 +173,7 @@ def create_app(
         return JobOut(
             job_id=record.job_id,
             scene_id=record.scene_id,
-            status=record.status.value,
+            status=record.status,
             stage=record.stage,
             error=record.error,
             started_at=record.started_at,
@@ -184,7 +189,7 @@ def create_app(
         )
 
     @app.post("/jobs/{job_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
-    def cancel_job(request: Request, job_id: str) -> dict[str, str]:
+    def cancel_job(request: Request, job_id: str) -> CancelOut:
         record = request.app.state.store.get_job(job_id)
         if record is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job")
@@ -193,7 +198,7 @@ def create_app(
             raise HTTPException(status.HTTP_409_CONFLICT, f"job is {record.status.value}")
         if not request.app.state.runner.cancel(job_id):
             raise HTTPException(status.HTTP_409_CONFLICT, "job is already finishing")
-        return {"job_id": job_id, "status": "cancelling"}
+        return CancelOut(job_id=job_id, status="cancelling")
 
     @app.get("/scenes")
     def list_scenes(request: Request) -> list[SceneOut]:
@@ -209,12 +214,12 @@ def create_app(
             raise HTTPException(status.HTTP_409_CONFLICT, "Scene job still running")
         store.delete_scene(scene_id)
 
-    @app.get("/scenes/{scene_id}/points")
+    @app.get("/scenes/{scene_id}/points", response_class=FileResponse, responses=_BINARY)
     def get_points(request: Request, scene_id: str) -> FileResponse:
         directory = _ready_reconstruction_dir(request.app.state.store, scene_id)
         return FileResponse(directory / POINTS_FILE, media_type="application/octet-stream")
 
-    @app.get("/scenes/{scene_id}/instance-ids")
+    @app.get("/scenes/{scene_id}/instance-ids", response_class=FileResponse, responses=_BINARY)
     def get_instance_ids(request: Request, scene_id: str) -> FileResponse:
         directory = _ready_reconstruction_dir(request.app.state.store, scene_id)
         return FileResponse(directory / INSTANCE_IDS_FILE, media_type="application/octet-stream")
@@ -301,6 +306,11 @@ def create_app(
     return app
 
 
+class HealthOut(BaseModel):
+    status: Literal["ok"]
+    job_running: bool
+
+
 class OptionsOut(BaseModel):
     min_views: int
     max_views: int
@@ -314,9 +324,18 @@ class CaptureIn(BaseModel):
     view_count: int
 
 
+class CaptureOut(BaseModel):
+    capture_id: str
+
+
 class SceneIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     capture_id: str = Field(pattern=_ID_PATTERN)
+
+
+class SceneCreatedOut(BaseModel):
+    scene_id: str
+    job_id: str
 
 
 class SceneOut(BaseModel):
@@ -324,7 +343,7 @@ class SceneOut(BaseModel):
     job_id: str
     name: str
     created_at: str
-    status: str
+    status: JobStatus
     started_at: str | None
     finished_at: str | None
     instance_count: int | None
@@ -345,7 +364,7 @@ class NoteOut(BaseModel):
 class JobOut(BaseModel):
     job_id: str
     scene_id: str
-    status: str
+    status: JobStatus
     stage: str | None
     error: str | None
     started_at: str | None
@@ -357,9 +376,9 @@ class JobOut(BaseModel):
 
 class InstanceOut(BaseModel):
     instance_id: int
-    centroid: list[float]
-    bbox_min: list[float]
-    bbox_max: list[float]
+    centroid: tuple[float, float, float]
+    bbox_min: tuple[float, float, float]
+    bbox_max: tuple[float, float, float]
     name: str | None
 
 
@@ -380,6 +399,11 @@ class MatchOut(BaseModel):
     caption_score: float | None
     caption_aspect: Aspect | None
     anchors: list[AnchorOut]
+
+
+class CancelOut(BaseModel):
+    job_id: str
+    status: Literal["cancelling"]
 
 
 class QueryOut(BaseModel):
@@ -424,7 +448,7 @@ def _scene_summary(record: SceneRecord) -> SceneOut:
         job_id=record.job_id,
         name=record.name,
         created_at=record.created_at,
-        status=record.status.value,
+        status=record.status,
         started_at=record.started_at,
         finished_at=record.finished_at,
         instance_count=record.instance_count,
