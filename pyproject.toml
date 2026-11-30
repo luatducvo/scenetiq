@@ -8,10 +8,9 @@ version = "0.1.0"
 description = "Reconstruct a static Scene from 2D photos and find its Instances with open-vocabulary Queries."
 readme = "README.md"
 authors = [ { name = "luatducvo", email = "lvo017205@gmail.com" } ]
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.13,<3.14"
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
@@ -66,7 +65,7 @@ requires-dist = [
 ]
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py313"
 line-length = 100
 extend-exclude = [
   # Third-party skill docs, kept as published
