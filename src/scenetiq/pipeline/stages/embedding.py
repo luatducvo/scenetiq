@@ -1,7 +1,7 @@
 import math
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -10,9 +10,6 @@ from scenetiq.domain.scene import Camera, FloatArray
 from scenetiq.domain.vectors import l2_normalize
 from scenetiq.pipeline.cameras import c2w_to_w2c
 from scenetiq.pipeline.view_data import ViewData
-
-if TYPE_CHECKING:
-    from scenetiq.pipeline.models.siglip2 import SigLIP2
 
 MASK_FILL = (127, 127, 127)
 
@@ -98,6 +95,10 @@ def crop_box(
     return left, top, right, bottom
 
 
+class ImageEncoder(Protocol):
+    def encode_images(self, images: list[Any]) -> FloatArray: ...
+
+
 class PlannedView(NamedTuple):
     view_index: int
     u: npt.NDArray[np.int64]
@@ -171,7 +172,7 @@ def embed_instances(
     plans: ViewPlans,
     view_data: ViewData,
     image_paths: Sequence[Path],
-    encoder: "SigLIP2",
+    encoder: ImageEncoder,
 ) -> dict[int, FloatArray]:
     from PIL import Image
 

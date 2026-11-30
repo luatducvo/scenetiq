@@ -1,29 +1,48 @@
+from collections.abc import Callable
+from typing import Protocol
+
 import numpy as np
 
 from scenetiq.domain.instances import build_instances
 from scenetiq.domain.jobs import JobReporter
-from scenetiq.domain.scene import Capture, Reconstruction, Stage
+from scenetiq.domain.scene import Capture, Reconstruction, Stage, View
 from scenetiq.pipeline.gpu_memory import free_gpu_memory
-from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
-from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
-from scenetiq.pipeline.models.siglip2 import SigLIP2
-from scenetiq.pipeline.stages.alignment import GeoCalibUpEstimator, gravity_align
-from scenetiq.pipeline.stages.captioning import caption_instances, embed_descriptions
-from scenetiq.pipeline.stages.embedding import embed_instances, plan_views
+from scenetiq.pipeline.stages.alignment import UpEstimator, gravity_align
+from scenetiq.pipeline.stages.captioning import (
+    Captioner,
+    DocumentEncoder,
+    caption_instances,
+    embed_descriptions,
+)
+from scenetiq.pipeline.stages.embedding import ImageEncoder, embed_instances, plan_views
 from scenetiq.pipeline.stages.fusion import VOXEL_SIZE, fuse
-from scenetiq.pipeline.stages.masking import SAM2Masker
+from scenetiq.pipeline.stages.masking import ViewMasks
 from scenetiq.pipeline.stages.merging import merge_instances
-from scenetiq.pipeline.stages.reconstructing import DA3Reconstructor
 from scenetiq.pipeline.stages.superpoints import mesh_superpoints
+from scenetiq.pipeline.view_data import ViewData
+
+
+class Reconstructor(Protocol):
+    def reconstruct(self, views: list[View]) -> ViewData: ...
+
+
+class Masker(Protocol):
+    def masks_for(self, view_data: ViewData, checkpoint: Callable[[], None]) -> list[ViewMasks]: ...
 
 
 class ModelPipeline:
     def __init__(
-        self, image_encoder: SigLIP2, captioner: Qwen3VL, caption_encoder: Qwen3Embedder
+        self,
+        reconstructor: Reconstructor,
+        masker: Masker,
+        up_estimator: UpEstimator,
+        image_encoder: ImageEncoder,
+        captioner: Captioner,
+        caption_encoder: DocumentEncoder,
     ) -> None:
-        self.reconstructor = DA3Reconstructor()
-        self.masker = SAM2Masker()
-        self.up_estimator = GeoCalibUpEstimator()
+        self.reconstructor = reconstructor
+        self.masker = masker
+        self.up_estimator = up_estimator
         self.image_encoder = image_encoder
         self.captioner = captioner
         self.caption_encoder = caption_encoder

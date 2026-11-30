@@ -1,7 +1,7 @@
 import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -9,10 +9,6 @@ from loguru import logger
 
 from scenetiq.domain.scene import Aspect, Camera, Caption, EmbeddedCaption, FloatArray
 from scenetiq.pipeline.stages.embedding import ViewPlans, crop_box, photo_pixels
-
-if TYPE_CHECKING:
-    from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
-    from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
 
 MAX_SYNONYMS = 3
 
@@ -66,6 +62,14 @@ CAPTION_SCHEMA: dict[str, Any] = {
 
 
 class UnusableReplyError(ValueError): ...
+
+
+class Captioner(Protocol):
+    def describe(self, images: list[Any]) -> str: ...
+
+
+class DocumentEncoder(Protocol):
+    def encode_documents(self, texts: list[str]) -> FloatArray: ...
 
 
 def parse_caption(reply: str) -> Caption:
@@ -141,7 +145,7 @@ def caption_instances(
     plans: ViewPlans,
     image_paths: Sequence[Path],
     cameras: Sequence[Camera],
-    captioner: "Qwen3VL",
+    captioner: Captioner,
     checkpoint: Callable[[], None],
 ) -> dict[int, Caption]:
     chosen = {iid: plan[:_VIEWS_PER_INSTANCE] for iid, plan in plans.items() if plan}
@@ -171,7 +175,7 @@ def caption_instances(
 
 
 def embed_descriptions(
-    captions: dict[int, Caption], encoder: "Qwen3Embedder"
+    captions: dict[int, Caption], encoder: DocumentEncoder
 ) -> dict[int, EmbeddedCaption]:
     owners = [(iid, aspect) for iid, c in captions.items() for aspect in c.descriptions()]
     embeddings = encoder.encode_documents([captions[iid].description(a) for iid, a in owners])

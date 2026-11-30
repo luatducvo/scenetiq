@@ -18,12 +18,17 @@ def build_models() -> Models:
     from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
     from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
     from scenetiq.pipeline.models.siglip2 import SigLIP2
+    from scenetiq.pipeline.stages.alignment import GeoCalibUpEstimator
+    from scenetiq.pipeline.stages.masking import SAM2Masker
+    from scenetiq.pipeline.stages.reconstructing import DA3Reconstructor
     from scenetiq.query.parser import VLMQueryParser
 
     siglip = SigLIP2()
     embedder = Qwen3Embedder()
     qwen_vl = Qwen3VL()
-    pipeline = ModelPipeline(siglip, qwen_vl, embedder)
+    pipeline = ModelPipeline(
+        DA3Reconstructor(), SAM2Masker(), GeoCalibUpEstimator(), siglip, qwen_vl, embedder
+    )
     return Models(pipeline, siglip, embedder, VLMQueryParser(qwen_vl))
 
 

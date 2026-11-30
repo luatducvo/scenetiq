@@ -4,23 +4,24 @@ import math
 import threading
 import time
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from loguru import logger
 
-from scenetiq.domain.jobs import JobCancelledError, JobStatus
-from scenetiq.domain.scene import Capture, SceneRecord, Stage
+from scenetiq.domain.jobs import JobCancelledError, JobReporter, JobStatus
+from scenetiq.domain.scene import Capture, Reconstruction, SceneRecord, Stage
 from scenetiq.storage.scene_store import SceneStore
-
-if TYPE_CHECKING:
-    from scenetiq.pipeline.model_pipeline import ModelPipeline
 
 
 class JobBusyError(RuntimeError): ...
 
 
+class Pipeline(Protocol):
+    def run(self, capture: Capture, reporter: JobReporter) -> Reconstruction: ...
+
+
 class JobRunner:
-    def __init__(self, store: SceneStore, pipeline: ModelPipeline) -> None:
+    def __init__(self, store: SceneStore, pipeline: Pipeline) -> None:
         self._store = store
         self._pipeline = pipeline
         self._lock = threading.Lock()

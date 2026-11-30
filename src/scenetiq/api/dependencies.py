@@ -1,27 +1,22 @@
 import secrets
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, NamedTuple
+from typing import Annotated, NamedTuple
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from scenetiq.config import Settings
 from scenetiq.domain.jobs import JobStatus
-from scenetiq.jobs import JobRunner
+from scenetiq.jobs import JobRunner, Pipeline
+from scenetiq.query.answer import QueryEncoder, QueryParser, TextEncoder
 from scenetiq.storage.scene_store import SceneStore
-
-if TYPE_CHECKING:
-    from scenetiq.pipeline.model_pipeline import ModelPipeline
-    from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
-    from scenetiq.pipeline.models.siglip2 import SigLIP2
-    from scenetiq.query.parser import VLMQueryParser
 
 
 class Models(NamedTuple):
-    pipeline: "ModelPipeline"
-    text_encoder: "SigLIP2"
-    caption_encoder: "Qwen3Embedder"
-    query_parser: "VLMQueryParser"
+    pipeline: Pipeline
+    text_encoder: TextEncoder
+    caption_encoder: QueryEncoder
+    query_parser: QueryParser
 
 
 def get_settings(request: Request) -> Settings:

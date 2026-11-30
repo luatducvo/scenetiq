@@ -1,5 +1,5 @@
 import json
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
 from scenetiq.domain.query import (
     MAX_CONSTRAINTS,
@@ -11,9 +11,6 @@ from scenetiq.domain.query import (
     Relation,
 )
 from scenetiq.domain.scene import Aspect
-
-if TYPE_CHECKING:
-    from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
 
 OBJECT_IDS = tuple("abcdefghijklmnopqrstuvwxyz"[:MAX_QUERY_OBJECTS])
 
@@ -222,8 +219,14 @@ def _constraint(item: object) -> Constraint:
     return Constraint(relation, subject, tuple(anchors))
 
 
+class SchemaGenerator(Protocol):
+    def generate(
+        self, content: list[dict[str, Any]], schema: dict[str, Any], max_new_tokens: int
+    ) -> str: ...
+
+
 class VLMQueryParser:
-    def __init__(self, model: "Qwen3VL") -> None:
+    def __init__(self, model: SchemaGenerator) -> None:
         self.model = model
 
     def parse(self, text: str) -> ParsedQuery:

@@ -1,23 +1,30 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from loguru import logger
 
 from scenetiq.domain.query import ParsedQuery, QueryObject, QueryParseError
-from scenetiq.domain.scene import Instance
+from scenetiq.domain.scene import FloatArray, Instance
 from scenetiq.query.ranking import Match, run_query
 from scenetiq.query.spatial import run_spatial_query
-
-if TYPE_CHECKING:
-    from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
-    from scenetiq.pipeline.models.siglip2 import SigLIP2
-    from scenetiq.query.parser import VLMQueryParser
 
 QUERY_TOP_K = 5
 QUERY_MAX_TOP_K = 20
 _QUERY_SCORE_RATIO = 0.5
+
+
+class TextEncoder(Protocol):
+    def encode(self, text: str) -> FloatArray: ...
+
+
+class QueryEncoder(Protocol):
+    def encode_query(self, text: str) -> FloatArray: ...
+
+
+class QueryParser(Protocol):
+    def parse(self, text: str) -> ParsedQuery: ...
 
 
 @dataclass(frozen=True)
@@ -33,9 +40,9 @@ def answer_query(
     text: str,
     top_k: int,
     instances: list[Instance],
-    text_encoder: SigLIP2,
-    caption_encoder: Qwen3Embedder,
-    parser: VLMQueryParser,
+    text_encoder: TextEncoder,
+    caption_encoder: QueryEncoder,
+    parser: QueryParser,
 ) -> Answer:
     captioned = any(inst.caption_embeddings for inst in instances)
 

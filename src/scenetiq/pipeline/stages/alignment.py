@@ -1,7 +1,7 @@
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -23,6 +23,12 @@ _MIN_PLANE_FRACTION = 0.05
 _MAX_PLANE_ANGLE_DEG = 10.0
 _PLANE_MAX_POINTS = 200_000
 _PLANE_ITERATIONS = 1000
+
+
+class UpEstimator(Protocol):
+    def estimate(
+        self, images: npt.NDArray[np.uint8], focals: npt.NDArray[np.float32]
+    ) -> npt.NDArray[np.float32]: ...
 
 
 class GeoCalibUpEstimator:
@@ -146,7 +152,7 @@ def select_plane(
 def gravity_align(
     geometry: FusedGeometry,
     view_data: ViewData,
-    estimator: GeoCalibUpEstimator,
+    estimator: UpEstimator,
 ) -> tuple[FusedGeometry, ViewData, bool]:
     chosen = evenly_spaced_views(len(view_data), _MAX_VIEWS)
     cameras = [view_data.cameras[i] for i in chosen]
