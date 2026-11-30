@@ -1,0 +1,5 @@
+# Tests
+
+- `tests/unit/` holds pure logic only: no filesystem, SQLite, threads, FastAPI, `open3d` or `torch`. A test that needs one of them starts a new layer beside `unit/`.
+- Tests never load a model or download weights. Models are reached through the Protocols their consumers declare, and `main.build_models` is the only place that builds the real ones; the fakes in `tests/support/fakes.py` follow those Protocols so `ty` checks them.
+- Warnings fail the run (`filterwarnings = ["error"]`): fix the cause or filter that one warning in the test.

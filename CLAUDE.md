@@ -8,6 +8,7 @@ uv run pre-commit install         # once per clone
 # checks
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
+uv run pytest
 bun run --cwd frontend format:check && bun run --cwd frontend lint && bun run --cwd frontend typecheck && bun run --cwd frontend build
 
 # after an API change
@@ -33,5 +34,6 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - [Frontend](docs/agents/frontend.md): `frontend/` tooling and dependencies.
 - [Deployment](docs/agents/deployment.md): `notebooks/`, the GPU runtime, the tunnel.
 - [Settings](docs/agents/settings.md): `scenetiq.config`, `main.py`, logging.
+- [Tests](docs/agents/testing.md): `tests/`, the fakes, what a unit test may touch.
 
 Skills: issues live in `.scratch/<feature>/` ([issue tracker](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md)); the domain doc is `GLOSSARY.md` ([domain](docs/agents/domain.md)).

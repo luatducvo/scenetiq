@@ -45,6 +45,7 @@ optional-dependencies.gpu = [
 [dependency-groups]
 dev = [
   "pre-commit>=4.7",
+  "pytest>=9.2",
   "ruff>=0.12",
   "ty>=0.0.1a20",
 ]
@@ -106,3 +107,11 @@ analysis.allowed-unresolved-imports = [
   "google.colab.**",
   "kaggle_secrets.**",
 ]
+
+[tool.pytest]
+addopts = [ "-ra", "--strict-markers", "--strict-config", "--import-mode=importlib" ]
+filterwarnings = [ "error" ]
+markers = [ "unit: pure logic, no filesystem, SQLite, threads, FastAPI, open3d or torch" ]
+pythonpath = [ "." ]
+testpaths = [ "tests" ]
+xfail_strict = true

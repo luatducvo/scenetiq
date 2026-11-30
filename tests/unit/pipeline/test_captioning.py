@@ -1,0 +1,95 @@
+import json
+from typing import Any
+
+import numpy as np
+import pytest
+
+from scenetiq.domain.scene import Aspect, Caption
+from scenetiq.pipeline.stages.captioning import (
+    CAPTION_SCHEMA,
+    MAX_SYNONYMS,
+    UnusableReplyError,
+    embed_descriptions,
+    parse_caption,
+)
+from tests.support.fakes import FakeDocumentEncoder
+
+
+def reply(**fields: Any) -> str:
+    raw: dict[str, Any] = {
+        "name": "mug",
+        "synonyms": ["cup"],
+        "identity": "A mug for drinks.",
+        "appearance": "Red and round.",
+        "material": "",
+        "use": "Holds coffee.",
+    }
+    raw.update(fields)
+    return json.dumps(raw)
+
+
+def test_parse_caption_reads_every_field() -> None:
+    caption = parse_caption(f"Sure. {reply()}")
+    assert caption == Caption(
+        name="mug",
+        synonyms=("cup",),
+        identity="A mug for drinks.",
+        appearance="Red and round.",
+        use="Holds coffee.",
+    )
+
+
+def test_parse_caption_cleans_synonyms() -> None:
+    many = parse_caption(reply(synonyms=[" a ", "", 3, "b", "c", "d"]))
+    assert many.synonyms == ("a", "b", "c")
+    assert len(many.synonyms) == MAX_SYNONYMS
+    assert parse_caption(reply(synonyms="cup")).synonyms == ("cup",)
+    assert parse_caption(reply(synonyms=None)).synonyms == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "synonyms", "identity"),
+    [
+        ("lamp", [], "A lamp."),
+        ("apple", ["fruit"], "An apple, also called a fruit."),
+        ("sofa", ["couch", "settee", "divan"], "A sofa, also called a couch, settee or divan."),
+    ],
+)
+def test_parse_caption_writes_a_missing_identity(
+    name: str, synonyms: list[str], identity: str
+) -> None:
+    caption = parse_caption(reply(name=name, synonyms=synonyms, identity=" "))
+    assert caption.identity == identity
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("no json", "no JSON object"),
+        ('{"name": "mug"', "no JSON object"),
+        ('{"name": "mug",}', "not valid JSON"),
+        (reply(name="  "), "no name"),
+        (reply(name=5), "no name"),
+    ],
+)
+def test_parse_caption_refuses_unusable_replies(text: str, message: str) -> None:
+    with pytest.raises(UnusableReplyError, match=message):
+        parse_caption(text)
+
+
+def test_caption_schema_requires_every_aspect() -> None:
+    assert CAPTION_SCHEMA["required"] == ["name", "synonyms", *(a.value for a in Aspect)]
+
+
+def test_embed_descriptions_keeps_one_vector_per_description() -> None:
+    encoder = FakeDocumentEncoder(dimension=3)
+    captions = {
+        1: Caption("cup", identity="A cup.", use="Drinking."),
+        2: Caption("lamp"),
+    }
+    embedded = embed_descriptions(captions, encoder)
+    assert encoder.calls == [["A cup.", "Drinking."]]
+    assert embedded[1].caption is captions[1]
+    np.testing.assert_array_equal(embedded[1].embeddings[Aspect.IDENTITY], [1.0, 0.0, 0.0])
+    np.testing.assert_array_equal(embedded[1].embeddings[Aspect.USE], [0.0, 1.0, 0.0])
+    assert embedded[2].embeddings == {}
