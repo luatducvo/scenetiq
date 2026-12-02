@@ -17,10 +17,7 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 
 ## Every task
 
-- Name things with the `GLOSSARY.md` terms and steer clear of its *Avoid* list.
 - The source is the record of design decisions; there are no ADRs.
-- Import `torch`, `open3d`, `sam2`, `transformers`, `xgrammar` and `depth_anything_3` only inside functions, so the package imports on CPU.
-- The `ruff-pre-commit` and `ty-pre-commit` revs match the ruff and ty versions in `uv.lock`; move them together.
 - Write no comments and no docstrings (Python `#` and docstrings, TypeScript `//`, `/* */` and JSDoc, CSS `/* */`); only `src/scenetiq/vendor/` and the generated `frontend/src/api-schema.ts` keep theirs.
 - Done means: every check above passes (frontend ones when `frontend/` changed), and any new non-obvious constraint is recorded in this file (never what the code already says).
 
@@ -35,5 +32,3 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - [Deployment](docs/agents/deployment.md): `notebooks/`, the GPU runtime, the tunnel.
 - [Settings](docs/agents/settings.md): `scenetiq.config`, `main.py`, logging.
 - [Tests](docs/agents/testing.md): `tests/`, the fakes, what a unit test may touch.
-
-Skills: issues live in `.scratch/<feature>/` ([issue tracker](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md)); the domain doc is `GLOSSARY.md` ([domain](docs/agents/domain.md)).
