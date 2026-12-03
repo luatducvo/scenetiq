@@ -23,6 +23,7 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 
 ## Before working in an area, read its file
 
+- [Purpose](docs/agents/purpose.md): what the research claims, which code is the contribution, what the evaluation must show.
 - [Dependencies](docs/agents/dependencies.md): `pyproject.toml`, `uv.lock`, the `gpu` extra, DA3, SAM2, `xgrammar`/`transformers` pins, `src/scenetiq/vendor/`.
 - [Models](docs/agents/models.md): GPU memory, resident models and their locks, schema-forced generation.
 - [Pipeline](docs/agents/pipeline.md): any Model Pipeline stage, from fusion to Captioning.
