@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from scenetiq.api.dependencies import ModelsDep, StoreDep, ready_reconstruction_dir
 from scenetiq.api.schemas import AnchorOut, MatchOut, QueryIn, QueryOut
-from scenetiq.query.answer import QUERY_MAX_TOP_K, QUERY_TOP_K, answer_query
+from scenetiq.query.answer import answer_query
 from scenetiq.query.ranking import MissingEmbeddingsError
 from scenetiq.storage.artifacts import load_instances
 
@@ -15,16 +15,9 @@ def query_scene(store: StoreDep, models: ModelsDep, scene_id: str, body: QueryIn
     text = body.text.strip()
     if not text:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Query text is empty")
-    top_k = QUERY_TOP_K if body.top_k is None else body.top_k
-    if not 1 <= top_k <= QUERY_MAX_TOP_K:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"top_k must be 1-{QUERY_MAX_TOP_K}, got {top_k}",
-        )
     try:
         answer = answer_query(
             text,
-            top_k,
             load_instances(directory),
             models.text_encoder,
             models.caption_encoder,

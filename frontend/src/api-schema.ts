@@ -290,7 +290,7 @@ export interface components {
                 number
             ];
             /** Name */
-            name: string | null;
+            name: string;
         };
         /** JobOut */
         JobOut: {
@@ -328,8 +328,8 @@ export interface components {
             /** Image Score */
             image_score: number;
             /** Caption Score */
-            caption_score: number | null;
-            caption_aspect: components["schemas"]["Aspect"] | null;
+            caption_score: number;
+            caption_aspect: components["schemas"]["Aspect"];
             /** Anchors */
             anchors: components["schemas"]["AnchorOut"][];
         };
@@ -352,17 +352,11 @@ export interface components {
             upload_max_side: number;
             /** Upload Jpeg Quality */
             upload_jpeg_quality: number;
-            /** Query Top K */
-            query_top_k: number;
-            /** Query Max Top K */
-            query_max_top_k: number;
         };
         /** QueryIn */
         QueryIn: {
             /** Text */
             text: string;
-            /** Top K */
-            top_k?: number | null;
         };
         /** QueryOut */
         QueryOut: {

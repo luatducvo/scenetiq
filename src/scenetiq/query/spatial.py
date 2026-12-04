@@ -15,6 +15,7 @@ _CANDIDATES_PER_OBJECT = 5
 _FALLOFF = 0.1
 _CAPTION_MARGIN = 0.1
 _IMAGE_MARGIN = 0.05
+_RELATION_SCORE_RATIO = 0.5
 
 
 class UnsupportedRelationError(NotImplementedError): ...
@@ -231,44 +232,37 @@ def apply_candidate_margin(
     if not shortlist:
         return []
     image_floor = max(m.image_score for m in shortlist) - image_margin
-    captions = [m.caption_score for m in shortlist if m.caption_score is not None]
-    caption_floor = max(captions) - caption_margin if captions else None
-
-    def passes(m: Match) -> bool:
-        if m.image_score >= image_floor:
-            return True
-        caption = m.caption_score
-        return caption_floor is not None and caption is not None and caption >= caption_floor
-
-    return [m for m in shortlist if passes(m)]
+    caption_floor = max(m.caption_score for m in shortlist) - caption_margin
+    return [
+        m for m in shortlist if m.image_score >= image_floor or m.caption_score >= caption_floor
+    ]
 
 
-PhraseRanking = Callable[[QueryObject, int], list[Match]]
+PhraseRanking = Callable[[QueryObject, int | None], list[Match]]
 
 
 def run_spatial_query(
     instances: Sequence[Instance],
     parsed: ParsedQuery,
     rank_phrase: PhraseRanking,
-    top_k: int,
 ) -> list[Match] | None:
     by_id = {inst.instance_id: inst for inst in instances}
-    wanted = {
-        o.object_id: max(_CANDIDATES_PER_OBJECT, top_k)
-        if o.object_id == parsed.target
-        else _CANDIDATES_PER_OBJECT
-        for o in parsed.objects
-    }
     first: dict[tuple[str, tuple[Aspect, ...]], QueryObject] = {}
-    depth: dict[tuple[str, tuple[Aspect, ...]], int] = {}
+    whole: set[tuple[str, tuple[Aspect, ...]]] = set()
     for o in parsed.objects:
         key = (o.phrase, o.aspects)
         first.setdefault(key, o)
-        depth[key] = max(depth.get(key, 0), wanted[o.object_id])
-    ranked = {key: rank_phrase(o, depth[key]) for key, o in first.items()}
+        if o.object_id == parsed.target:
+            whole.add(key)
+    ranked = {
+        key: rank_phrase(o, None if key in whole else _CANDIDATES_PER_OBJECT)
+        for key, o in first.items()
+    }
     candidates = {
-        o.object_id: apply_candidate_margin(
-            ranked[o.phrase, o.aspects][: wanted[o.object_id]],
+        o.object_id: ranked[o.phrase, o.aspects]
+        if o.object_id == parsed.target
+        else apply_candidate_margin(
+            ranked[o.phrase, o.aspects][:_CANDIDATES_PER_OBJECT],
             _CAPTION_MARGIN,
             _IMAGE_MARGIN,
         )
@@ -281,11 +275,14 @@ def run_spatial_query(
         scene_extent(instances),
         _FALLOFF,
     )
-    if not assignments:
+    if not assignments or assignments[0].score <= 0.0:
         return None
+    floor = _RELATION_SCORE_RATIO * assignments[0].score
     phrase_match = {m.instance_id: m for m in candidates[parsed.target]}
     matches = []
-    for a in assignments[:top_k]:
+    for a in assignments:
+        if a.score < floor:
+            break
         m = phrase_match[_id(a, parsed.target)]
         anchors = tuple(
             Anchor(_id(a, o.object_id), o.phrase)

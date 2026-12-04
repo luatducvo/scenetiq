@@ -98,7 +98,7 @@ class ModelPipeline:
             reporter.progress(len(caption_plans)),
         )
         caption_data = embed_descriptions(captions, self.caption_encoder)
-        reporter.note(f"{len(captions)} of {len(embeddings)} Instances got a Caption.")
+        reporter.note(f"Captioned {len(captions)} Instances.")
 
         return Reconstruction(
             points=points,

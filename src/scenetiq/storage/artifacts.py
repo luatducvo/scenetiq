@@ -63,9 +63,9 @@ def save_reconstruction(directory: Path, reconstruction: Reconstruction) -> None
     with_embedding = [inst.embedding for inst in instances if inst.embedding is not None]
     if instances and len(with_embedding) == len(instances):
         np.save(directory / EMBEDDINGS_FILE, np.stack(with_embedding).astype(np.float32))
-    vectors = [v for inst in instances for v in inst.caption_embeddings.values()]
-    if vectors:
-        stored = np.zeros((len(instances), len(Aspect), len(vectors[0])), dtype=np.float32)
+    if instances:
+        width = len(next(iter(instances[0].caption_embeddings.values())))
+        stored = np.zeros((len(instances), len(Aspect), width), dtype=np.float32)
         for row, inst in enumerate(instances):
             for slot, aspect in enumerate(Aspect):
                 if aspect in inst.caption_embeddings:
@@ -75,13 +75,13 @@ def save_reconstruction(directory: Path, reconstruction: Reconstruction) -> None
 
 def load_instances(directory: Path) -> list[Instance]:
     rows = json.loads((directory / INSTANCES_FILE).read_text())
+    if not rows:
+        return []
     emb_path = directory / EMBEDDINGS_FILE
     embeddings = np.load(emb_path) if emb_path.exists() else None
-    cap_path = directory / CAPTION_EMBEDDINGS_FILE
-    caption_embeddings = np.load(cap_path) if cap_path.exists() else None
+    caption_embeddings = np.load(directory / CAPTION_EMBEDDINGS_FILE)
     instances = []
     for i, row in enumerate(rows):
-        caption = _caption_from_json(row["caption"])
         instances.append(
             Instance(
                 instance_id=int(row["instance_id"]),
@@ -89,12 +89,8 @@ def load_instances(directory: Path) -> list[Instance]:
                 bbox_min=np.asarray(row["bbox_min"], dtype=np.float32),
                 bbox_max=np.asarray(row["bbox_max"], dtype=np.float32),
                 embedding=None if embeddings is None else embeddings[i],
-                caption=caption,
-                caption_embeddings=(
-                    {}
-                    if caption is None or caption_embeddings is None
-                    else _description_embeddings(caption_embeddings[i])
-                ),
+                caption=_caption_from_json(row["caption"]),
+                caption_embeddings=_description_embeddings(caption_embeddings[i]),
             )
         )
     return instances
@@ -104,9 +100,7 @@ def _description_embeddings(rows: np.ndarray) -> dict[Aspect, FloatArray]:
     return {aspect: rows[slot] for slot, aspect in enumerate(Aspect) if np.any(rows[slot])}
 
 
-def _caption_json(caption: Caption | None) -> dict | None:
-    if caption is None:
-        return None
+def _caption_json(caption: Caption) -> dict:
     return {
         "name": caption.name,
         "synonyms": list(caption.synonyms),
@@ -114,9 +108,7 @@ def _caption_json(caption: Caption | None) -> dict | None:
     }
 
 
-def _caption_from_json(raw: dict | None) -> Caption | None:
-    if raw is None:
-        return None
+def _caption_from_json(raw: dict) -> Caption:
     return Caption(
         name=raw["name"],
         synonyms=tuple(raw["synonyms"]),

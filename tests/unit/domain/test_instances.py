@@ -1,8 +1,15 @@
 import numpy as np
+import pytest
 
 from scenetiq.domain.instances import build_instances
 from scenetiq.domain.scene import Aspect, Caption, EmbeddedCaption
 from tests.support.factories import vector
+
+
+def captioned(name: str) -> EmbeddedCaption:
+    return EmbeddedCaption(
+        Caption(name, identity=f"A {name}."), {Aspect.IDENTITY: vector(0.0, 1.0)}
+    )
 
 
 def test_build_instances_groups_points_by_id() -> None:
@@ -12,15 +19,9 @@ def test_build_instances_groups_points_by_id() -> None:
     )
     instance_ids = np.array([0, 0, 1, -1], dtype=np.int32)
     embedding = vector(1.0, 0.0)
-    caption = Caption("cup", identity="A cup.")
-    identity = vector(0.0, 1.0)
+    cup, lamp = captioned("cup"), captioned("lamp")
 
-    first, second = build_instances(
-        points,
-        instance_ids,
-        {0: embedding},
-        {1: EmbeddedCaption(caption, {Aspect.IDENTITY: identity})},
-    )
+    first, second = build_instances(points, instance_ids, {0: embedding}, {0: cup, 1: lamp})
 
     assert first.instance_id == 0
     np.testing.assert_allclose(first.centroid, [1.0, 2.0, 3.0])
@@ -28,13 +29,18 @@ def test_build_instances_groups_points_by_id() -> None:
     np.testing.assert_allclose(first.bbox_max, [2.0, 4.0, 6.0])
     assert first.centroid.dtype == np.float32
     assert first.embedding is embedding
-    assert first.caption is None
-    assert first.caption_embeddings == {}
+    assert first.caption == cup.caption
+    assert first.caption_embeddings == cup.embeddings
 
     assert second.instance_id == 1
     assert second.embedding is None
-    assert second.caption == caption
-    assert second.caption_embeddings == {Aspect.IDENTITY: identity}
+    assert second.caption == lamp.caption
+
+
+def test_build_instances_refuses_an_instance_without_a_caption() -> None:
+    points = np.zeros((2, 3), dtype=np.float32)
+    with pytest.raises(ValueError, match="Instance 1 has no Caption"):
+        build_instances(points, np.array([0, 1], dtype=np.int32), {}, {0: captioned("cup")})
 
 
 def test_build_instances_without_instances() -> None:

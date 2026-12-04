@@ -5,7 +5,6 @@ from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
-from loguru import logger
 
 from scenetiq.domain.scene import Aspect, Camera, Caption, EmbeddedCaption, FloatArray
 from scenetiq.pipeline.stages.embedding import ViewPlans, crop_box, photo_pixels
@@ -59,6 +58,15 @@ CAPTION_SCHEMA: dict[str, Any] = {
     "required": ["name", "synonyms", *(a.value for a in Aspect)],
     "additionalProperties": False,
 }
+
+
+_MAX_TOKENS_PER_CHARACTER = 12
+
+CAPTION_MAX_NEW_TOKENS = len(
+    json.dumps({"name": "", "synonyms": [""] * MAX_SYNONYMS, **{a.value: "" for a in Aspect}})
+) + _MAX_TOKENS_PER_CHARACTER * (
+    MAX_NAME_LENGTH * (1 + MAX_SYNONYMS) + MAX_DESCRIPTION_LENGTH * len(Aspect)
+)
 
 
 class UnusableReplyError(ValueError): ...
@@ -166,12 +174,15 @@ def caption_instances(
     for iid, ordered in crops.items():
         images = [crop for _, crop in sorted(ordered, key=lambda pair: pair[0])]
         checkpoint()
-        reply = captioner.describe(images)
-        try:
-            captions[iid] = parse_caption(reply)
-        except UnusableReplyError as exc:
-            logger.warning("Instance {} got no Caption: {}", iid, exc)
+        captions[iid] = read_caption(iid, captioner.describe(images))
     return captions
+
+
+def read_caption(instance_id: int, reply: str) -> Caption:
+    try:
+        return parse_caption(reply)
+    except UnusableReplyError as exc:
+        raise UnusableReplyError(f"Instance {instance_id} got no Caption: {exc}") from exc
 
 
 def embed_descriptions(

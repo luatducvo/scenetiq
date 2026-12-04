@@ -129,22 +129,14 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
 
-  const named = useMemo(
-    () =>
-      new Set(
-        [...(scene?.instances.values() ?? [])].filter((i) => i.name).map((i) => i.instance_id),
-      ),
-    [scene],
-  )
-
   useEffect(() => {
     if (!scene) return
     const colors =
       showNames && !result
-        ? namesColors(scene.instanceIds, named)
+        ? namesColors(scene.instanceIds)
         : highlightColors(scene.baseColors, scene.instanceIds, result?.matches ?? [])
     scene.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  }, [scene, result, showNames, named])
+  }, [scene, result, showNames])
 
   const hoverable = useMemo<HoverMode | undefined>(() => {
     if (result) return { shown: new Set(result.matches.map((m) => m.instance_id)) }

@@ -6,11 +6,15 @@ import pytest
 
 from scenetiq.domain.scene import Aspect, Caption
 from scenetiq.pipeline.stages.captioning import (
+    CAPTION_MAX_NEW_TOKENS,
     CAPTION_SCHEMA,
+    MAX_DESCRIPTION_LENGTH,
+    MAX_NAME_LENGTH,
     MAX_SYNONYMS,
     UnusableReplyError,
     embed_descriptions,
     parse_caption,
+    read_caption,
 )
 from tests.support.fakes import FakeDocumentEncoder
 
@@ -93,3 +97,21 @@ def test_embed_descriptions_keeps_one_vector_per_description() -> None:
     np.testing.assert_array_equal(embedded[1].embeddings[Aspect.IDENTITY], [1.0, 0.0, 0.0])
     np.testing.assert_array_equal(embedded[1].embeddings[Aspect.USE], [0.0, 1.0, 0.0])
     assert embedded[2].embeddings == {}
+
+
+def test_read_caption_names_the_instance_it_failed_for() -> None:
+    assert read_caption(4, reply()).name == "mug"
+    with pytest.raises(UnusableReplyError, match="Instance 4 got no Caption: no name"):
+        read_caption(4, reply(name=" "))
+
+
+def test_token_budget_fits_the_longest_reply_the_schema_allows() -> None:
+    widest = "\U0001f600"
+    longest = json.dumps(
+        {
+            "name": widest * MAX_NAME_LENGTH,
+            "synonyms": [widest * MAX_NAME_LENGTH] * MAX_SYNONYMS,
+            **{a.value: widest * MAX_DESCRIPTION_LENGTH for a in Aspect},
+        }
+    )
+    assert len(longest.encode()) <= CAPTION_MAX_NEW_TOKENS

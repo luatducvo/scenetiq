@@ -18,6 +18,8 @@ def build_instances(
             continue
         member = points[instance_ids == iid]
         embedded = captions.get(int(iid))
+        if embedded is None:
+            raise ValueError(f"Instance {iid} has no Caption")
         instances.append(
             Instance(
                 instance_id=int(iid),
@@ -25,8 +27,8 @@ def build_instances(
                 bbox_min=member.min(axis=0).astype(np.float32),
                 bbox_max=member.max(axis=0).astype(np.float32),
                 embedding=embeddings.get(int(iid)),
-                caption=None if embedded is None else embedded.caption,
-                caption_embeddings={} if embedded is None else dict(embedded.embeddings),
+                caption=embedded.caption,
+                caption_embeddings=dict(embedded.embeddings),
             )
         )
     return instances

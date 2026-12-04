@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, Relation
+from scenetiq.domain.scene import Aspect
 from scenetiq.query import spatial
 from scenetiq.query.ranking import Anchor, Match
 from scenetiq.query.spatial import (
@@ -135,10 +136,10 @@ def test_solve_refuses_relations_without_a_score(monkeypatch: pytest.MonkeyPatch
 
 def test_candidate_margin() -> None:
     shortlist = [
-        Match(1, 1.0, 0.90),
-        Match(2, 0.9, 0.86),
-        Match(3, 0.8, 0.50, caption_score=0.8),
-        Match(4, 0.7, 0.50, caption_score=0.6),
+        Match(1, 1.0, 0.90, 0.0, Aspect.IDENTITY),
+        Match(2, 0.9, 0.86, 0.0, Aspect.IDENTITY),
+        Match(3, 0.8, 0.50, 0.8, Aspect.IDENTITY),
+        Match(4, 0.7, 0.50, 0.6, Aspect.IDENTITY),
     ]
     kept = apply_candidate_margin(shortlist, caption_margin=0.1, image_margin=0.05)
     assert [m.instance_id for m in kept] == [1, 2, 3]
@@ -156,14 +157,16 @@ def cup_on_table() -> ParsedQuery:
 
 def test_spatial_query_returns_the_match_with_its_anchors() -> None:
     rankings = {
-        "cup": [Match(FLOOR_CUP.instance_id, 1.0, 0.90), Match(CUP.instance_id, 0.9, 0.88)],
-        "table": [Match(TABLE.instance_id, 1.0, 0.90)],
+        "cup": [
+            Match(FLOOR_CUP.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY),
+            Match(CUP.instance_id, 0.9, 0.88, 0.0, Aspect.IDENTITY),
+        ],
+        "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
     matches = run_spatial_query(
         [TABLE, CUP, FLOOR_CUP],
         cup_on_table(),
         lambda wanted, _: rankings[wanted.phrase],
-        top_k=1,
     )
     assert matches is not None
     (match,) = matches
@@ -179,5 +182,56 @@ def test_spatial_query_without_any_assignment() -> None:
         target="a",
         constraints=(Constraint(Relation.NEAR, "a", ("b",)),),
     )
-    only_cup = [Match(CUP.instance_id, 1.0, 0.9)]
-    assert run_spatial_query([CUP], parsed, lambda _, __: only_cup, top_k=1) is None
+    only_cup = [Match(CUP.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)]
+    assert run_spatial_query([CUP], parsed, lambda _, __: only_cup) is None
+
+
+def test_spatial_query_keeps_every_target_that_fits_the_relations() -> None:
+    cups = [
+        make_instance(10 + i, (0.2 * i, -1.2, 0.5), (0.2 * i + 0.1, -1.0, 0.6)) for i in range(8)
+    ]
+    rankings = {
+        "cup": [
+            Match(c.instance_id, 1.0 - 0.1 * i, 0.9 - 0.1 * i, 0.0, Aspect.IDENTITY)
+            for i, c in enumerate(cups)
+        ],
+        "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
+    }
+    asked: dict[str, int | None] = {}
+
+    def rank(wanted: QueryObject, depth: int | None) -> list[Match]:
+        asked[wanted.phrase] = depth
+        return rankings[wanted.phrase]
+
+    matches = run_spatial_query([TABLE, *cups], cup_on_table(), rank)
+    assert matches is not None
+    assert asked["cup"] is None
+    assert sorted(m.instance_id for m in matches) == [c.instance_id for c in cups]
+
+
+def test_spatial_query_drops_targets_far_below_the_best_relation_score() -> None:
+    rankings = {
+        "cup": [
+            Match(FLOATING_CUP.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY),
+            Match(CUP.instance_id, 0.9, 0.88, 0.0, Aspect.IDENTITY),
+        ],
+        "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
+    }
+    matches = run_spatial_query(
+        [TABLE, CUP, FLOATING_CUP], cup_on_table(), lambda wanted, _: rankings[wanted.phrase]
+    )
+    assert matches is not None
+    assert [m.instance_id for m in matches] == [CUP.instance_id]
+
+
+def test_spatial_query_where_no_target_fits_the_relations() -> None:
+    rankings = {
+        "cup": [Match(FLOOR_CUP.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
+        "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
+    }
+    assert (
+        run_spatial_query(
+            [TABLE, FLOOR_CUP], cup_on_table(), lambda wanted, _: rankings[wanted.phrase]
+        )
+        is None
+    )

@@ -19,12 +19,14 @@ def make_instance(
 ) -> Instance:
     low = np.asarray(bbox_min, dtype=np.float32)
     high = np.asarray(bbox_max, dtype=np.float32)
+    if caption_embeddings is None:
+        caption_embeddings = {Aspect.IDENTITY: vector(1.0) if embedding is None else embedding}
     return Instance(
         instance_id=instance_id,
         centroid=((low + high) / 2).astype(np.float32),
         bbox_min=low,
         bbox_max=high,
+        caption=Caption("object", identity="An object.") if caption is None else caption,
+        caption_embeddings=caption_embeddings,
         embedding=embedding,
-        caption=caption,
-        caption_embeddings=caption_embeddings or {},
     )

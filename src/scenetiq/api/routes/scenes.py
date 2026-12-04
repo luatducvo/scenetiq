@@ -80,7 +80,7 @@ def get_instances(store: StoreDep, scene_id: str) -> list[InstanceOut]:
             centroid=inst.centroid.tolist(),
             bbox_min=inst.bbox_min.tolist(),
             bbox_max=inst.bbox_max.tolist(),
-            name=None if inst.caption is None else inst.caption.name,
+            name=inst.caption.name,
         )
         for inst in load_instances(directory)
     ]

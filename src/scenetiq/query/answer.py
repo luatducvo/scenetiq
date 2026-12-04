@@ -10,8 +10,6 @@ from scenetiq.domain.scene import FloatArray, Instance
 from scenetiq.query.ranking import Match, run_query
 from scenetiq.query.spatial import run_spatial_query
 
-QUERY_TOP_K = 5
-QUERY_MAX_TOP_K = 20
 _QUERY_SCORE_RATIO = 0.5
 
 
@@ -38,21 +36,18 @@ class Answer:
 
 def answer_query(
     text: str,
-    top_k: int,
     instances: list[Instance],
     text_encoder: TextEncoder,
     caption_encoder: QueryEncoder,
     parser: QueryParser,
 ) -> Answer:
-    captioned = any(inst.caption_embeddings for inst in instances)
-
     def rank(wanted: QueryObject, top_k: int | None, score_ratio: float | None) -> list[Match]:
         return run_query(
             instances,
             text_encoder.encode(wanted.phrase),
+            caption_encoder.encode_query(wanted.phrase),
             top_k,
             score_ratio,
-            caption_encoder.encode_query(wanted.phrase) if captioned else None,
             wanted.aspects,
             phrase=wanted.phrase,
         )
@@ -64,10 +59,10 @@ def answer_query(
         logger.warning("Query parser failed; ranking without Relations: {}", exc)
     matches = None
     if parsed is not None and parsed.constraints:
-        matches = run_spatial_query(instances, parsed, lambda o, k: rank(o, k, None), top_k)
+        matches = run_spatial_query(instances, parsed, lambda o, k: rank(o, k, None))
     relations_applied = matches is not None
     if matches is None:
-        matches = rank(_plain_object(text, parsed), top_k, _QUERY_SCORE_RATIO)
+        matches = rank(_plain_object(text, parsed), None, _QUERY_SCORE_RATIO)
     return Answer(
         matches=matches,
         relations_applied=relations_applied,

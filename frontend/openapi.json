@@ -713,14 +713,7 @@
             "title": "Bbox Max"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Name"
           }
         },
@@ -851,25 +844,11 @@
             "title": "Image Score"
           },
           "caption_score": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Caption Score"
           },
           "caption_aspect": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Aspect"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/Aspect"
           },
           "anchors": {
             "items": {
@@ -937,14 +916,6 @@
           "upload_jpeg_quality": {
             "type": "number",
             "title": "Upload Jpeg Quality"
-          },
-          "query_top_k": {
-            "type": "integer",
-            "title": "Query Top K"
-          },
-          "query_max_top_k": {
-            "type": "integer",
-            "title": "Query Max Top K"
           }
         },
         "type": "object",
@@ -952,9 +923,7 @@
           "min_views",
           "max_views",
           "upload_max_side",
-          "upload_jpeg_quality",
-          "query_top_k",
-          "query_max_top_k"
+          "upload_jpeg_quality"
         ],
         "title": "OptionsOut"
       },
@@ -964,17 +933,6 @@
             "type": "string",
             "maxLength": 500,
             "title": "Text"
-          },
-          "top_k": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Top K"
           }
         },
         "type": "object",

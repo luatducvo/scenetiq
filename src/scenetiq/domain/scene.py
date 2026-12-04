@@ -76,13 +76,13 @@ class Instance:
     centroid: FloatArray
     bbox_min: FloatArray
     bbox_max: FloatArray
+    caption: Caption
+    caption_embeddings: dict[Aspect, FloatArray]
     embedding: FloatArray | None = None
-    caption: Caption | None = None
-    caption_embeddings: dict[Aspect, FloatArray] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if self.caption_embeddings and self.caption is None:
-            raise ValueError(f"Instance {self.instance_id} has Caption embeddings but no Caption")
+        if not self.caption_embeddings:
+            raise ValueError(f"Instance {self.instance_id} has no Caption embeddings")
 
 
 @dataclass

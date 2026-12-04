@@ -39,16 +39,14 @@ export function instanceColor(instanceId: number): [number, number, number] {
   return [color.r, color.g, color.b]
 }
 
-const UNNAMED_COLOR: [number, number, number] = [0, 0, 0]
-
-export function namesColors(instanceIds: Int32Array, named: Set<number>): Float32Array {
+export function namesColors(instanceIds: Int32Array): Float32Array {
   const out = new Float32Array(instanceIds.length * 3)
   const cache = new Map<number, [number, number, number]>()
   for (let p = 0; p < instanceIds.length; p++) {
     const id = instanceIds[p]
     let color = cache.get(id)
     if (!color) {
-      color = id >= 0 && !named.has(id) ? UNNAMED_COLOR : instanceColor(id)
+      color = instanceColor(id)
       cache.set(id, color)
     }
     out[3 * p] = color[0]

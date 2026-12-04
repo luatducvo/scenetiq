@@ -4,11 +4,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from scenetiq.pipeline.models.resident_model import ResidentModel
-from scenetiq.pipeline.stages.captioning import CAPTION_PROMPT, CAPTION_SCHEMA
+from scenetiq.pipeline.stages.captioning import (
+    CAPTION_MAX_NEW_TOKENS,
+    CAPTION_PROMPT,
+    CAPTION_SCHEMA,
+)
 
 _MODEL_ID = "Qwen/Qwen3-VL-8B-Instruct"
 _MAX_PIXELS = 448 * 448
-_MAX_NEW_TOKENS = 320
 
 
 def fit_pixels(width: int, height: int, max_pixels: int) -> tuple[int, int]:
@@ -28,7 +31,9 @@ class _LoadedModel:
     def grammar(self, schema: dict[str, Any]) -> Any:
         key = json.dumps(schema, sort_keys=True)
         if key not in self.grammars:
-            self.grammars[key] = self.compiler.compile_json_schema(json.dumps(schema))
+            self.grammars[key] = self.compiler.compile_json_schema(
+                json.dumps(schema), any_whitespace=False
+            )
         return self.grammars[key]
 
 
@@ -78,4 +83,4 @@ class Qwen3VL:
             for image in images
         ]
         content.append({"type": "text", "text": CAPTION_PROMPT})
-        return self.generate(content, CAPTION_SCHEMA, _MAX_NEW_TOKENS)
+        return self.generate(content, CAPTION_SCHEMA, CAPTION_MAX_NEW_TOKENS)

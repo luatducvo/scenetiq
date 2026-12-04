@@ -1,7 +1,7 @@
+import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Aspect, Caption
-from tests.support.factories import make_instance, vector
+from scenetiq.domain.scene import Aspect, Caption, Instance
 
 
 def test_caption_descriptions_skip_empty_aspects() -> None:
@@ -10,6 +10,7 @@ def test_caption_descriptions_skip_empty_aspects() -> None:
     assert caption.description(Aspect.MATERIAL) == ""
 
 
-def test_instance_needs_a_caption_for_caption_embeddings() -> None:
-    with pytest.raises(ValueError, match="has Caption embeddings but no Caption"):
-        make_instance(7, caption_embeddings={Aspect.IDENTITY: vector(1.0, 0.0)})
+def test_instance_needs_caption_embeddings() -> None:
+    corner = np.zeros(3, dtype=np.float32)
+    with pytest.raises(ValueError, match="has no Caption embeddings"):
+        Instance(7, corner, corner, corner, Caption("mug"), {})

@@ -23,8 +23,6 @@ class OptionsOut(BaseModel):
     max_views: int
     upload_max_side: int
     upload_jpeg_quality: float
-    query_top_k: int
-    query_max_top_k: int
 
 
 class CaptureIn(BaseModel):
@@ -86,12 +84,11 @@ class InstanceOut(BaseModel):
     centroid: tuple[float, float, float]
     bbox_min: tuple[float, float, float]
     bbox_max: tuple[float, float, float]
-    name: str | None
+    name: str
 
 
 class QueryIn(BaseModel):
     text: str = Field(max_length=500)
-    top_k: int | None = None
 
 
 class AnchorOut(BaseModel):
@@ -103,8 +100,8 @@ class MatchOut(BaseModel):
     instance_id: int
     score: float
     image_score: float
-    caption_score: float | None
-    caption_aspect: Aspect | None
+    caption_score: float
+    caption_aspect: Aspect
     anchors: list[AnchorOut]
 
 

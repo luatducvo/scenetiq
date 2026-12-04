@@ -218,15 +218,12 @@ export async function queryScene(
   cfg: BackendConfig,
   sceneId: string,
   text: string,
-  topK?: number,
 ): Promise<QueryResult> {
   return (
     await request(cfg, `/scenes/${sceneId}/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(
-        (topK === undefined ? { text } : { text, top_k: topK }) satisfies Schemas['QueryIn'],
-      ),
+      body: JSON.stringify({ text } satisfies Schemas['QueryIn']),
     })
   ).json()
 }
