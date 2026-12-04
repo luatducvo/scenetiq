@@ -46,7 +46,7 @@ dev = [
   "pre-commit>=4.7",
   "pytest>=9.2",
   "ruff>=0.12",
-  "ty>=0.0.1a20",
+  "ty>=1.1",
 ]
 
 # SAM2 has no wheel and its setup.py imports torch, so uv could not lock it without building it.
