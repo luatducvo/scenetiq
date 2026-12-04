@@ -5,8 +5,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
 
-# Never walked: the environments themselves, data and git internals.
-SKIP_DIRS = {".venv", "venv", "env", "node_modules", ".git", "data"}
+# Never walked: the environments themselves, database and git internals.
+SKIP_DIRS = {".venv", "venv", "env", "node_modules", ".git", "database"}
 PYTHON_DIR_NAMES = {"__pycache__", ".ipynb_checkpoints"}
 PYTHON_ROOT_DIRS = [".ruff_cache", ".pytest_cache", ".mypy_cache", ".pyright", "build", "htmlcov"]
 PYTHON_FILE_SUFFIXES = {".pyc", ".pyo"}
