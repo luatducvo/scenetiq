@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, get_args, get_origin, get_type_hints
 
-DEFAULT_STORAGE_ROOT = Path("./data")
+DEFAULT_STORAGE_ROOT = Path("./database")
 
 
 @dataclass(frozen=True)

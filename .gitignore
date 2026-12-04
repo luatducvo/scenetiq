@@ -30,7 +30,7 @@ htmlcov/
 coverage.xml
 
 # Local storage root (Scenes, job database)
-/data/
+/database/
 
 # Log files
 /logs/
