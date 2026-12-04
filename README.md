@@ -1,4 +1,4 @@
-# SceneTIQ
+<h1 align="center"><img src="docs/assets/logo.svg" alt="SceneTIQ" width="480"></h1>
 
 SceneTIQ reconstructs a static 3D scene from uncalibrated photos. Its point cloud is split into Instances that users can find with free-text Queries, such as “red chair” or “box on the shelf.”
 
