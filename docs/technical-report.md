@@ -99,16 +99,11 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 
 ### 3.3 (C) Phần tự thiết kế và phát triển
 
-1. Model Pipeline: điều phối 8 Stage và chính sách bộ nhớ GPU (§4.1)
-2. Lọc độ sâu theo độ tin cậy sau DA3 (§4.2)
-3. **Căn chỉnh theo trọng lực (Gravity Alignment)**: đồng thuận đa ảnh + mặt sàn (§4.4)
-4. Chọn và tiền xử lý mask SAM2 cho MV3DIS; hậu xử lý nhãn instance (§4.6–4.7)
-5. **Instance Embedding đa góc nhìn**: lập kế hoạch View theo độ hiển thị, splat mask, crop đa tỉ lệ (§4.8)
-6. **Captioning có cấu trúc theo Aspect**: visual prompting + schema-forced generation (§4.9)
-7. **Query Parser**: chuyển câu tự nhiên thành ParsedQuery có kiểu với 13 Relation (§5.1)
-8. **Hybrid Ranking** hai kênh ảnh + Caption, bộ lọc tên (§5.2)
-9. **Spatial Reasoning**: hàm điểm cho 13 Relation và bộ giải ràng buộc (§5.3)
-10. Hệ thống Job, định dạng lưu trữ, giao thức upload và viewer heatmap (§6–7)
+1. **Instance Embedding đa góc nhìn**: lập kế hoạch View theo độ hiển thị, splat mask, crop đa tỉ lệ
+2. **Captioning có cấu trúc theo Aspect**: visual prompting + schema-forced generation
+3. **Query Parser**: chuyển câu tự nhiên thành ParsedQuery có kiểu với 13 Relation
+4. **Hybrid Ranking** hai kênh ảnh + Caption, bộ lọc tên
+5. **Spatial Reasoning**: hàm điểm cho 13 Relation và bộ giải ràng buộc
 
 ---
 
@@ -133,24 +128,13 @@ RECONSTRUCTING → FUSING → ALIGNING → SUPERPOINTS → MASKING → MERGING �
 | Embedding | điểm, instance id, ảnh gốc | embedding SigLIP2 cho mỗi Instance |
 | Captioning | kế hoạch View, ảnh gốc | Caption + embedding theo Aspect |
 
-**Quy ước bất biến quan trọng:** từ Fusing trở đi, thứ tự và số lượng điểm **luôn giữ nguyên** theo thứ tự vertex của mesh TSDF. Nhờ vậy `points.ply`, `instance_ids.bin` và đầu vào MV3DIS khớp nhau theo chỉ số, không cần lưu ánh xạ.
-
-**Chính sách GPU:**
-- DA3, SAM2, GeoCalib là **model tạm**: nạp khi Stage bắt đầu, giải phóng ngay khi Stage kết thúc (kể cả khi lỗi, nhờ `try/finally`).
-- SigLIP2, Qwen3-Embedding, Qwen3-VL là **model thường trú**: tạo một lần, nạp trọng số lười (lần dùng đầu), dùng chung cho Pipeline và API Query. Giải phóng DA3 + SAM2 trả lại khoảng 17 GB cho các model thường trú.
-- Việc nạp model thường trú có lock vì Query và Job chạy ở các thread khác nhau. Qwen3-VL được bọc trong `ResidentModel.use()`: lock giữ trong suốt một lần generate.
-- Đầu ra của mọi Stage chỉ chứa dữ liệu CPU (numpy).
-
-**Huỷ hợp tác (cooperative cancel):** Pipeline chỉ dừng tại `reporter.stage()` hoặc `checkpoint()`. Các vòng lặp dài (SAM2 từng ảnh, Caption từng Instance) nhận một callable `progress(total)` vừa ghi tiến độ vừa kiểm tra cờ huỷ.
-
-### 4.2 Reconstructing — DA3 *(A)* + lọc độ sâu *(C)*
+### 4.2 Reconstructing — DA3 *(A)*
 
 - DA3 nhận toàn bộ ảnh trong **một lần chạy** (độ phân giải xử lý cạnh dài 504, `ref_view_strategy="saddle_balanced"`), trả về depth metric, confidence, extrinsics (world→camera) và intrinsics.
-- Phần tự viết:
-  - Đổi extrinsics sang `cam_to_world`: `R_c2w = Rᵀ, t_c2w = −Rᵀ t`.
-  - **Lọc độ sâu:** ngưỡng tin cậy là **phân vị 30% của confidence trên toàn bộ ảnh** (một ngưỡng chung cho cả Capture). Một pixel được giữ khi depth hữu hạn, > 0, ≤ 12 m và confidence ≥ ngưỡng; còn lại đặt depth = 0 (không biết). Việc này loại nhiễu ở vùng phản chiếu, bầu trời, mép vật trước khi fusion.
+- Đổi extrinsics sang `cam_to_world`: `R_c2w = Rᵀ, t_c2w = −Rᵀ t`.
+- **Lọc độ sâu:** ngưỡng tin cậy là **phân vị 30% của confidence trên toàn bộ ảnh** (một ngưỡng chung cho cả Capture). Một pixel được giữ khi depth hữu hạn, > 0, ≤ 12 m và confidence ≥ ngưỡng; còn lại đặt depth = 0 (không biết). Việc này loại nhiễu ở vùng phản chiếu, bầu trời, mép vật trước khi fusion.
 
-### 4.3 Fusing — Open3D TSDF *(A, cấu hình C)*
+### 4.3 Fusing — Open3D TSDF *(A)*
 
 - `VoxelBlockGrid` dạng tensor, voxel **2 cm**, truncation = 4 voxel (8 cm), block 16³; tích hợp lần lượt từng View (depth + màu), bỏ qua View không chạm block nào.
 - Trích mesh bằng marching cubes, xoá vertex trùng và vertex không được tham chiếu. **Vertex của mesh chính là các điểm của Reconstruction**; tam giác được giữ lại cho Stage Superpoints.
@@ -192,8 +176,6 @@ MV3DIS gộp superpoint thành instance dựa trên **mức độ nhất quán c
 3. **Region growing lần 1:** hai superpoint kề nhau (theo k-NN, tối đa 2 bước) có độ tương đồng cao nếu chúng thường rơi vào cùng một mask trong các View cùng nhìn thấy cả hai → ma trận kề có trọng số → tăng trưởng vùng.
 4. **Mask matching refinement:** với mỗi vùng chọn các View nhìn rõ nhất, tính lại trọng số mask theo mức độ khớp vùng 3D, NMS lại, rồi region growing lại.
 5. Gộp vùng nhỏ (< 200 điểm) vào vùng kề giống nhất.
-
-**Phần tự viết:** adapter in-memory (nhận đúng các View có mask, pose, intrinsics, depth đã lọc), kiểm tra đầu vào tối thiểu (≥ 8 điểm, ≥ 2 superpoint, có ít nhất một mask), và `labels_to_instance_ids`: bỏ instance < 50 điểm, **đánh lại id theo kích thước giảm dần** (id 0 là vật lớn nhất), điểm không thuộc instance nào có id −1.
 
 ### 4.8 Embedding — Instance Embedding đa góc nhìn — *(C)*
 
@@ -317,8 +299,6 @@ Cho một phrase `p` với Aspect `A`:
 4. **Bộ lọc tên (`is_semantic_match`):** giữ Instance khi (a) phrase và name/synonyms của Caption có chung từ, sau khi tách token, bỏ stopword và stem số nhiều đơn giản; hoặc (b) chung từ với mô tả của các Aspect được hỏi; hoặc (c) `s_cap ≥ 0.35`. Bộ lọc này chặn các Instance chỉ “giống về hình ảnh” nhưng sai loại vật.
 5. **Cắt theo tỉ lệ điểm:** `score(i) = fused(i) / max fused`; Plain Query chỉ giữ `score ≥ 0.5`.
 
-**Không có top_k (ADR 0001):** Query trả về **mọi** Instance liên quan; số kết quả chỉ bị chặn bởi bộ lọc tên và tỉ lệ điểm. Ví dụ cảnh có 10 cái ghế thì “chair” trả về cả 9 ghế vượt ngưỡng thay vì cắt còn 5.
-
 ### 5.3 Spatial Reasoning (`run_spatial_query`)
 
 **Các đại lượng hình học** (trên bbox của Instance, trục lên là −Y sau khi căn trọng lực, mặt nằm ngang là XZ):
@@ -363,15 +343,13 @@ Không gian tìm kiếm có giới hạn: tối đa 4 object, anchor ≤ 5 ứng
 
 1. **Phía trình duyệt** (`photos.ts`): đọc ảnh với hướng EXIF, resize theo cạnh dài tối đa và nén lại thành JPEG (tham số lấy từ backend), tạo thumbnail, chạy 3 worker song song.
 2. `POST /captures {view_count}` → `capture_id`.
-3. `POST /captures/{id}/views`: **mỗi request một ảnh**, vì Cloudflare chặn body lớn (một POST 105 MB bị trả 413). Backend kiểm tra phần mở rộng **và** định dạng thật của file (Pillow verify).
+3. `POST /captures/{id}/views`: **mỗi request một ảnh**
 4. Tạo Scene → JobRunner chạy Pipeline.
 
 ### 6.2 JobRunner
 
-- **Một job tại một thời điểm** (GPU chỉ đủ cho một Pipeline): `reserve()` có lock, job thứ hai nhận 409.
 - Chạy ở thread nền; `_JobReporter` ghi Stage hiện tại và ghi chú (note) vào SQLite; frontend poll `/jobs/{id}` để hiển thị tiến độ từng Stage.
 - Huỷ: bật `threading.Event`, Pipeline dừng ở checkpoint kế tiếp, thư mục Scene bị xoá, bản ghi và sự kiện được giữ.
-- Khởi động lại backend → job đang chạy dở bị đánh dấu failed (“interrupted by restart”).
 
 ### 6.3 Định dạng lưu trữ
 
@@ -385,8 +363,6 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 | `embeddings.npy` | (N, D) embedding SigLIP2 |
 | `caption_embeddings.npy` | (N, 4, D'): mỗi Instance một hàng cho mỗi Aspect **theo đúng thứ tự enum**, hàng toàn 0 nghĩa là Aspect trống |
 
-Lưu ý: Scene lưu embedding của model đã dựng nó; đổi model SigLIP2/Qwen3-Embedding thì Scene cũ sẽ bị xếp hạng sai mà không báo lỗi.
-
 ### 6.4 API
 
 | Route | Chức năng |
@@ -397,8 +373,6 @@ Lưu ý: Scene lưu embedding của model đã dựng nó; đổi model SigLIP2/
 | `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | Trạng thái, Stage, sự kiện; huỷ job |
 | `POST /scenes/{id}/query` | Query |
 | `GET /health`, `GET /options` | Trạng thái backend; tham số cho frontend (giới hạn số ảnh, kích thước và chất lượng ảnh upload) |
-
-Mọi route yêu cầu token (`SCENETIQ_TOKEN`). Schema OpenAPI được export và sinh type TypeScript tự động (`openapi-typescript`), nên frontend và backend luôn khớp kiểu.
 
 ---
 
@@ -418,12 +392,9 @@ Mọi route yêu cầu token (`SCENETIQ_TOKEN`). Schema OpenAPI được export 
 
 ---
 
-## 9. Hạn chế đã biết
+## 9. Hạn chế
 
-- Các hằng số ranking và spatial (tỉ lệ điểm 0.5, tỉ lệ Relation 0.5, ngưỡng Caption 0.35, falloff 0.1, các biên anchor) **chưa được đo trên benchmark**; thư mục `datasets/scannet`, `datasets/scanrefer` đã chuẩn bị cho việc đánh giá.
 - Chưa hỗ trợ quan hệ phụ thuộc góc nhìn (trái/phải, trước/sau), phủ định, đếm: những phần này được tách vào `unsupported` và báo cho người dùng.
-- DA3 xử lý mọi View trong một lần chạy; chưa có giới hạn số View theo dung lượng GPU.
-- Dữ liệu nằm trên đĩa cục bộ của GPU runtime và mất khi runtime bị thu hồi.
 - Nếu các View không đồng thuận về hướng lên, cảnh không được căn trọng lực và các Relation theo phương đứng có thể sai (hệ thống có báo cho người dùng).
 
 ---
