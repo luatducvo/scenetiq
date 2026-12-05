@@ -709,14 +709,6 @@ Chỉ đèn A được trả về, kèm anchor là sofa để viewer tô cùng.
 | `unsupported` | Phần câu không biểu diễn được (trái/phải, phủ định, đếm…) |
 | `parse_failed` | Parser thất bại, hệ thống đã dùng toàn bộ câu như một phrase |
 
-### 4.5 Ý cho slide
-
-- **Hai kênh, một thang:** SigLIP2 (hình thức) + Caption theo Aspect (ngữ nghĩa), hợp nhất bằng z-score trong Scene.
-- **Bộ lọc tên** chống nhầm loại vật; **tỉ lệ điểm 0.5** thay cho top-k.
-- **13 Relation, điểm trong [0,1], tương đối với kích thước cảnh**; nhóm so sánh dùng thứ hạng.
-- **Bộ giải vét cạn có giới hạn:** tích các ràng buộc, tối ưu toàn cục, target không giới hạn, anchor top-5 + biên.
-- **Luôn có câu trả lời:** parse lỗi hoặc quan hệ không thoả → Plain Query, kèm cờ giải thích.
-
 ---
 
 ## 5. Câu hỏi hội đồng có thể đặt ra (gợi ý trả lời)
