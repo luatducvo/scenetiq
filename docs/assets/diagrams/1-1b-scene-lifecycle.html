@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scene lifecycle: load and query</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;   /* white-smoke */
+      --color-ink:     #2d3142;   /* jet-black */
+      --color-muted:   #4f5d75;   /* blue-slate */
+      --color-accent:  #bf4520;   /* burnt-tangerine */
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 960px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width, so the
+       type ramp is never silently scaled down). This wrapper lets a narrow
+       screen scroll the diagram instead of the whole page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 960px; display: block; }
+    /* Paper has no scrollbar, so the local scroller would clip instead of
+       scroll. Let the diagram scale down to the sheet: smaller but whole
+       beats sharp but cut off. Must come after the svg rule above - a media
+       query adds no specificity, so a later plain rule would win. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Sequence · part b of 2</p>
+    <h1>Scene lifecycle: load and query</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 468" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="1-1b-scene-lifecycle-title 1-1b-scene-lifecycle-desc">
+        <title id="1-1b-scene-lifecycle-title">Scene lifecycle, part b: load and query</title>
+        <desc id="1-1b-scene-lifecycle-desc">Sequence diagram showing the Frontend loading the saved Reconstruction, the user typing a Query, the Query Engine answering with matches, scores and anchors, and the Frontend drawing a heatmap on the point cloud.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<line x1="120" y1="96" x2="120" y2="384" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="360" y1="96" x2="360" y2="384" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="600" y1="96" x2="600" y2="384" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="840" y1="96" x2="840" y2="384" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<rect x="836" y="272" width="8" height="48" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<line x1="360" y1="140" x2="600" y2="140" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="120" y1="184" x2="360" y2="184" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="360" y1="228" x2="600" y2="228" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="600" y1="272" x2="836" y2="272" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="836" y1="316" x2="360" y2="316" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<line x1="360" y1="360" x2="120" y2="360" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<rect x="362" y="119" width="236" height="13" rx="2" fill="#f5f5f5"/>
+<text x="480" y="128" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">16 · GET points / instance-ids / instances</text>
+<rect x="186" y="163" width="108" height="13" rx="2" fill="#f5f5f5"/>
+<text x="240" y="172" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">17 · types a Query</text>
+<rect x="400" y="207" width="160" height="13" rx="2" fill="#f5f5f5"/>
+<text x="480" y="216" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">18 · POST /scenes/{id}/query</text>
+<rect x="622" y="251" width="192" height="13" rx="2" fill="#f5f5f5"/>
+<text x="718" y="260" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">19 · answer_query(text, instances)</text>
+<rect x="634" y="295" width="172" height="13" rx="2" fill="#f5f5f5"/>
+<text x="720" y="304" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">20 · matches + score + anchors</text>
+<rect x="152" y="339" width="176" height="13" rx="2" fill="#f5f5f5"/>
+<text x="240" y="348" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">21 · heatmap on the point cloud</text>
+<rect x="32" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="32" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="120" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">User</text>
+<rect x="272" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="272" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="360" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Frontend</text>
+<rect x="512" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="512" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="600" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">FastAPI</text>
+<rect x="752" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="752" y="40" width="176" height="56" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="840" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Query Engine</text>
+<line x1="40" y1="408" x2="920" y2="408" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<text x="40" y="424" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+<line x1="40" y1="446" x2="68" y2="446" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="76" y="449" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Call</text>
+<line x1="136" y1="446" x2="164" y2="446" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="172" y="449" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Query result (return)</text>
+<rect x="296" y="437" width="4" height="18" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="308" y="449" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Activation</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

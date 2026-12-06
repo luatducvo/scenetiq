@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How a Query is answered</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;   /* white-smoke */
+      --color-ink:     #2d3142;   /* jet-black */
+      --color-muted:   #4f5d75;   /* blue-slate */
+      --color-accent:  #bf4520;   /* burnt-tangerine */
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width, so the
+       type ramp is never silently scaled down). This wrapper lets a narrow
+       screen scroll the diagram instead of the whole page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    /* Paper has no scrollbar, so the local scroller would clip instead of
+       scroll. Let the diagram scale down to the sheet: smaller but whole
+       beats sharp but cut off. Must come after the svg rule above - a media
+       query adds no specificity, so a later plain rule would win. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart · answer_query</p>
+    <h1>How a Query is answered</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 592" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="4-1-answer-query-title 4-1-answer-query-desc">
+        <title id="4-1-answer-query-title">How a Query is answered</title>
+        <desc id="4-1-answer-query-desc">Flowchart of answer_query: the parsed query takes the spatial path when it has a constraint and a positive relation score, and otherwise falls back to a plain query ranked by run_query.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+
+          <!-- OPTIONAL: dot-pattern background. Uncomment the <pattern> and the second <rect> below if you want the dotted paper look. -->
+          <!--
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          -->
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<g transform="translate(0,-48)">
+        <!-- <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/> -->
+
+        <line x1="240" y1="160" x2="300" y2="160" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<line x1="460" y1="160" x2="540" y2="160" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="486" y="140" width="28" height="12" rx="2" fill="#f5f5f5"/>
+<text x="500" y="149" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">YES</text>
+<line x1="700" y1="160" x2="768" y2="160" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="720" y="140" width="28" height="12" rx="2" fill="#f5f5f5"/>
+<text x="734" y="149" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">YES</text>
+<line x1="992" y1="160" x2="1040" y2="160" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<rect x="1002" y="140" width="28" height="12" rx="2" fill="#f5f5f5"/>
+<text x="1016" y="149" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">YES</text>
+<line x1="380" y1="208" x2="380" y2="288" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="388" y="242" width="68" height="12" rx="2" fill="#f5f5f5"/>
+<text x="422" y="251" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PARSE ERROR</text>
+<line x1="620" y1="208" x2="620" y2="272" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="628" y="234" width="20" height="12" rx="2" fill="#f5f5f5"/>
+<text x="638" y="243" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">NO</text>
+<line x1="540" y1="320" x2="480" y2="320" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="496" y="300" width="28" height="12" rx="2" fill="#f5f5f5"/>
+<text x="510" y="309" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">YES</text>
+<line x1="620" y1="368" x2="620" y2="448" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="628" y="402" width="20" height="12" rx="2" fill="#f5f5f5"/>
+<text x="638" y="411" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">NO</text>
+<path d="M 880 216 L 880 472 Q 880 480 872 480 L 720 480" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="888" y="338" width="20" height="12" rx="2" fill="#f5f5f5"/>
+<text x="898" y="347" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">NO</text>
+<line x1="380" y1="352" x2="380" y2="440" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<line x1="520" y1="480" x2="480" y2="480" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+<rect x="40" y="120" width="200" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="120" width="200" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="48" y="126" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+<text x="66" y="135" fill="rgba(45,49,66,0.8)" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">INPUT</text>
+<text x="140" y="164" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Parse query text</text>
+
+
+<polygon points="380,112 460,160 380,208 300,160" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="380" y="164" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Parse valid?</text>
+<polygon points="620,112 700,160 620,208 540,160" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="620" y="164" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Constraint?</text>
+<polygon points="880,104 992,160 880,216 768,160" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="880" y="157" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Best relation</text><text x="880" y="171" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">score &gt; 0?</text>
+<rect x="1040" y="128" width="200" height="64" rx="20" fill="#f5f5f5"/>
+<rect x="1040" y="128" width="200" height="64" rx="20" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="1140" y="164" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Matches + anchors</text>
+
+<rect x="280" y="288" width="200" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="280" y="288" width="200" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="380" y="324" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Plain Query</text>
+
+
+<polygon points="620,272 700,320 620,368 540,320" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="620" y="317" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Multiple</text><text x="620" y="331" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">objects?</text>
+<rect x="520" y="448" width="200" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="520" y="448" width="200" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="620" y="484" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Plain Query</text>
+
+<rect x="280" y="440" width="200" height="80" rx="20" fill="#f5f5f5"/>
+<rect x="280" y="440" width="200" height="80" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<text x="380" y="484" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Matches</text>
+
+
+
+<line x1="40" y1="568" x2="1240" y2="568" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<text x="40" y="584" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.18em">LEGEND</text>
+<rect x="40" y="600" width="24" height="12" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="72" y="609" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Step</text>
+<polygon points="132.8,606 144.8,600 156.8,606 144.8,612" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="164.8" y="609" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Decision</text>
+<rect x="246.4" y="600" width="24" height="12" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<text x="278.4" y="609" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Result</text>
+<rect x="349.6" y="600" width="24" height="12" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="381.6" y="609" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Spatial answer</text>
+<line x1="494.40000000000003" y1="606" x2="518.4000000000001" y2="606" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="526.4000000000001" y="609" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Relations applied</text>
+<line x1="654.8000000000001" y1="606" x2="678.8000000000001" y2="606" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="686.8000000000001" y="609" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Branch</text>
+</g>
+
+
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

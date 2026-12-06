@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scene lifecycle: upload and build</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;   /* white-smoke */
+      --color-ink:     #2d3142;   /* jet-black */
+      --color-muted:   #4f5d75;   /* blue-slate */
+      --color-accent:  #bf4520;   /* burnt-tangerine */
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1280px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width, so the
+       type ramp is never silently scaled down). This wrapper lets a narrow
+       screen scroll the diagram instead of the whole page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    /* Paper has no scrollbar, so the local scroller would clip instead of
+       scroll. Let the diagram scale down to the sheet: smaller but whole
+       beats sharp but cut off. Must come after the svg rule above - a media
+       query adds no specificity, so a later plain rule would win. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Sequence · part a of 2</p>
+    <h1>Scene lifecycle: upload and build</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 904" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="1-1a-scene-lifecycle-title 1-1a-scene-lifecycle-desc">
+        <title id="1-1a-scene-lifecycle-title">Scene lifecycle, part a: upload and build</title>
+        <desc id="1-1a-scene-lifecycle-desc">Sequence diagram showing the Frontend creating a Capture, uploading each photo, starting a Scene job, and the JobRunner running the Model Pipeline through 8 Stages while the Frontend polls, then saving the Reconstruction.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<line x1="160" y1="96" x2="160" y2="820" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="400" y1="96" x2="400" y2="820" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="640" y1="96" x2="640" y2="820" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="880" y1="96" x2="880" y2="820" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="1120" y1="96" x2="1120" y2="820" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<rect x="120" y="248" width="508" height="120" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<rect x="120" y="248" width="40" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="140" y="260" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">LOOP</text>
+<text x="132" y="278" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">[one request per photo]</text>
+<rect x="120" y="544" width="1040" height="168" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<rect x="120" y="544" width="40" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="140" y="556" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">LOOP</text>
+<text x="132" y="574" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">[for each of the 8 Stages]</text>
+<rect x="636" y="440" width="8" height="364" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<rect x="876" y="520" width="8" height="236" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<line x1="160" y1="184" x2="400" y2="184" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="400" y1="224" x2="160" y2="224" stroke-width="1.2" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<line x1="160" y1="316" x2="400" y2="316" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="160" y1="400" x2="400" y2="400" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="400" y1="440" x2="636" y2="440" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="400" y1="480" x2="160" y2="480" stroke-width="1.2" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<line x1="644" y1="520" x2="876" y2="520" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="884" y1="612" x2="1120" y2="612" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="160" y1="652" x2="400" y2="652" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<line x1="400" y1="692" x2="160" y2="692" stroke-width="1.2" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<line x1="876" y1="748" x2="644" y2="748" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<line x1="644" y1="796" x2="1120" y2="796" stroke-width="1.2" stroke="#4f5d75" marker-end="url(#arrow)"/>
+<rect x="192" y="163" width="176" height="13" rx="2" fill="#f5f5f5"/>
+<text x="280" y="172" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">3 · POST /captures {view_count}</text>
+<rect x="236" y="203" width="88" height="13" rx="2" fill="#f5f5f5"/>
+<text x="280" y="212" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">4 · capture_id</text>
+<rect x="196" y="284" width="168" height="24" rx="2" fill="#f1f1f1"/>
+<text x="280" y="293" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">5 · POST /captures/{id}/views</text>
+<text x="280" y="304" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">(index, image)</text>
+<rect x="230" y="379" width="100" height="13" rx="2" fill="#f5f5f5"/>
+<text x="280" y="388" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">7 · POST /scenes</text>
+<rect x="450" y="419" width="136" height="13" rx="2" fill="#f5f5f5"/>
+<text x="518" y="428" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">8 · reserve() + start()</text>
+<rect x="220" y="459" width="120" height="13" rx="2" fill="#f5f5f5"/>
+<text x="280" y="468" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">9 · scene_id, job_id</text>
+<rect x="682" y="499" width="156" height="13" rx="2" fill="#f5f5f5"/>
+<text x="760" y="508" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">10 · run(capture, reporter)</text>
+<rect x="924" y="591" width="156" height="13" rx="2" fill="#f1f1f1"/>
+<text x="1002" y="600" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">11 · start_stage / add_note</text>
+<rect x="204" y="631" width="152" height="13" rx="2" fill="#f1f1f1"/>
+<text x="280" y="640" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">12 · GET /jobs/{id} (poll)</text>
+<rect x="204" y="671" width="152" height="13" rx="2" fill="#f1f1f1"/>
+<text x="280" y="680" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">13 · current Stage + notes</text>
+<rect x="702" y="727" width="116" height="13" rx="2" fill="#f5f5f5"/>
+<text x="760" y="736" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">14 · Reconstruction</text>
+<rect x="930" y="764" width="140" height="24" rx="2" fill="#f5f5f5"/>
+<text x="1000" y="773" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">15 · save_reconstruction</text>
+<text x="1000" y="784" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">PLY, ids, json, npy</text>
+<rect x="70" y="116" width="180" height="36" rx="2" fill="#f5f5f5"/>
+<rect x="70" y="116" width="180" height="36" rx="2" fill="rgba(79,93,117,0.08)" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+<text x="78" y="131" fill="#2d3142" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">1 · user picks N photos</text>
+<text x="78" y="143" fill="#2d3142" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">2 · EXIF rotate, resize, JPEG</text>
+<rect x="408" y="328" width="208" height="24" rx="2" fill="#f5f5f5"/>
+<rect x="408" y="328" width="208" height="24" rx="2" fill="rgba(79,93,117,0.08)" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+<text x="416" y="343" fill="#2d3142" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">6 · checks extension + real format</text>
+<rect x="72" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="72" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="160" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Frontend</text>
+<rect x="312" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="312" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="400" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">FastAPI</text>
+<rect x="552" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="552" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="640" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">JobRunner</text>
+<rect x="792" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="792" y="40" width="176" height="56" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="880" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Model Pipeline</text>
+<rect x="1032" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="1032" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1120" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">SQLite + Scene folder</text>
+<line x1="40" y1="844" x2="1240" y2="844" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<text x="40" y="860" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+<line x1="40" y1="882" x2="68" y2="882" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="76" y="885" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Call</text>
+<line x1="136" y1="882" x2="164" y2="882" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<text x="172" y="885" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Return</text>
+<line x1="244" y1="882" x2="272" y2="882" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="280" y="885" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Pipeline result</text>
+<rect x="384" y="876" width="20" height="12" rx="2" fill="rgba(79,93,117,0.08)" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+<text x="412" y="885" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Local step (self-call)</text>
+<rect x="540" y="873" width="4" height="18" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="552" y="885" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Activation</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

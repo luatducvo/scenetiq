@@ -19,153 +19,31 @@
 
 ### 1.1 Vòng đời một Scene (từ upload đến truy vấn)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Người dùng
-    participant FE as Frontend (trình duyệt)
-    participant API as FastAPI
-    participant JR as JobRunner (thread nền)
-    participant MP as Model Pipeline
-    participant DB as SQLite + thư mục Scene
-    participant QE as Query Engine
+[![Scene lifecycle, part a: upload photos and build the Reconstruction (steps 1–15)](assets/diagrams/1-1a-scene-lifecycle.png)](assets/diagrams/1-1a-scene-lifecycle.html)
 
-    U->>FE: Chọn N ảnh
-    FE->>FE: Xoay theo EXIF, resize, nén JPEG
-    FE->>API: POST /captures {view_count}
-    API-->>FE: capture_id
-    loop Mỗi ảnh một request
-        FE->>API: POST /captures/{id}/views (index, image)
-        API->>API: Kiểm tra đuôi file + định dạng thật
-    end
-    FE->>API: POST /scenes
-    API->>JR: reserve() + start()
-    API-->>FE: scene_id, job_id
-    JR->>MP: run(capture, reporter)
-    loop 8 Stage
-        MP->>DB: start_stage / add_note
-        FE->>API: GET /jobs/{id} (poll)
-        API-->>FE: Stage hiện tại + ghi chú
-    end
-    MP-->>JR: Reconstruction
-    JR->>DB: save_reconstruction (PLY, ids, json, npy)
-    FE->>API: GET points / instance-ids / instances
-    U->>FE: Gõ Query
-    FE->>API: POST /scenes/{id}/query
-    API->>QE: answer_query(text, instances)
-    QE-->>FE: matches + score + anchors
-    FE->>U: Heatmap trên đám mây điểm
-```
+[![Scene lifecycle, part b: load the Reconstruction and answer a Query (steps 16–21)](assets/diagrams/1-1b-scene-lifecycle.png)](assets/diagrams/1-1b-scene-lifecycle.html)
 
 ### 1.2 Core logic: 8 Stage của `ModelPipeline.run`
 
-```mermaid
-flowchart TD
-    IN[/"Capture: N ảnh RGB chưa hiệu chỉnh"/] --> S1
-
-    subgraph G1["Hình học 3D"]
-        S1["① RECONSTRUCTING<br/>DA3: depth, conf, K, pose cho N View<br/>+ lọc depth theo confidence"]
-        S2["② FUSING<br/>Open3D TSDF, voxel 2 cm<br/>marching cubes → mesh"]
-        S3["③ ALIGNING<br/>GeoCalib + đồng thuận + RANSAC mặt sàn<br/>xoay cảnh: up → (0,−1,0)"]
-        S1 -->|"ViewData: ảnh (N,H,W,3), depth (N,H,W), Camera×N"| S2
-        S2 -->|"FusedGeometry: vertices (P,3), màu, tam giác"| S3
-    end
-
-    subgraph G2["Tách Instance"]
-        S4["④ SUPERPOINTS<br/>Felzenszwalb–Huttenlocher trên normal mesh"]
-        S5["⑤ MASKING<br/>SAM2 tự sinh mask, ≤255 mask/View"]
-        S6["⑥ MERGING<br/>MV3DIS: gộp superpoint theo<br/>độ nhất quán mask đa góc nhìn"]
-        S4 -->|"primitive id (P,)"| S6
-        S5 -->|"ViewMasks×N"| S6
-    end
-
-    subgraph G3["Mô tả ngữ nghĩa"]
-        S7["⑦ EMBEDDING<br/>lập kế hoạch View, crop đa tỉ lệ<br/>SigLIP2 → e_i"]
-        S8["⑧ CAPTIONING<br/>visual prompt + Qwen3-VL ép JSON Schema<br/>Qwen3-Embedding theo Aspect → c_i,a"]
-        S7 -->|"ViewPlans (dùng lại)"| S8
-    end
-
-    S3 -->|"điểm đã căn trọng lực"| S4
-    S3 -->|"ảnh + camera đã xoay"| S5
-    S6 -->|"instance id (P,)"| S7
-    S8 --> OUT[/"Reconstruction: points, colors, instance_ids,<br/>Instance{centroid, bbox, e_i, Caption, c_i,a}"/]
-
-    S7 -.->|"Instance không View nào thấy → id = −1"| OUT
-```
+[![The 8 stages of ModelPipeline.run in three groups, with the data passed between stages](assets/diagrams/1-2-pipeline-stages.png)](assets/diagrams/1-2-pipeline-stages.html)
 
 **Luồng dữ liệu và bất biến.** Sau Stage ② số điểm $P$ và thứ tự điểm cố định cho tới cuối. Mọi mảng theo điểm (màu, primitive id, instance id) đều dùng cùng chỉ số $j$, nên `points.ply` và `instance_ids.bin` ghép với nhau theo vị trí.
 
 ### 1.3 Chi tiết tuần tự bên trong từng Stage
 
-```mermaid
-flowchart LR
-    subgraph R["① Reconstructing"]
-        direction TB
-        r1["DA3.inference(N ảnh, res 504)"] --> r2["depth, conf, extrinsics w2c, K"]
-        r2 --> r3["τ = phân vị 30% của conf toàn Capture"]
-        r3 --> r4["giữ pixel: d trong (0, 12 m] và conf ≥ τ<br/>còn lại đặt d = 0"]
-        r4 --> r5["w2c → c2w; giải phóng DA3 khỏi GPU"]
-    end
-    subgraph F["② Fusing"]
-        direction TB
-        f1["VoxelBlockGrid: tsdf, weight, color"] --> f2["mỗi View: tìm block chạm tới → integrate"]
-        f2 --> f3["extract_triangle_mesh"] --> f4["xoá vertex trùng / thừa"]
-    end
-    subgraph A["③ Aligning"]
-        direction TB
-        a1["chọn ≤12 View cách đều"] --> a2["GeoCalib: up trong hệ camera"]
-        a2 --> a3["đổi sang hệ world: R_k · up_k"]
-        a3 --> a4{"đồng thuận trên 50%<br/>trong 10°?"}
-        a4 -- không --> a5["giữ nguyên + ghi chú"]
-        a4 -- có --> a6["RANSAC ≤5 mặt phẳng"]
-        a6 --> a7["chọn mặt lớn nhất, lệch ≤10°<br/>→ up = pháp tuyến"]
-        a7 --> a8["xoay Rodrigues: điểm + mọi camera"]
-    end
-    R --> F --> A
-```
+[![Steps inside Reconstructing and Fusing](assets/diagrams/1-3a-geometry-stages.png)](assets/diagrams/1-3a-geometry-stages.html)
 
-```mermaid
-flowchart LR
-    subgraph SP["④ Superpoints"]
-        direction TB
-        s1["normal vertex = TB normal mặt kề"] --> s2["trọng số cạnh w = 1 − n_a·n_b<br/>(bình phương nếu lồi)"]
-        s2 --> s3["union-find, ngưỡng w + k / kích thước vùng, k = 0.01"] --> s4["gộp vùng dưới 20 vertex"]
-    end
-    subgraph MK["⑤ Masking"]
-        direction TB
-        m1["SAM2 AMG, lưới 32×32, bf16"] --> m2["lọc pred_iou ≥ .8, stability ≥ .9"]
-        m2 --> m3["bỏ mask dưới 0.1% diện tích ảnh"] --> m4["giữ top 255 theo IoU dự đoán"]
-    end
-    subgraph MG["⑥ Merging"]
-        direction TB
-        g1["chiếu điểm → View, kiểm tra depth 5%"] --> g2["NMS mask từng View"]
-        g2 --> g3["region growing superpoint<br/>theo độ đồng mask"]
-        g3 --> g4["refinement: tính lại trọng số mask"]
-        g4 --> g5["gộp vùng dưới 200 điểm"]
-        g5 --> g6["bỏ Instance dưới 50 điểm<br/>đánh id theo kích thước giảm dần"]
-    end
-    SP --> MG
-    MK --> MG
-```
+[![Aligning: gravity consensus, floor RANSAC and scene rotation](assets/diagrams/1-3b-aligning.png)](assets/diagrams/1-3b-aligning.html)
+
+[![Steps inside Superpoints and Masking, both feeding Merging](assets/diagrams/1-3c-instance-stages.png)](assets/diagrams/1-3c-instance-stages.html)
+
+[![Steps inside Merging (MV3DIS)](assets/diagrams/1-3d-merging.png)](assets/diagrams/1-3d-merging.html)
 
 Stage ⑦ và ⑧ được trình bày ở mục 2 và 3.
 
 ### 1.4 Quản lý GPU theo thời gian
 
-```mermaid
-gantt
-    title Model trên GPU trong một job (minh hoạ thứ tự, không theo tỉ lệ)
-    dateFormat X
-    axisFormat %s
-    section Model tạm
-    DA3            :0, 2
-    GeoCalib       :3, 4
-    SAM2           :5, 7
-    section Model thường trú
-    SigLIP2 (nạp lần đầu, giữ lại)          :8, 12
-    Qwen3-VL (nạp lần đầu, giữ lại)         :9, 12
-    Qwen3-Embedding (nạp lần đầu, giữ lại)  :10, 12
-```
+[![GPU residency over a job: transient models are freed, resident models stay for the Query API](assets/diagrams/1-4-gpu-residency.png)](assets/diagrams/1-4-gpu-residency.html)
 
 Model tạm được giải phóng trong `finally` (kể cả khi lỗi). Model thường trú được dùng chung với API Query, có lock khi nạp; lock của Qwen3-VL được giữ trong suốt một lần generate, vì Query và Captioning có thể gọi nó từ hai thread khác nhau.
 
@@ -187,26 +65,9 @@ Ba thách thức và cách giải quyết:
 
 ### 2.2 Sơ đồ thuật toán
 
-```mermaid
-flowchart TD
-    A[/"Instance i: tập điểm P_i"/] --> B["Với mọi View k:<br/>chiếu P_i vào ảnh"]
-    B --> C{"z dương, (u,v) trong ảnh,<br/>abs(z − D_k) ≤ 5% · D_k ?"}
-    C -- không --> X["bỏ điểm"]
-    C -- có --> D["điểm hiển thị (u, v, z)"]
-    D --> E["n_k = số điểm hiển thị trong View k"]
-    E --> F["Chọn ≤5 View có n_k lớn nhất,<br/>n_k ≥ 30"]
-    F --> G{"Có View nào?"}
-    G -- không --> DROP["Loại Instance: ℓ_j ← −1"]
-    G -- có --> H["Bán kính splat r = ceil(s·f / 2z) ∈ [1, 12]"]
-    H --> I["Mask nhị phân M_ik<br/>bằng summed-area table"]
-    I --> J["Scale (u,v) và M lên ảnh gốc"]
-    J --> K1["Crop ngữ cảnh 10%"]
-    J --> K2["Crop ngữ cảnh 40%"]
-    J --> K3["Crop có mask 10%<br/>nền xám 127"]
-    K1 & K2 --> L1["SigLIP2 → trung bình → e_ctx"]
-    K3 --> L2["SigLIP2 → trung bình → e_mask"]
-    L1 & L2 --> M["e_i = norm(0.5·e_mask + 0.5·e_ctx)"]
-```
+[![Instance embedding, part a: visibility test and view selection](assets/diagrams/2-2a-view-selection.png)](assets/diagrams/2-2a-view-selection.html)
+
+[![Instance embedding, part b: splat mask, three crops, SigLIP2 and weighted fusion](assets/diagrams/2-2b-crop-fusion.png)](assets/diagrams/2-2b-crop-fusion.html)
 
 ### 2.3 Bước 1 — Chiếu điểm và kiểm tra hiển thị (`_visible`)
 
@@ -317,25 +178,9 @@ Embedding ảnh mạnh về hình thức nhưng yếu với những câu hỏi v
 
 ### 3.2 Sơ đồ tổng thể
 
-```mermaid
-flowchart TD
-    P[/"ViewPlans từ Stage ⑦"/] --> V["Lấy 3 View tốt nhất của Instance i"]
-    V --> BC["boxed_crop cho mỗi View"]
-    subgraph VP["Visual prompting"]
-        BC --> c1["crop nới 60% (ngữ cảnh)"]
-        c1 --> c2["nền ngoài mask: độ sáng × 0.35"]
-        c2 --> c3["vẽ khung đỏ quanh bbox chặt"]
-        c3 --> c4["resize ≤ 448×448 px"]
-    end
-    c4 --> Q["Qwen3-VL-8B: 3 ảnh + CAPTION_PROMPT"]
-    G["CAPTION_SCHEMA → xgrammar<br/>grammar biên dịch 1 lần"] --> LP["LogitsProcessor mới mỗi lần generate"]
-    LP --> Q
-    Q --> J["JSON hợp lệ theo schema<br/>(greedy, ≤ 11 619 token)"]
-    J --> PC["parse_caption: kiểm tra lần 2,<br/>tự sinh identity nếu rỗng"]
-    PC --> CAP[/"Caption{name, synonyms, identity,<br/>appearance, material, use}"/]
-    CAP --> E["Qwen3-Embedding-0.6B<br/>mỗi Aspect không rỗng → 1 vector"]
-    E --> T[/"c_i,a, lưu thành tensor (N, 4, D')"/]
-```
+[![Captioning, part a: visual prompting of the top 3 views](assets/diagrams/3-2a-captioning.png)](assets/diagrams/3-2a-captioning.html)
+
+[![Captioning, part b: schema-forced generation, parsing and per-Aspect embedding](assets/diagrams/3-2b-captioning.png)](assets/diagrams/3-2b-captioning.html)
 
 ### 3.3 Visual prompting (`boxed_crop`)
 
@@ -355,32 +200,7 @@ Mỗi Instance dùng 3 View đầu tiên của kế hoạch, theo thứ hạng �
 
 ### 3.4 Schema đầu ra
 
-```mermaid
-classDiagram
-    class Caption {
-        +str name
-        +list synonyms
-        +str identity
-        +str appearance
-        +str material
-        +str use
-    }
-    class EmbeddedCaption {
-        +Caption caption
-        +dict embeddings
-    }
-    class Instance {
-        +int instance_id
-        +vec3 centroid
-        +vec3 bbox_min
-        +vec3 bbox_max
-        +vector embedding
-        +Caption caption
-        +dict caption_embeddings
-    }
-    EmbeddedCaption --> Caption
-    Instance --> Caption
-```
+[![Caption, EmbeddedCaption and Instance classes with field limits](assets/diagrams/3-4-caption-schema.png)](assets/diagrams/3-4-caption-schema.html)
 
 Giới hạn của schema: `name` 1–40 ký tự; `synonyms` tối đa 3 phần tử, mỗi phần tử ≤ 40 ký tự; mỗi Aspect ≤ 200 ký tự (`identity`: vật là gì và còn gọi là gì; `appearance`: màu, hình dạng, kích thước; `material`: chất liệu, các bộ phận; `use`: dùng để làm gì). Mọi khoá đều bắt buộc, không được có khoá thừa (`additionalProperties: false`). Một Aspect được để chuỗi rỗng nếu ảnh không cho thấy khía cạnh đó, ví dụ không nhìn ra chất liệu. Cách này tốt hơn việc ép VLM bịa ra thông tin.
 
@@ -394,16 +214,7 @@ $$
 y_t = \arg\max_v \tilde z_{t,v}\quad(\text{greedy})
 $$
 
-```mermaid
-flowchart LR
-    A["prompt + ảnh"] --> B["Qwen3-VL: logits z_t"]
-    B --> C["xgrammar: mask token<br/>không hợp lệ → −∞"]
-    C --> D["argmax → token y_t"]
-    D --> E["cập nhật trạng thái grammar"]
-    E --> F{"JSON đã đóng<br/>hoặc hết ngân sách?"}
-    F -- chưa --> B
-    F -- rồi --> G["chuỗi JSON"]
-```
+[![Constrained decoding loop with the xgrammar token mask](assets/diagrams/3-5-constrained-decoding.png)](assets/diagrams/3-5-constrained-decoding.html)
 
 Hệ quả: **đầu ra luôn đúng cú pháp và đúng cấu trúc** (đủ khoá, đúng kiểu, độ dài trong giới hạn), không cần sinh lại hay sửa JSON bằng regex.
 
@@ -469,23 +280,7 @@ với $\iota$ = `Instruct: Given a description of an object in a scene, retrieve
 
 ### 4.1 Luồng trả lời một Query (`answer_query`)
 
-```mermaid
-flowchart TD
-    T[/"Query text, ví dụ: cái đèn gần sofa"/] --> P["VLMQueryParser<br/>Qwen3-VL + PARSE_SCHEMA"]
-    P --> OK{"Parse hợp lệ?"}
-    OK -- "QueryParseError" --> PL1["Plain Query<br/>phrase = toàn bộ câu, không Aspect"]
-    OK -- có --> C{"Có constraint?"}
-    C -- không --> M{"Nhiều object?"}
-    M -- có --> PL1
-    M -- không --> PL2["Plain Query<br/>phrase + aspects của target"]
-    C -- có --> SQ["run_spatial_query"]
-    SQ --> Z{"Điểm Relation<br/>tốt nhất dương?"}
-    Z -- không --> PL2
-    Z -- có --> RES1["Matches + anchors<br/>relations_applied = true"]
-    PL1 --> HR["run_query, score ratio 0.5"]
-    PL2 --> HR
-    HR --> RES2["Matches<br/>relations_applied = false"]
-```
+[![answer_query: spatial path or fallback to a plain query](assets/diagrams/4-1-answer-query.png)](assets/diagrams/4-1-answer-query.html)
 
 Ví dụ đầu ra của parser cho “cái đèn gần sofa”:
 
@@ -507,21 +302,7 @@ Câu tiếng Việt được chuyển thành phrase tiếng Anh, là ngôn ngữ
 
 Đầu vào: phrase $p$, tập Aspect được hỏi $A_p\subseteq\mathcal{A}$, các Instance $i=1..n$ của Scene.
 
-```mermaid
-flowchart LR
-    p[/"phrase p, aspects A_p"/] --> T1["SigLIP2 text<br/>q_img"]
-    p --> T2["Qwen3-Emb query<br/>q_cap"]
-    T1 --> S1["s_img(i) = e_i · q_img"]
-    T2 --> S2["s_cap(i) = max_a c_i,a · q_cap"]
-    S1 --> Z1["z-score trong Scene"]
-    S2 --> Z2["z-score trong Scene"]
-    Z1 & Z2 --> F["fused = trung bình"]
-    F --> O["sắp xếp giảm dần"]
-    O --> NF{"Bộ lọc tên"}
-    NF --> R["score = fused / max fused"]
-    R --> CUT{"score ≥ 0.5?<br/>(chỉ Plain Query)"}
-    CUT --> OUT[/"Matches"/]
-```
+[![run_query: two channels, per-Scene z-score, fusion, name filter and relative score cut](assets/diagrams/4-2-hybrid-ranking.png)](assets/diagrams/4-2-hybrid-ranking.html)
 
 **(1) Điểm kênh ảnh.** Văn bản ngắn được bọc template giống cách SigLIP2 được huấn luyện:
 
@@ -648,22 +429,7 @@ Nhóm này cho điểm theo **thứ hạng**, không theo khoảng cách tuyệt
 
 #### 4.3.3 Thuật toán và bộ giải ràng buộc
 
-```mermaid
-flowchart TD
-    PQ[/"ParsedQuery: objects, target, constraints"/] --> RK["Rank mỗi phrase khác nhau một lần<br/>bằng Hybrid Ranking (không cắt score ratio)"]
-    RK --> TG["Ứng viên target:<br/>MỌI Instance qua bộ lọc tên"]
-    RK --> AN["Ứng viên anchor:<br/>top 5 → lọc biên"]
-    AN --> MG{"s_img ≥ max − 0.05<br/>HOẶC s_cap ≥ max − 0.1"}
-    TG --> SV
-    MG --> SV["solve: duyệt tích Descartes<br/>các ứng viên, bỏ tổ hợp trùng Instance"]
-    SV --> SC["điểm tổ hợp = tích điểm<br/>mọi constraint"]
-    SC --> BEST["mỗi target giữ tổ hợp tốt nhất<br/>(nhớ anchor tương ứng)"]
-    BEST --> SORT["sắp theo điểm,<br/>hoà → thứ hạng phrase"]
-    SORT --> Z{"điểm tốt nhất dương?"}
-    Z -- không --> FB["→ Plain Query"]
-    Z -- có --> CUT["giữ điểm ≥ 0.5 × tốt nhất"]
-    CUT --> OUT[/"Matches + anchors"/]
-```
+[![run_spatial_query: asymmetric candidate sets, exhaustive solve and fallback](assets/diagrams/4-3-spatial-solver.png)](assets/diagrams/4-3-spatial-solver.html)
 
 Hình thức hoá: với các object $o\in O$ ($|O|\le 4$), tập ứng viên $\mathcal{S}_o$, ràng buộc $\{(\rho_c, s_c, \mathbf{a}_c)\}_{c=1}^{m}$ ($m\le4$). Một **phép gán** là ánh xạ đơn ánh $\pi: O\to$ Instance với $\pi(o)\in\mathcal{S}_o$.
 
