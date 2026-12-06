@@ -16,6 +16,7 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files # no model weights
         args: [--maxkb=1024]
+        exclude: ^docs/thesis/.*\.(docx|xlsx|pptx)$
 
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.3
