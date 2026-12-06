@@ -358,7 +358,7 @@ $$
 \text{Plain Query giữ } \{i\in\mathcal{K} : \text{score}_i \ge 0.5\}
 $$
 
-**Không có top-k** (ADR 0001): số kết quả do mức liên quan quyết định, không do một hằng số đếm. Với 10 cái ghế, cả 10 đều có thể được trả về.
+**Không có top-k**: số kết quả do mức liên quan quyết định, không do một hằng số đếm. Với 10 cái ghế, cả 10 đều có thể được trả về.
 
 #### Ví dụ số
 
@@ -445,7 +445,7 @@ $$
 
 Lý do chọn **tích**: đây là phép AND mềm. Một ràng buộc bằng 0 sẽ loại cả tổ hợp, và mọi ràng buộc đều phải được thoả cùng lúc.
 
-**Bất đối xứng giữa target và anchor**, là quyết định thiết kế chính (ADR 0001):
+**Bất đối xứng giữa target và anchor**, là quyết định thiết kế chính:
 - **Target không giới hạn:** cái đèn đúng quan hệ “gần sofa” có thể có điểm phrase thấp hơn những cái đèn khác. Nếu chỉ lấy top-5 theo phrase thì nó bị bỏ trước khi được chấm quan hệ.
 - **Anchor có giới hạn (top 5 + biên):** anchor chỉ là mốc. Biên $0.05$ / $0.1$ loại các ứng viên yếu rõ rệt (một cái gối bị nhận nhầm là “sofa”), và luôn giữ lại ít nhất ứng viên tốt nhất.
 
@@ -482,7 +482,7 @@ Chỉ đèn A được trả về, kèm anchor là sofa để viewer tô cùng.
 | Câu hỏi | Ý trả lời |
 |---|---|
 | Vì sao cần hai kênh, không dùng mỗi SigLIP2? | SigLIP2 mạnh về hình thức nhưng yếu với công dụng, chất liệu, tên gọi khác; Caption theo Aspect bù phần đó. z-score cho phép hợp nhất hai thang khác nhau mà không cần tinh chỉnh. |
-| Vì sao không dùng top-k? | Số lượng không nói lên mức liên quan (ADR 0001): 10 cái ghế thì phải trả về 10. Thay bằng bộ lọc tên + tỉ lệ điểm. |
+| Vì sao không dùng top-k? | Số lượng không nói lên mức liên quan: 10 cái ghế thì phải trả về 10. Thay bằng bộ lọc tên + tỉ lệ điểm. |
 | Constrained decoding có làm giảm chất lượng không? | Grammar chỉ loại các token làm JSON sai; trong những token còn lại, model vẫn chọn theo phân phối của nó. Đổi lại không bao giờ phải sinh lại vì JSON hỏng. |
 | Spatial phụ thuộc vào gì? | Bbox và hướng trọng lực. Nếu các View không đồng thuận về hướng lên, cảnh không được xoay và hệ thống báo cho người dùng. Bbox căn theo trục là một xấp xỉ. |
 | Vì sao khoảng cách tương đối với kích thước cảnh? | Thang đo của depth ước lượng có thể lệch, và “gần” phụ thuộc kích thước không gian. |

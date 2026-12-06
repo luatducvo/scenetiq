@@ -134,7 +134,7 @@ SigLIP2 mạnh về hình dạng nhưng yếu với thuộc tính, chất liệu
 Cosine của SigLIP2 và Qwen3-Embedding có thang khác nhau. z-score trong phạm vi cảnh đưa hai kênh về cùng thang mà không cần chỉnh trọng số bằng tay.
 
 **Vì sao không trả về top-k cố định?**
-Số vật đúng thay đổi theo câu hỏi (một cái đèn, hay mọi chỗ để ngồi). Hệ thống giữ mọi Instance có điểm ít nhất bằng một nửa điểm cao nhất (ADR 0001).
+Số vật đúng thay đổi theo câu hỏi (một cái đèn, hay mọi chỗ để ngồi). Hệ thống giữ mọi Instance có điểm ít nhất bằng một nửa điểm cao nhất.
 
 **Làm sao biết hướng lên của cảnh?**
 GeoCalib ước lượng trọng lực trên từng ảnh, lấy đồng thuận, rồi tinh chỉnh bằng mặt sàn tìm bằng RANSAC. Nếu các ảnh không đồng thuận, hệ thống không xoay và báo cho người dùng.
