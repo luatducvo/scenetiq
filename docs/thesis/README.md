@@ -25,7 +25,7 @@ Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được qu�
 ## 2. Tài liệu bảo vệ (`defense/`)
 
 - [scenetiq-defense.pptx](defense/scenetiq-defense.pptx) — Slide bảo vệ khoá luận
-- [kich-ban-bao-ve.md](defense/kich-ban-bao-ve.md) — Kịch bản trình bày (10 phút)
+- [presentation.md](defense/presentation.md) — Kịch bản trình bày (10 phút)
 
 ## 3. Biểu mẫu gốc (`templates/`)
 
