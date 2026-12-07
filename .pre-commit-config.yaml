@@ -1,5 +1,6 @@
 # Third-party files stay byte-for-byte as published.
 exclude: ^(src/scenetiq/vendor/|\.agents/|\.claude/)
+default_install_hook_types: [pre-commit, pre-push]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -84,4 +85,11 @@ repos:
         entry: bash -c 'uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api && git diff --exit-code -- frontend/openapi.json frontend/src/api-schema.ts'
         language: system
         files: ^(src/scenetiq/(api/|config\.py|main\.py)|scripts/export_openapi\.py)
+        pass_filenames: false
+      - id: lfs-push # uploads Git LFS objects, since pre-commit owns .git/hooks/pre-push
+        name: git lfs push
+        entry: bash -c 'git lfs push "${PRE_COMMIT_REMOTE_NAME:-origin}" "$PRE_COMMIT_TO_REF"'
+        language: system
+        stages: [pre-push]
+        always_run: true
         pass_filenames: false

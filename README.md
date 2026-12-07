@@ -16,14 +16,7 @@ uv sync
 bun install --cwd frontend
 bun run --cwd frontend dev
 ```
-
-The frontend needs a running backend to process Scenes. The backend runs on a GPU machine with the `gpu` extra installed:
-
-```bash
-SCENETIQ_TOKEN=... uv run uvicorn --factory scenetiq.main:build_app
-```
-
-Or open `notebooks/gpu_server.ipynb` on a GPU runtime:
+Open `notebooks/gpu_server.ipynb` on a GPU runtime:
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luatducvo/scenetiq/blob/main/notebooks/gpu_server.ipynb)
 [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/luatducvo/scenetiq/blob/main/notebooks/gpu_server.ipynb)
