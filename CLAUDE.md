@@ -19,6 +19,7 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 
 - Write no comments and no docstrings (Python `#` and docstrings, TypeScript `//`, `/* */` and JSDoc, CSS `/* */`); only `src/scenetiq/vendor/` and the generated `frontend/src/api-schema.ts` keep theirs.
 - After an important change (behaviour users see, the API, ranking, a storage format), ask the owner whether to record it in `docs/adr/` as the next numbered file.
+- Videos (`*.mp4`) go through Git LFS; `.git/hooks/pre-push` belongs to pre-commit, so run `git lfs push origin <branch>` before `git push`.
 - Done means: every check above passes (frontend ones when `frontend/` changed), and any new non-obvious constraint is recorded in this file (never what the code already says).
 
 ## Before working in an area, read its file

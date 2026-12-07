@@ -24,7 +24,7 @@ uv.lock linguist-generated=true -diff
 *.gif   binary
 *.ico   binary
 *.webp  binary
-*.mp4   binary
+*.mp4   filter=lfs diff=lfs merge=lfs -text
 *.mov   binary
 *.mp3   binary
 *.wav   binary
