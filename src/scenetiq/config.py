@@ -13,7 +13,7 @@ DEFAULT_STORAGE_ROOT = Path("./database")
 @dataclass(frozen=True)
 class Settings:
     storage_root: Path
-    token: str
+    token: str = field(repr=False)
     min_views: int = 1
     max_views: int = 2000
     view_stride: int = 1
