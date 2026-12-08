@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import numpy as np
 import numpy.typing as npt
 
@@ -9,9 +11,13 @@ MIN_MERGE_POINTS = 8
 
 MIN_MERGE_PRIMITIVES = 2
 
-_VISIBILITY_RTOL = 0.05
-_MERGE_SMALL_POINTS = 200
-_MIN_INSTANCE_POINTS = 50
+
+@dataclass(frozen=True)
+class MergeSettings:
+    visibility_rtol: float = 0.05
+    merge_small_points: int = 200
+    min_instance_points: int = 50
+    split_radius: float | None = None
 
 
 def labels_to_instance_ids(labels: npt.ArrayLike, min_points: int) -> npt.NDArray[np.int32]:
@@ -25,12 +31,34 @@ def labels_to_instance_ids(labels: npt.ArrayLike, min_points: int) -> npt.NDArra
     return out
 
 
+def split_disconnected(
+    points: FloatArray, instance_ids: npt.ArrayLike, radius: float, min_points: int
+) -> npt.NDArray[np.int32]:
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import KDTree
+
+    ids = np.asarray(instance_ids)
+    out = np.zeros(len(ids), dtype=np.int64)
+    next_label = 1
+    for iid in np.unique(ids[ids >= 0]):
+        member = np.flatnonzero(ids == iid)
+        graph = KDTree(points[member]).sparse_distance_matrix(
+            KDTree(points[member]), radius, output_type="coo_matrix"
+        )
+        _, parts = connected_components(graph, directed=False)
+        out[member] = parts + next_label
+        next_label += int(parts.max()) + 1
+    return labels_to_instance_ids(out, min_points)
+
+
 def merge_instances(
     points: FloatArray,
     primitive_ids: npt.ArrayLike,
     view_data: ViewData,
     view_masks: list[ViewMasks],
+    settings: MergeSettings | None = None,
 ) -> npt.NDArray[np.int32]:
+    settings = settings or MergeSettings()
     point_count = len(points)
     if point_count < MIN_MERGE_POINTS:
         raise RuntimeError(
@@ -57,8 +85,12 @@ def merge_instances(
         depths=view_data.depth[used],
         mask_list=[view_masks[i].masks for i in used],
         pred_score=[view_masks[i].scores for i in used],
-        thres_dis=_VISIBILITY_RTOL,
-        thres_merge=_MERGE_SMALL_POINTS,
+        thres_dis=settings.visibility_rtol,
+        thres_merge=settings.merge_small_points,
     )
-    labels = agent.run()
-    return labels_to_instance_ids(labels, _MIN_INSTANCE_POINTS)
+    instance_ids = labels_to_instance_ids(agent.run(), settings.min_instance_points)
+    if settings.split_radius is None:
+        return instance_ids
+    return split_disconnected(
+        points, instance_ids, settings.split_radius, settings.min_instance_points
+    )

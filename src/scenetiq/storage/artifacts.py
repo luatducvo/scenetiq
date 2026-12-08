@@ -56,6 +56,7 @@ def save_reconstruction(directory: Path, reconstruction: Reconstruction) -> None
                     "bbox_max": inst.bbox_max.tolist(),
                     "caption": _caption_json(inst.caption),
                     "point_count": inst.point_count,
+                    "confidence": inst.confidence,
                 }
                 for inst in instances
             ]
@@ -93,6 +94,7 @@ def load_instances(directory: Path) -> list[Instance]:
                 caption=_caption_from_json(row["caption"]),
                 caption_embeddings=_description_embeddings(caption_embeddings[i]),
                 point_count=int(row.get("point_count", 0)),
+                confidence=float(row.get("confidence", 1.0)),
             )
         )
     return instances

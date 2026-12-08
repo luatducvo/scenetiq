@@ -1,7 +1,11 @@
 import numpy as np
 import pytest
 
-from scenetiq.pipeline.stages.merging import labels_to_instance_ids, merge_instances
+from scenetiq.pipeline.stages.merging import (
+    labels_to_instance_ids,
+    merge_instances,
+    split_disconnected,
+)
 from scenetiq.pipeline.view_data import ViewData
 
 
@@ -27,3 +31,23 @@ def test_merge_instances_needs_several_primitives() -> None:
     points = np.zeros((10, 3), dtype=np.float32)
     with pytest.raises(RuntimeError, match="only 1 primitive"):
         merge_instances(points, np.zeros(10), empty_views(), [])
+
+
+def test_split_disconnected_separates_far_apart_clusters() -> None:
+    points = np.array(
+        [[0.0, 0, 0], [0.01, 0, 0], [0.02, 0, 0], [1.0, 0, 0], [1.01, 0, 0], [5.0, 0, 0]],
+        dtype=np.float32,
+    )
+    ids = np.array([0, 0, 0, 0, 0, -1])
+    split = split_disconnected(points, ids, radius=0.05, min_points=2)
+    assert split[0] == split[1] == split[2]
+    assert split[3] == split[4] != split[0]
+    assert split[5] == -1
+    assert split_disconnected(points, ids, radius=0.05, min_points=3).tolist() == [
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        -1,
+    ]

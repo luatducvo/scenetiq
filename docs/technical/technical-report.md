@@ -160,12 +160,12 @@ RECONSTRUCTING → FUSING → ALIGNING → SUPERPOINTS → MASKING → MERGING �
 
 ### 4.5 Superpoints — ScanNet Segmentator *(B)*
 
-- Phân đoạn đồ thị **Felzenszwalb–Huttenlocher** trên mesh: mỗi cạnh tam giác (a,b) có trọng số `w = 1 − n_a·n_b` (bình phương nếu bề mặt lồi, để ưu tiên cắt ở chỗ lõm), hợp nhất bằng union-find với ngưỡng thích nghi `τ = w + k/|C|` (k = 0.01), sau đó gộp các vùng < 20 vertex.
+- Phân đoạn đồ thị **Felzenszwalb–Huttenlocher** trên mesh: mỗi cạnh tam giác (a,b) có trọng số `w = 1 − n_a·n_b` (bình phương nếu bề mặt lồi, để ưu tiên cắt ở chỗ lõm), hợp nhất bằng union-find với ngưỡng thích nghi `τ = w + k/|C|` (k = 0.01), sau đó gộp các vùng < 5 vertex. Ngưỡng cũ 20 vertex làm superpoint quá thô trên mesh TSDF 2 cm: gán cho mỗi superpoint nhãn GT đa số chỉ đạt AP50 26, và đây là trần của mọi bước gộp phía sau; với 5 vertex trần lên AP50 46.
 - Kết quả: vài nghìn **superpoint**, những mảnh bề mặt nhỏ, phẳng, gần như chắc chắn chỉ thuộc một vật. Đây là đơn vị nguyên tử để MV3DIS gộp (MV3DIS luôn được truyền id superpoint vì chế độ point-level ở upstream bị lỗi).
 
 ### 4.6 Masking — SAM2 *(A)* + chọn mask *(C)*
 
-- SAM2 Automatic Mask Generator, lưới 32×32 điểm prompt, `pred_iou ≥ 0.8`, `stability ≥ 0.9`, chạy bfloat16.
+- SAM2 Automatic Mask Generator chạy trên **ảnh gốc thu về cạnh dài tối đa 1024 px** (không phải ảnh 504 px của DA3, để giữ vật nhỏ), lưới 48×48 điểm prompt, `pred_iou ≥ 0.8`, `stability ≥ 0.9`, bfloat16. Mỗi mask được thu nhỏ về độ phân giải depth bằng box filter (pixel thuộc mask khi ít nhất một nửa diện tích nằm trong mask).
 - **Chọn mask (`select_masks`):** bỏ mask có diện tích < 0.1% ảnh, sắp theo predicted IoU giảm dần, giữ tối đa **255 mask/ảnh** (MV3DIS mã hoá nhãn pixel bằng uint8).
 
 ### 4.7 Merging — MV3DIS *(B)* + hậu xử lý *(C)*
@@ -177,6 +177,8 @@ MV3DIS gộp superpoint thành instance dựa trên **mức độ nhất quán c
 3. **Region growing lần 1:** hai superpoint kề nhau (theo k-NN, tối đa 2 bước) có độ tương đồng cao nếu chúng thường rơi vào cùng một mask trong các View cùng nhìn thấy cả hai → ma trận kề có trọng số → tăng trưởng vùng.
 4. **Mask matching refinement:** với mỗi vùng chọn các View nhìn rõ nhất, tính lại trọng số mask theo mức độ khớp vùng 3D, NMS lại, rồi region growing lại.
 5. Gộp vùng nhỏ (< 200 điểm) vào vùng kề giống nhất.
+
+**Độ tin cậy Instance (`instance_confidence`):** ở mỗi View nhìn thấy ít nhất 20 điểm của Instance, lấy mask SAM2 có `độ phủ × độ thuần × predicted IoU` lớn nhất (độ phủ là tỉ lệ điểm nhìn thấy của Instance nằm trong mask, độ thuần là tỉ lệ điểm trong mask thuộc Instance), rồi lấy trung bình qua các View. Điểm này được lưu cùng Instance và dùng để xếp hạng khi tính AP.
 
 ### 4.8 Embedding — Instance Embedding đa góc nhìn — *(C)*
 
@@ -418,7 +420,7 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 - **Dữ liệu:** ScanNet++ val theo bố cục của Open3DIS; mỗi cảnh lấy 80 khung hình. Chỉ chấm các điểm ground truth mà các khung đã chọn nhìn thấy, và chỉ các instance có ít nhất 30% điểm được thấy.
 - **Quy trình:** `prepare.py` (CPU) đóng gói ảnh và ground truth → notebook `scannetpp_eval.ipynb` chạy SceneTIQ trên GPU → `score.py` (CPU) tính chỉ số.
 - **Căn hệ toạ độ:** Reconstruction được đưa về hệ của ground truth bằng Umeyama Sim(3) trên tâm camera, tinh chỉnh bằng ICP; nhãn được gán cho điểm ground truth bằng láng giềng gần nhất trong 5 cm.
-- **Phân đoạn:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic và theo lớp trên 84 lớp benchmark (chia head/common/tail).
+- **Phân đoạn:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic (xếp hạng theo độ tin cậy Instance) và theo lớp trên 84 lớp benchmark (chia head/common/tail). `resegment.py` chạy lại Superpoints và Merging trên CPU từ mask SAM2 đã ghi (`segmentation.npz`). Thử với mask 2D dựng từ ground truth cho thấy giới hạn đầu tiên là superpoint chứ không phải SAM2: với 20 vertex/superpoint, MV3DIS chỉ đạt AP50 22.6; với 5 vertex đạt 33.9.
 - **Query:** bốn nhóm: A ngữ nghĩa, B thuộc tính, C không gian (14 quan hệ trong 6 họ), D kết hợp. Query được sinh tự động từ bbox ground truth, cộng thêm 100 Query viết tay cho cảnh `0d2ee665be`. Query trái/phải/trước/sau lấy khung hình nhìn thấy anchor gần tâm ảnh nhất làm camera người xem.
 - **Replay:** lần chạy GPU ghi lại mọi lần parse, khớp nhãn và embedding; `replay.py` trả lời lại cùng các Query bằng code xếp hạng hiện tại trên CPU, để đo tác động của từng hằng số mà không cần GPU.
 - **Cận trên hình học:** `--geometry gt` thay DA3 bằng depth và pose thật, tách lỗi hình học khỏi lỗi phân đoạn. Depth thật chỉ giữ các pixel khớp mesh ground truth (sai lệch ≤ 5%), vì depth iPhone nhìn xuyên qua cửa ra vùng mà mesh không có.
@@ -445,8 +447,8 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 | Fusing | voxel / truncation | 2 cm / 4 voxel |
 | Aligning | số View / góc đồng thuận / tỉ lệ đồng thuận | 12 / 10° / > 50% |
 | Aligning | RANSAC: ngưỡng / số mặt / mặt tối thiểu / góc tối đa | 3 cm / 5 / 5% / 10° |
-| Superpoints | k / số vertex tối thiểu | 0.01 / 20 |
-| Masking | lưới điểm / pred IoU / stability / diện tích tối thiểu / số mask tối đa | 32² / 0.8 / 0.9 / 0.1% / 255 |
+| Superpoints | k / số vertex tối thiểu | 0.01 / 5 |
+| Masking | cạnh dài ảnh / lưới điểm / pred IoU / stability / diện tích tối thiểu / số mask tối đa | 1024 px / 48² / 0.8 / 0.9 / 0.1% / 255 |
 | Merging | sai số hiển thị / gộp vùng nhỏ / Instance tối thiểu | 5% / 200 điểm / 50 điểm |
 | Embedding | View/Instance / pixel tối thiểu / nới crop / trọng số crop có mask / bán kính splat tối đa | 5 / 30 / 10%, 40% / 0.5 / 12 px |
 | Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô | 3 / 60% / 35% / 448² / 32 |

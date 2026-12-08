@@ -11,6 +11,7 @@ def build_instances(
     instance_ids: npt.NDArray[np.int32],
     embeddings: dict[int, FloatArray],
     captions: dict[int, EmbeddedCaption],
+    confidences: dict[int, float] | None = None,
 ) -> list[Instance]:
     instances: list[Instance] = []
     for iid in np.unique(instance_ids):
@@ -30,6 +31,7 @@ def build_instances(
                 caption=embedded.caption,
                 caption_embeddings=dict(embedded.embeddings),
                 point_count=len(member),
+                confidence=1.0 if confidences is None else confidences.get(int(iid), 0.0),
             )
         )
     return instances

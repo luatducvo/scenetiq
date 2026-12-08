@@ -80,6 +80,7 @@ class Instance:
     caption_embeddings: dict[Aspect, FloatArray]
     embedding: FloatArray | None = None
     point_count: int = 0
+    confidence: float = 1.0
 
     def __post_init__(self) -> None:
         if not self.caption_embeddings:

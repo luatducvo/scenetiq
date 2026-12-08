@@ -21,9 +21,9 @@ _MASKED_WEIGHT = 0.5
 _MAX_SPLAT_RADIUS = 12
 
 
-def visible_pixels(
+def project_visible(
     points: FloatArray, camera: Camera, depth: FloatArray, rtol: float
-) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], FloatArray]:
+) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], FloatArray]:
     w2c = c2w_to_w2c(camera.cam_to_world)
     cam = points @ w2c[:3, :3].T + w2c[:3, 3]
     z = cam[:, 2]
@@ -33,10 +33,18 @@ def visible_pixels(
     u = np.round(k[0, 0] * cam[:, 0] / safe_z + k[0, 2]).astype(np.int64)
     v = np.round(k[1, 1] * cam[:, 1] / safe_z + k[1, 2]).astype(np.int64)
     inside = front & (u >= 0) & (u < camera.width) & (v >= 0) & (v < camera.height)
-    u, v, z = u[inside], v[inside], z[inside]
+    index = np.flatnonzero(inside)
+    u, v, z = u[index], v[index], z[index]
     seen = depth[v, u]
     ok = (seen > 0) & (np.abs(z - seen) <= rtol * seen)
-    return u[ok], v[ok], z[ok]
+    return index[ok], u[ok], v[ok], z[ok]
+
+
+def visible_pixels(
+    points: FloatArray, camera: Camera, depth: FloatArray, rtol: float
+) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], FloatArray]:
+    _, u, v, z = project_visible(points, camera, depth, rtol)
+    return u, v, z
 
 
 def splat_radius(

@@ -20,6 +20,7 @@ from scenetiq.evaluation.replay import (
     scene_viewer,
     viewer_to_json,
 )
+from scenetiq.pipeline.snapshot import pack_segmentation
 from scenetiq.pipeline.view_data import ViewData
 from scenetiq.query.answer import answer_query
 from scenetiq.query.parser import VLMQueryParser
@@ -116,6 +117,18 @@ class GroundTruthReconstructor:
         )
 
 
+class RecordingMasker:
+    def __init__(self, masker) -> None:
+        self.masker = masker
+        self.view_data: ViewData | None = None
+        self.masks: list = []
+
+    def masks_for(self, view_data: ViewData, image_paths, checkpoint):
+        self.masks = self.masker.masks_for(view_data, image_paths, checkpoint)
+        self.view_data = view_data
+        return self.masks
+
+
 def scene_to_truth(cameras: list[Camera], truth_poses: list) -> Similarity:
     estimated = np.stack([c.cam_to_world[:3, 3] for c in cameras]).astype(np.float64)
     reference = np.stack([np.asarray(p, dtype=np.float64)[:3, 3] for p in truth_poses])
@@ -133,23 +146,32 @@ def run_scene(scene: str, geometry: str, args: argparse.Namespace, models: Model
     target = args.out / geometry / scene
     cameras = json.loads((source / "cameras.json").read_text())
     views = [View(source / "images" / f"{f}.jpg") for f in cameras["frames"]]
-    pipeline = models.pipeline
-    if geometry == "gt":
-        assert isinstance(pipeline, ModelPipeline)
-        pipeline = ModelPipeline(
-            GroundTruthReconstructor(cameras, source / "depth"),
-            pipeline.masker,
-            pipeline.up_estimator,
-            pipeline.image_encoder,
-            pipeline.captioner,
-            pipeline.caption_encoder,
-        )
+    base = models.pipeline
+    assert isinstance(base, ModelPipeline)
+    reconstructor = (
+        GroundTruthReconstructor(cameras, source / "depth")
+        if geometry == "gt"
+        else base.reconstructor
+    )
+    recorder = RecordingMasker(base.masker)
+    pipeline = ModelPipeline(
+        reconstructor,
+        recorder,
+        base.up_estimator,
+        base.image_encoder,
+        base.captioner,
+        base.caption_encoder,
+    )
     reporter = TimingReporter()
     started = time.monotonic()
     reconstruction = pipeline.run(Capture(views), reporter)
     reporter.finish()
     total = time.monotonic() - started
     save_reconstruction(target / "reconstruction", reconstruction)
+    if recorder.view_data is not None:
+        np.savez_compressed(
+            target / "segmentation.npz", **pack_segmentation(recorder.view_data, recorder.masks)
+        )
     np.savez(
         target / "cameras.npz",
         cam_to_world=np.stack([c.cam_to_world for c in reconstruction.cameras]),

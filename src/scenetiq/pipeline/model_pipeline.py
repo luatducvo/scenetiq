@@ -1,4 +1,5 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Protocol
 
 import numpy as np
@@ -14,6 +15,7 @@ from scenetiq.pipeline.stages.captioning import (
     caption_instances,
     embed_descriptions,
 )
+from scenetiq.pipeline.stages.confidence import instance_confidence
 from scenetiq.pipeline.stages.embedding import ImageEncoder, embed_instances, plan_views
 from scenetiq.pipeline.stages.fusion import VOXEL_SIZE, fuse
 from scenetiq.pipeline.stages.masking import ViewMasks
@@ -27,7 +29,9 @@ class Reconstructor(Protocol):
 
 
 class Masker(Protocol):
-    def masks_for(self, view_data: ViewData, checkpoint: Callable[[], None]) -> list[ViewMasks]: ...
+    def masks_for(
+        self, view_data: ViewData, image_paths: Sequence[Path], checkpoint: Callable[[], None]
+    ) -> list[ViewMasks]: ...
 
 
 class ModelPipeline:
@@ -70,15 +74,18 @@ class ModelPipeline:
         primitive_ids = mesh_superpoints(points, geometry.triangles)
 
         reporter.stage(Stage.MASKING)
-        view_masks = self.masker.masks_for(view_data, reporter.progress(len(view_data.images)))
+        image_paths = [v.path for v in capture.views]
+        view_masks = self.masker.masks_for(
+            view_data, image_paths, reporter.progress(len(view_data.images))
+        )
 
         reporter.stage(Stage.MERGING)
         instance_ids = merge_instances(points, primitive_ids, view_data, view_masks)
+        confidences = instance_confidence(points, instance_ids, view_data, view_masks)
         free_gpu_memory()
 
         reporter.stage(Stage.EMBEDDING)
         plans = plan_views(points, instance_ids, view_data, VOXEL_SIZE)
-        image_paths = [v.path for v in capture.views]
         embeddings = embed_instances(plans, view_data, image_paths, self.image_encoder)
         merged = len(np.unique(instance_ids[instance_ids >= 0]))
         unseen = np.isin(instance_ids, list(embeddings), invert=True)
@@ -105,5 +112,5 @@ class ModelPipeline:
             colors=geometry.colors,
             instance_ids=instance_ids,
             cameras=view_data.cameras,
-            instances=build_instances(points, instance_ids, embeddings, caption_data),
+            instances=build_instances(points, instance_ids, embeddings, caption_data, confidences),
         )

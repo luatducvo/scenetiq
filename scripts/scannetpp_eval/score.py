@@ -158,7 +158,10 @@ def score_variant(label: str, results: Path, truths: dict[str, Truth], args: arg
         )
         overlaps[scene] = overlap
         agnostic_targets[scene] = kept_objects(truth)
-        agnostic += [Detection(scene, int(p), 1.0) for p in overlap.pred_ids]
+        confidence = {inst.instance_id: inst.confidence for inst in instances}
+        agnostic += [
+            Detection(scene, int(p), confidence.get(int(p), 1.0)) for p in overlap.pred_ids
+        ]
         surface = surface_scores(
             subsample(moved, 300_000),
             subsample(truth.points[truth.visible], 300_000),

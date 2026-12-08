@@ -9,7 +9,7 @@ _BLOCK_RESOLUTION = 16
 _INITIAL_BLOCK_COUNT = 1000
 
 
-def fuse(view_data: ViewData) -> FusedGeometry:
+def fuse(view_data: ViewData, voxel_size: float = VOXEL_SIZE) -> FusedGeometry:
     import open3d as o3d
 
     device = o3d.core.Device("CPU:0")
@@ -17,7 +17,7 @@ def fuse(view_data: ViewData) -> FusedGeometry:
         attr_names=("tsdf", "weight", "color"),
         attr_dtypes=(o3d.core.float32, o3d.core.float32, o3d.core.float32),
         attr_channels=((1,), (1,), (3,)),
-        voxel_size=VOXEL_SIZE,
+        voxel_size=voxel_size,
         block_resolution=_BLOCK_RESOLUTION,
         block_count=_INITIAL_BLOCK_COUNT,
         device=device,
