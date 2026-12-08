@@ -97,7 +97,7 @@ Phải chạy lại trên Colab khi:
 
 ## ScanRefer và Nr3D
 
-Đánh giá Grounding Layer trên hai benchmark chuẩn, dùng lại đúng `run_gpu.py` và notebook ở trên. ScanRefer và Nr3D là hai bộ câu hỏi trên cùng các scene ScanNet v2, nên chúng nằm chung **một bundle ScanNet** (20 scene dùng chung). Tổng cộng chỉ có hai bundle: `bundle.zip` (ScanNet++) và `bundle-scannet.zip` (ScanRefer + Nr3D).
+Đánh giá Grounding Layer trên hai benchmark chuẩn, dùng lại đúng `run_gpu.py` và notebook ở trên. ScanRefer và Nr3D là hai bộ câu hỏi trên cùng các scene ScanNet v2, nên chúng nằm chung **một bundle ScanNet** (5 scene dùng chung). Tổng cộng chỉ có hai bundle: `bundle.zip` (ScanNet++) và `bundle-scannet.zip` (ScanRefer + Nr3D).
 
 ### Dữ liệu nằm ở đâu
 
@@ -109,17 +109,17 @@ Phải chạy lại trên Colab khi:
 | Ground truth để chấm | `datasets/scannet/eval/truth` | không, ở lại trên máy |
 | Kết quả chạy GPU | Drive: `MyDrive/scenetiq/scannet-results` | notebook tự ghi |
 
-Mỗi scene cần trong `scans/<scene>/`: `<scene>.sens`, `<scene>_vh_clean_2.ply`, `<scene>.aggregation.json`, `<scene>_vh_clean_2.0.010000.segs.json`, `<scene>.txt`. Nếu đã có frame giải nén ở `extracted/<scene>/{color,depth,pose,intrinsic}` thì `.sens` không cần. 20 scene dùng chung nằm trong `datasets/scannet/scenes.txt`: các scene val `_00` có ít nhất 25 mô tả ScanRefer và 25 câu Nr3D (103 trong 130 scene có cả hai), chọn rải đều; chỉ tải ScanNet cho 20 scene đó. ScanRefer và Nr3D chỉ dùng bản quét `_00`, và đánh giá trên tập val nên scene train (ví dụ `scene0000_00`) không dùng được.
+Mỗi scene cần trong `scans/<scene>/`: `<scene>.sens`, `<scene>_vh_clean_2.ply`, `<scene>.aggregation.json`, `<scene>_vh_clean_2.0.010000.segs.json`, `<scene>.txt`. Nếu đã có frame giải nén ở `extracted/<scene>/{color,depth,pose,intrinsic}` thì `.sens` không cần. 5 scene dùng chung nằm trong `datasets/scannet/scenes.txt`: các scene val `_00` có ít nhất 50 mô tả ScanRefer và 50 câu Nr3D, chọn rải đều; chỉ tải ScanNet cho 5 scene đó. ScanRefer và Nr3D chỉ dùng bản quét `_00`, và đánh giá trên tập val nên scene train (ví dụ `scene0000_00`) không dùng được.
 
 ### 1. Tạo bundle trên máy
 
 ```powershell
 $SCANNET = "D:\repos\dataset3d\scannet-dataset\data"
-uv run python scripts/scannetpp_eval/prepare_referit.py --scannet $SCANNET --scanrefer D:\repos\dataset3d\scanrefer\ScanRefer_filtered_val.json --nr3d D:\repos\dataset3d\nr3d\nr3d.csv --val-list $SCANNET\scannetv2_val.txt --scenes (Get-Content datasets/scannet/scenes.txt) --max-per-scene 25 --out datasets/scannet/eval
+uv run python scripts/scannetpp_eval/prepare_referit.py --scannet $SCANNET --scanrefer D:\repos\dataset3d\scanrefer\ScanRefer_filtered_val.json --nr3d D:\repos\dataset3d\nr3d\nr3d.csv --val-list $SCANNET\scannetv2_val.txt --scenes (Get-Content datasets/scannet/scenes.txt) --max-per-scene 50 --out datasets/scannet/eval
 Compress-Archive -Path datasets/scannet/eval/bundle -DestinationPath datasets/scannet/eval/bundle-scannet.zip
 ```
 
-`--max-per-scene 25` lấy tối đa 25 câu ScanRefer và 25 câu Nr3D mỗi scene (khoảng 500 câu mỗi benchmark).
+`--max-per-scene 50` lấy 50 câu ScanRefer và 50 câu Nr3D mỗi scene (250 câu mỗi benchmark, bằng số mẫu VLM-Grounder dùng).
 
 ### 2. Upload và chạy
 
@@ -137,7 +137,7 @@ uv run python scripts/scannetpp_eval/score.py --truth datasets/scannet/eval/trut
 
 `report/report.md` có mục "Grounding benchmarks (ScanRefer, Nr3D)": số của SceneTIQ cạnh các số zero-shot đã công bố. ScanRefer: `da3` so với các phương pháp chỉ dùng ảnh, `gt-mesh` với các phương pháp có proposal dự đoán, `gt-instances` với proposal GT. Nr3D: `gt-instances`.
 
-Thời gian GPU ước tính: khoảng 1,5 giây mỗi Query cộng vài phút mỗi scene, tức khoảng 1,5 giờ cho `da3` và `gt-mesh` mỗi run, khoảng 2 giờ cho `gt-instances` (cả ScanRefer lẫn Nr3D). Toàn bộ ScanRefer val (141 scene, 9508 câu) chỉ nên chạy sau khi tập 20 scene cho số hợp lý.
+Thời gian GPU ước tính (số đo cũ: 3–4,5 phút xử lý mỗi scene, khoảng 1,5 giây mỗi Query): khoảng 25–30 phút cho mỗi run (`gt-instances` có cả ScanRefer lẫn Nr3D). Chạy `gt-instances` trước, vì đó là kết quả chính của Grounding Layer; ba run có thể chạy cùng lúc trên ba runtime riêng, mỗi runtime một `RUNS`.
 
 ## Cập nhật code trên runtime đang kết nối
 
