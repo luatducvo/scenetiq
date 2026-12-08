@@ -1,6 +1,6 @@
 # Chạy evaluation ScanNet++ trên Colab
 
-Quy trình gồm ba phần: tạo bundle trên máy, chạy `notebooks/scannetpp_eval.ipynb` trên Colab, rồi chấm điểm trên máy. Chi tiết kỹ thuật của bộ đánh giá nằm ở [docs/agents/evaluation.md](../agents/evaluation.md).
+Quy trình gồm ba phần: tạo bundle trên máy, chạy `notebooks/gpu_server.ipynb` ở chế độ `MODE = "evaluation"` trên Colab, rồi chấm điểm trên máy. Đây cũng là notebook chạy backend, nên một runtime dùng được cho cả hai việc. Chi tiết kỹ thuật của bộ đánh giá nằm ở [docs/agents/evaluation.md](../agents/evaluation.md).
 
 ## Cần có
 
@@ -24,15 +24,18 @@ Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive
 
 ## 2. Chạy notebook trên Colab
 
-1. Colab: **File → Open notebook → GitHub**, nhập `luatducvo/scenetiq`, chọn `notebooks/scannetpp_eval.ipynb`.
-2. **Runtime → Change runtime type**: chọn GPU A100 hoặc L4. Notebook cần Python 3.13, giống `notebooks/gpu_server.ipynb`.
-3. Cell tham số (cell code đầu tiên) tự mount Google Drive trên Colab (Colab sẽ hỏi quyền truy cập) và mặc định không cần sửa gì:
+1. Colab: **File → Open notebook → GitHub**, nhập `luatducvo/scenetiq`, chọn `notebooks/gpu_server.ipynb`.
+2. **Runtime → Change runtime type**: chọn GPU A100 hoặc L4. Notebook cần Python 3.13.
+3. Notebook chỉ có hai cell code: cell tham số và cell khởi động (kéo code mới rồi chạy `notebooks/runtime.py`). Ở chế độ đánh giá, notebook tự mount Google Drive trên Colab (Colab sẽ hỏi quyền truy cập). Trong cell tham số chỉ cần đổi `MODE`:
 
    ```python
+   MODE = "evaluation"
    BUNDLE = None
    RESULTS = None
    RUNS = ["da3", "gt-mesh", "gt-instances"]
    ```
+
+   - `MODE = "evaluation"` tắt backend nếu đang chạy (hai việc không vừa bộ nhớ GPU cùng lúc) rồi chạy đánh giá. Xong thì đổi lại `MODE = "backend"` và chạy lại mọi cell để bật backend; không cần ngắt runtime, phần clone và cài đặt được dùng lại, tunnel vẫn giữ.
 
    - `BUNDLE = None` tự tìm bundle; đặt đường dẫn tới thư mục bundle hoặc file `.zip` nếu có nhiều bundle.
    - `RESULTS = None` ghi kết quả vào `MyDrive/scenetiq/<benchmark>-results` (với bundle ScanNet++ là `scannetpp-results`) khi có Drive (còn lại khi runtime bị ngắt; chạy lại sẽ bỏ qua scene đã xong, tức có `timings.json`), ngược lại vào thư mục làm việc.
@@ -42,9 +45,9 @@ Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive
      - `gt-instances`: dùng mesh và Instance thật, chỉ chạy Grounding. Dùng để chấm Grounding mà không bị lỗi phân đoạn kéo xuống.
      - `gt` (tuỳ chọn): TSDF từ depth thật, là mốc cận trên cũ.
    - Các run chạy chung một process theo từng scene, nên model chỉ tải một lần và các run sau dùng lại kết quả parse của run đầu. Nếu muốn tiết kiệm thời gian, có thể chỉ để `["da3"]`.
-   - Dòng `parameters ok: ...` in ra đường dẫn bundle và kết quả đã chọn.
+   - Dòng `evaluating <bundle> into <results>` in ra đường dẫn bundle và kết quả đã chọn.
 
-4. **Runtime → Run all**. Mỗi cell in một dòng `... ok`; mỗi scene in `<run>/<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi. Trên RTX PRO 6000, một scene mất khoảng 4–5 phút cho pipeline cộng thời gian trả lời Query.
+4. **Runtime → Run all**. Mỗi bước in một dòng `... ok`; mỗi scene in `<run>/<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi. Trên RTX PRO 6000, một scene mất khoảng 4–5 phút cho pipeline cộng thời gian trả lời Query.
 
 Mỗi scene trong `RESULTS/<run>/<scene>/` gồm:
 
@@ -138,7 +141,7 @@ Thời gian GPU ước tính: khoảng 1,5 giây mỗi Query cộng vài phút m
 
 ## Cập nhật code trên runtime đang kết nối
 
-Chạy lại mọi cell: cell clone reset về `origin/main`, cell cài đặt bỏ qua khi `uv.lock` và `pyproject.toml` không đổi. Không cần ngắt runtime.
+Chạy lại mọi cell: cell khởi động reset bản clone về `origin/main` rồi chạy `runtime.py` mới, bước cài đặt bỏ qua khi `uv.lock` và `pyproject.toml` không đổi. Không cần ngắt runtime, cũng không cần mở lại notebook, vì mọi logic nằm trong `runtime.py`. Chỉ khi notebook có thêm tham số mới thì mới phải mở lại từ GitHub; khi đó notebook báo rõ là thiếu tham số nào.
 
 ## Lỗi thường gặp
 

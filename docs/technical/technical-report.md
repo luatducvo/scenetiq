@@ -424,7 +424,7 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/scannetpp-evaluation-colab.md). Quy tắc chi tiết: [docs/agents/evaluation.md](../agents/evaluation.md).
 
 - **Dữ liệu:** ScanNet++ val theo bố cục của Open3DIS; mỗi cảnh lấy 80 khung hình. Chỉ chấm các điểm ground truth mà các khung đã chọn nhìn thấy, và chỉ các instance có ít nhất 30% điểm được thấy.
-- **Quy trình:** `prepare.py` (CPU) đóng gói ảnh, depth, mesh và ground truth. Notebook `scannetpp_eval.ipynb` chạy SceneTIQ trên GPU. Cuối cùng `score.py` (CPU) chấm từng tầng; có thể chấm riêng một tầng bằng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_grounding.py`.
+- **Quy trình:** `prepare.py` (CPU) đóng gói ảnh, depth, mesh và ground truth. Notebook `gpu_server.ipynb` ở chế độ `MODE = "evaluation"` chạy SceneTIQ trên GPU. Cuối cùng `score.py` (CPU) chấm từng tầng; có thể chấm riêng một tầng bằng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_grounding.py`.
 - **Đánh giá độc lập từng tầng:** mỗi tầng được chạy trên đầu vào không mang sai số của các tầng trước:
 
 | Run | Reconstruction | Perception | Dùng để chấm |

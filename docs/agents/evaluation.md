@@ -4,7 +4,7 @@ ScanNet++ val in the Open3DIS layout (`Scannetpp_2D_5interval`, `Scannetpp_3D`) 
 
 ```bash
 uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset <Scannetpp> --out datasets/scannetpp/eval --views 80 --scenes 0d2ee665be 25f3b7a318 3db0a1c8f3 5748ce6f01 6115eddb86 9071e139d9 acd95847c5 c4c04e6d6c e7af285f7d fb5a96b1a2
-# zip datasets/scannetpp/eval/bundle, run notebooks/scannetpp_eval.ipynb (run_gpu.py --out <results> --runs da3 gt-mesh gt-instances), download its results
+# zip datasets/scannetpp/eval/bundle, run notebooks/gpu_server.ipynb with MODE = "evaluation" (run_gpu.py --out <results> --runs da3 gt-mesh gt-instances), download its results
 uv run --with sentence-transformers python scripts/scannetpp_eval/score.py --truth datasets/scannetpp/eval/truth --bundle datasets/scannetpp/eval/bundle --results da3=<results>/da3 gt-mesh=<results>/gt-mesh gt-instances=<results>/gt-instances --out datasets/scannetpp/eval/report
 # one layer only: eval_reconstruction.py (takes --bundle), eval_perception.py, eval_grounding.py, same arguments
 # after a change to Query ranking, answer again on the CPU and score the copy
