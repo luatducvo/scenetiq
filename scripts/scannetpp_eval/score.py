@@ -284,10 +284,6 @@ def markdown(headers: list[str], rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
-def rows_where(rows: list[dict], **filters) -> list[dict]:
-    return [r for r in rows if all(r[k] == v for k, v in filters.items())]
-
-
 def column(rows: list[dict], key: str) -> list[float]:
     return [float(r[key]) for r in rows]
 

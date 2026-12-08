@@ -23,13 +23,6 @@ _MAX_SPLAT_RADIUS = 12
 
 def visible_pixels(
     points: FloatArray, camera: Camera, depth: FloatArray, rtol: float
-) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
-    u, v, _ = _visible(points, camera, depth, rtol)
-    return u, v
-
-
-def _visible(
-    points: FloatArray, camera: Camera, depth: FloatArray, rtol: float
 ) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], FloatArray]:
     w2c = c2w_to_w2c(camera.cam_to_world)
     cam = points @ w2c[:3, :3].T + w2c[:3, 3]
@@ -119,7 +112,7 @@ def plan_views(
     for iid in (int(i) for i in np.unique(instance_ids) if i >= 0):
         member = points[instance_ids == iid]
         per_view = [
-            _visible(member, cam, view_data.depth[i], _VISIBILITY_RTOL)
+            visible_pixels(member, cam, view_data.depth[i], _VISIBILITY_RTOL)
             for i, cam in enumerate(view_data.cameras)
         ]
         chosen = select_views(

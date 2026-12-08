@@ -62,7 +62,6 @@ def answer_query(
                     instances,
                     text_encoder.encode(phrase),
                     caption_encoder.encode_query(phrase),
-                    None,
                     _QUERY_SCORE_RATIO if cut and not wanted.categories else None,
                     wanted.aspects,
                     allowed,

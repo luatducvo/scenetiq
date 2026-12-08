@@ -1,8 +1,6 @@
 import dataclasses
 import json
 import re
-import threading
-from collections import OrderedDict
 from collections.abc import Sequence
 from typing import Any, Protocol
 
@@ -17,6 +15,7 @@ from scenetiq.domain.query import (
     Relation,
 )
 from scenetiq.domain.scene import Aspect
+from scenetiq.query.memo import LruCache
 
 OBJECT_IDS = tuple("abcdefghijklmnopqrstuvwxyz"[:MAX_QUERY_OBJECTS])
 
@@ -390,19 +389,12 @@ def clean_unsupported(text: str, parsed: ParsedQuery) -> ParsedQuery:
 class VLMQueryParser:
     def __init__(self, model: SchemaGenerator) -> None:
         self.model = model
-        self._cache: OrderedDict[str, ParsedQuery] = OrderedDict()
-        self._lock = threading.Lock()
+        self._cache: LruCache[str, ParsedQuery] = LruCache(_CACHE_SIZE)
 
     def parse(self, text: str) -> ParsedQuery:
-        with self._lock:
-            if text in self._cache:
-                self._cache.move_to_end(text)
-                return self._cache[text]
+        return self._cache.get_or_make(text, lambda: self._parse(text))
+
+    def _parse(self, text: str) -> ParsedQuery:
         content = [{"type": "text", "text": parse_prompt(text)}]
         reply = self.model.generate(content, PARSE_SCHEMA, _MAX_NEW_TOKENS)
-        parsed = clean_unsupported(text, read_parsed_query(reply))
-        with self._lock:
-            self._cache[text] = parsed
-            while len(self._cache) > _CACHE_SIZE:
-                self._cache.popitem(last=False)
-        return parsed
+        return clean_unsupported(text, read_parsed_query(reply))

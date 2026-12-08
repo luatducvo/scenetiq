@@ -95,9 +95,5 @@ class ParsedQuery:
             if len(set(c.anchors)) != len(c.anchors):
                 raise ValueError(f"{c.relation} names one Anchor twice: {list(c.anchors)}")
 
-    @classmethod
-    def without_relations(cls, text: str) -> ParsedQuery:
-        return cls(objects=(QueryObject("a", text),), target="a")
-
 
 class QueryParseError(Exception): ...

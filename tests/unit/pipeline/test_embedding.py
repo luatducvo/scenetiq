@@ -58,6 +58,6 @@ def test_visible_pixels_keeps_points_the_depth_agrees_with() -> None:
         [[0.0, 0.0, 2.0], [0.0, 0.0, 3.0], [0.0, 0.0, -1.0], [10.0, 0.0, 2.0], [0.2, 0.4, 2.0]],
         dtype=np.float32,
     )
-    u, v = visible_pixels(points, camera, depth, rtol=0.05)
+    u, v, _ = visible_pixels(points, camera, depth, rtol=0.05)
     np.testing.assert_array_equal(u, [5, 6])
     np.testing.assert_array_equal(v, [5, 7])

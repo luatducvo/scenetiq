@@ -52,7 +52,6 @@ def run_query(
     instances: list[Instance],
     image_query: FloatArray,
     caption_query: FloatArray,
-    top_k: int | None,
     score_ratio: float | None,
     aspects: Sequence[Aspect] = (),
     allowed: Mapping[int, float] | None = None,
@@ -87,9 +86,7 @@ def run_query(
     top = score[order[0]]
     matches = []
     for i in order:
-        if (top_k is not None and len(matches) == top_k) or (
-            score_ratio is not None and score[i] < score_ratio * top
-        ):
+        if score_ratio is not None and score[i] < score_ratio * top:
             break
         matches.append(Match(i, score[i], image[i], *caption[i]))
     return matches

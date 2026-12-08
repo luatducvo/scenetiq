@@ -21,13 +21,6 @@ def test_a_valid_query_keeps_its_parts() -> None:
     assert parsed.unsupported == ("left of",)
 
 
-def test_without_relations_wraps_the_whole_text() -> None:
-    parsed = ParsedQuery.without_relations("red chair")
-    assert parsed.objects == (QueryObject("a", "red chair"),)
-    assert parsed.target == "a"
-    assert parsed.constraints == ()
-
-
 @pytest.mark.parametrize(
     ("objects", "target", "constraints", "message"),
     [

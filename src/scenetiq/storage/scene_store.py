@@ -148,21 +148,6 @@ class SceneStore:
         shutil.rmtree(self._capture_dir(capture_id), ignore_errors=True)
         return record, _view_paths(target)
 
-    def update_job(
-        self,
-        job_id: str,
-        *,
-        status: JobStatus | None = None,
-        stage: str | None = None,
-        error: str | None = None,
-    ) -> None:
-        with self._lock, self._db:
-            self._db.execute(
-                "UPDATE scenes SET status = COALESCE(?, status), stage = COALESCE(?, stage),"
-                " error = COALESCE(?, error) WHERE job_id = ?",
-                (status.value if status else None, stage, error, job_id),
-            )
-
     def start_job(self, job_id: str) -> None:
         with self._lock, self._db:
             self._db.execute(

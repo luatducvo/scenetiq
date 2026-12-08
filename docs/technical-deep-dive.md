@@ -69,7 +69,7 @@ Ba thách thức và cách giải quyết:
 
 [![Instance embedding, part b: splat mask, three crops, SigLIP2 and weighted fusion](assets/diagrams/2-2b-crop-fusion.png)](assets/diagrams/2-2b-crop-fusion.html)
 
-### 2.3 Bước 1 — Chiếu điểm và kiểm tra hiển thị (`_visible`)
+### 2.3 Bước 1 — Chiếu điểm và kiểm tra hiển thị (`visible_pixels`)
 
 Đổi điểm sang hệ camera của View $k$ (world→camera $=T_k^{-1}$):
 

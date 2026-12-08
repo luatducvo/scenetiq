@@ -1,13 +1,13 @@
 import json
 import re
-import threading
-from collections import OrderedDict
 from collections.abc import Sequence
 from typing import Any, Protocol
 
 from loguru import logger
 
 from scenetiq.domain.scene import Instance
+from scenetiq.query.memo import LruCache
+from scenetiq.query.parser import SchemaGenerator
 
 STRUCTURAL_NAMES = frozenset({"wall", "floor", "ceiling"})
 
@@ -97,12 +97,6 @@ def gate_instances(
     }
 
 
-class SchemaGenerator(Protocol):
-    def generate(
-        self, content: list[dict[str, Any]], schema: dict[str, Any], max_new_tokens: int
-    ) -> str: ...
-
-
 _MATCH_INSTRUCTIONS = (
     "A person searches a room for a kind of thing. You get that kind and the names of the "
     "objects found in the room. Reply with a single JSON object and nothing else, with the "
@@ -155,31 +149,30 @@ def read_matching_labels(reply: str, labels: Sequence[str]) -> frozenset[str] | 
     return frozenset(label for label in chosen if isinstance(label, str) and label in known)
 
 
+class _UnusableMatchError(ValueError): ...
+
+
 class VLMLabelMatcher:
     def __init__(self, model: SchemaGenerator) -> None:
         self.model = model
-        self._cache: OrderedDict[tuple[str, tuple[str, ...]], frozenset[str]] = OrderedDict()
-        self._lock = threading.Lock()
+        self._cache: LruCache[tuple[str, tuple[str, ...]], frozenset[str]] = LruCache(_CACHE_SIZE)
 
     def matching_labels(self, category: str, labels: Sequence[str]) -> frozenset[str]:
         names = tuple(labels)
         if not names:
             return frozenset()
-        key = (category, names)
-        with self._lock:
-            if key in self._cache:
-                self._cache.move_to_end(key)
-                return self._cache[key]
+        try:
+            return self._cache.get_or_make((category, names), lambda: self._match(category, names))
+        except _UnusableMatchError:
+            logger.warning("Label matcher reply was unusable; no label kept")
+            return frozenset()
+
+    def _match(self, category: str, names: tuple[str, ...]) -> frozenset[str]:
         budget = 16 + 2 * sum(len(json.dumps(n)) + 1 for n in names)
         reply = self.model.generate(
             [{"type": "text", "text": match_prompt(category, names)}], match_schema(names), budget
         )
         chosen = read_matching_labels(reply, names)
         if chosen is None:
-            logger.warning("Label matcher reply was unusable; no label kept")
-            return frozenset()
-        with self._lock:
-            self._cache[key] = chosen
-            while len(self._cache) > _CACHE_SIZE:
-                self._cache.popitem(last=False)
+            raise _UnusableMatchError(reply[:200])
         return chosen
