@@ -109,13 +109,13 @@ Phải chạy lại trên Colab khi:
 | Ground truth để chấm | `datasets/scannet/eval/truth` | không, ở lại trên máy |
 | Kết quả chạy GPU | Drive: `MyDrive/scenetiq/scannet-results` | notebook tự ghi |
 
-Mỗi scene cần trong `scans/<scene>/`: `<scene>.sens`, `<scene>_vh_clean_2.ply`, `<scene>.aggregation.json`, `<scene>_vh_clean_2.0.010000.segs.json`, `<scene>.txt`. Nếu đã có frame giải nén ở `extracted/<scene>/{color,depth,pose,intrinsic}` thì `.sens` không cần. Tải ba file chú thích trước, rồi chọn 20 scene có trong cả ScanRefer val và Nr3D test, và chỉ tải ScanNet cho 20 scene đó.
+Mỗi scene cần trong `scans/<scene>/`: `<scene>.sens`, `<scene>_vh_clean_2.ply`, `<scene>.aggregation.json`, `<scene>_vh_clean_2.0.010000.segs.json`, `<scene>.txt`. Nếu đã có frame giải nén ở `extracted/<scene>/{color,depth,pose,intrinsic}` thì `.sens` không cần. 20 scene dùng chung nằm trong `datasets/scannet/scenes.txt`: các scene val `_00` có ít nhất 25 mô tả ScanRefer và 25 câu Nr3D (103 trong 130 scene có cả hai), chọn rải đều; chỉ tải ScanNet cho 20 scene đó. ScanRefer và Nr3D chỉ dùng bản quét `_00`, và đánh giá trên tập val nên scene train (ví dụ `scene0000_00`) không dùng được.
 
 ### 1. Tạo bundle trên máy
 
 ```powershell
 $SCANNET = "D:\repos\dataset3d\scannet-dataset\data"
-uv run python scripts/scannetpp_eval/prepare_referit.py --scannet $SCANNET --scanrefer $SCANNET\ScanRefer_filtered_val.json --nr3d $SCANNET\nr3d.csv --val-list $SCANNET\scannetv2_val.txt --scenes <20 scene> --max-per-scene 25 --out datasets/scannet/eval
+uv run python scripts/scannetpp_eval/prepare_referit.py --scannet $SCANNET --scanrefer D:\repos\dataset3d\scanrefer\ScanRefer_filtered_val.json --nr3d D:\repos\dataset3d\nr3d\nr3d.csv --val-list $SCANNET\scannetv2_val.txt --scenes (Get-Content datasets/scannet/scenes.txt) --max-per-scene 25 --out datasets/scannet/eval
 Compress-Archive -Path datasets/scannet/eval/bundle -DestinationPath datasets/scannet/eval/bundle-scannet.zip
 ```
 
