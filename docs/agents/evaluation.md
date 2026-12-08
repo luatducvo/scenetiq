@@ -1,6 +1,6 @@
 # Evaluation
 
-ScanNet++ val in the Open3DIS layout (`Scannetpp_2D_5interval`, `Scannetpp_3D`) is scored in three steps:
+ScanNet++ val in the Open3DIS layout (`Scannetpp_2D_5interval`, `Scannetpp_3D`) is scored in three steps (the owner's step-by-step Colab guide: [docs/scannetpp-evaluation-colab.md](../scannetpp-evaluation-colab.md)):
 
 ```bash
 uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset <Scannetpp> --out datasets/scannetpp/eval --count 10 --views 80
