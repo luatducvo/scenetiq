@@ -6,6 +6,7 @@ import numpy.typing as npt
 
 from scenetiq.domain.query import ParsedQuery, QueryParseError
 from scenetiq.domain.scene import FloatArray
+from scenetiq.pipeline.stages.captioning import Described, GenerationStats
 
 
 class FakeTextEncoder:
@@ -48,6 +49,19 @@ class FakeQueryParser:
         if isinstance(self.result, QueryParseError):
             raise self.result
         return self.result
+
+
+class FakeCaptioner:
+    def __init__(self, replies: dict[str, str]) -> None:
+        self.replies = replies
+        self.calls: list[list[list[Any]]] = []
+
+    def describe_many(self, image_sets: list[list[Any]]) -> Described:
+        self.calls.append(image_sets)
+        replies = [self.replies[images[0]] for images in image_sets]
+        return Described(
+            replies, GenerationStats(len(replies), 1, 100, 10 * len(replies), 0.1, 1.0)
+        )
 
 
 class FakeLabelMatcher:

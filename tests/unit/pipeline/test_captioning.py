@@ -11,12 +11,15 @@ from scenetiq.pipeline.stages.captioning import (
     MAX_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_SYNONYMS,
+    Described,
+    GenerationStats,
     UnusableReplyError,
+    caption_batches,
     embed_descriptions,
     parse_caption,
     read_caption,
 )
-from tests.support.fakes import FakeDocumentEncoder
+from tests.support.fakes import FakeCaptioner, FakeDocumentEncoder
 
 
 def reply(**fields: Any) -> str:
@@ -115,3 +118,41 @@ def test_token_budget_fits_the_longest_reply_the_schema_allows() -> None:
         }
     )
     assert len(longest.encode()) <= CAPTION_MAX_NEW_TOKENS
+
+
+def test_caption_batches_asks_in_batches_and_keeps_the_order() -> None:
+    images = {7: ["a"], 3: ["b", "c"], 5: ["d"]}
+    captioner = FakeCaptioner(
+        {"a": reply(name="mug"), "b": reply(name="lamp"), "d": reply(name="desk")}
+    )
+    ticks: list[int] = []
+    captions, stats = caption_batches(images, captioner, 2, lambda: ticks.append(1))
+    assert captioner.calls == [[["a"], ["b", "c"]], [["d"]]]
+    assert [(iid, c.name) for iid, c in captions.items()] == [(7, "mug"), (3, "lamp"), (5, "desk")]
+    assert len(ticks) == 3
+    assert stats.replies == 3
+    assert stats.batches == 2
+    assert stats.new_tokens == 30
+
+
+def test_caption_batches_names_the_instance_of_an_unusable_reply() -> None:
+    captioner = FakeCaptioner({"a": reply(), "b": "cut off {"})
+    with pytest.raises(UnusableReplyError, match="Instance 4"):
+        caption_batches({1: ["a"], 4: ["b"]}, captioner, 8, lambda: None)
+
+
+def test_caption_batches_refuses_a_short_batch() -> None:
+    class Short:
+        def describe_many(self, image_sets: list[list[Any]]) -> Described:
+            return Described([], GenerationStats())
+
+    with pytest.raises(UnusableReplyError, match="asked for 1 Captions, got 0"):
+        caption_batches({1: ["a"]}, Short(), 8, lambda: None)
+
+
+def test_generation_stats_add_up_and_summarize() -> None:
+    total = GenerationStats(2, 1, 100, 40, 1.0, 5.0) + GenerationStats(1, 1, 50, 20, 0.5, 2.0)
+    assert total == GenerationStats(3, 2, 150, 60, 1.5, 7.0)
+    assert "60 new tokens" in total.summary()
+    assert "10.9 new tokens/s" in total.summary()
+    assert "0.0 new tokens/s" in GenerationStats().summary()

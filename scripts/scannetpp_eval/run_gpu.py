@@ -199,7 +199,10 @@ def run_scene(scene: str, args: argparse.Namespace, models: Models) -> None:
         image=np.stack(image_vectors) if image_vectors else np.zeros((0, 0)),
         caption=np.stack(caption_vectors) if caption_vectors else np.zeros((0, 0)),
     )
+    import torch
+
     timings = {
+        "gpu": torch.cuda.get_device_name(),
         "geometry": args.geometry,
         "views": len(views),
         "points": len(reconstruction.points),

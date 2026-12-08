@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -10,6 +13,8 @@ from scenetiq.domain.scene import Aspect, Camera, Caption, EmbeddedCaption, Floa
 from scenetiq.pipeline.stages.embedding import ViewPlans, crop_box, photo_pixels
 
 MAX_SYNONYMS = 3
+
+CAPTION_BATCH_SIZE = 8
 
 BOX_COLOR = (255, 0, 0)
 
@@ -72,8 +77,43 @@ CAPTION_MAX_NEW_TOKENS = len(
 class UnusableReplyError(ValueError): ...
 
 
+@dataclass(frozen=True)
+class GenerationStats:
+    replies: int = 0
+    batches: int = 0
+    prompt_tokens: int = 0
+    new_tokens: int = 0
+    prefill_seconds: float = 0.0
+    seconds: float = 0.0
+
+    def __add__(self, other: GenerationStats) -> GenerationStats:
+        return GenerationStats(
+            self.replies + other.replies,
+            self.batches + other.batches,
+            self.prompt_tokens + other.prompt_tokens,
+            self.new_tokens + other.new_tokens,
+            self.prefill_seconds + other.prefill_seconds,
+            self.seconds + other.seconds,
+        )
+
+    def summary(self) -> str:
+        decoding = self.seconds - self.prefill_seconds
+        rate = self.new_tokens / decoding if decoding > 0 else 0.0
+        return (
+            f"{self.replies} replies in {self.batches} batches, {self.prompt_tokens} prompt "
+            f"tokens, {self.new_tokens} new tokens, {self.seconds:.1f} s "
+            f"({self.prefill_seconds:.1f} s prefill, {rate:.1f} new tokens/s)"
+        )
+
+
+@dataclass(frozen=True)
+class Described:
+    replies: list[str]
+    stats: GenerationStats
+
+
 class Captioner(Protocol):
-    def describe(self, images: list[Any]) -> str: ...
+    def describe_many(self, image_sets: list[list[Any]]) -> Described: ...
 
 
 class DocumentEncoder(Protocol):
@@ -155,7 +195,7 @@ def caption_instances(
     cameras: Sequence[Camera],
     captioner: Captioner,
     checkpoint: Callable[[], None],
-) -> dict[int, Caption]:
+) -> tuple[dict[int, Caption], GenerationStats]:
     chosen = {iid: plan[:_VIEWS_PER_INSTANCE] for iid, plan in plans.items() if plan}
     crops: dict[int, list[tuple[int, Any]]] = {iid: [] for iid in chosen}
     for seen in photo_pixels(chosen, image_paths, cameras):
@@ -170,12 +210,34 @@ def caption_instances(
         )
         crops[seen.instance_id].append((seen.rank, crop))
 
+    ordered = {
+        iid: [crop for _, crop in sorted(pairs, key=lambda pair: pair[0])]
+        for iid, pairs in crops.items()
+    }
+    return caption_batches(ordered, captioner, CAPTION_BATCH_SIZE, checkpoint)
+
+
+def caption_batches(
+    images: Mapping[int, list[Any]],
+    captioner: Captioner,
+    batch_size: int,
+    checkpoint: Callable[[], None],
+) -> tuple[dict[int, Caption], GenerationStats]:
+    ids = list(images)
     captions: dict[int, Caption] = {}
-    for iid, ordered in crops.items():
-        images = [crop for _, crop in sorted(ordered, key=lambda pair: pair[0])]
-        checkpoint()
-        captions[iid] = read_caption(iid, captioner.describe(images))
-    return captions
+    stats = GenerationStats()
+    for start in range(0, len(ids), batch_size):
+        batch = ids[start : start + batch_size]
+        described = captioner.describe_many([images[iid] for iid in batch])
+        if len(described.replies) != len(batch):
+            raise UnusableReplyError(
+                f"asked for {len(batch)} Captions, got {len(described.replies)} replies"
+            )
+        for iid, reply in zip(batch, described.replies, strict=True):
+            captions[iid] = read_caption(iid, reply)
+            checkpoint()
+        stats = stats + described.stats
+    return captions, stats
 
 
 def read_caption(instance_id: int, reply: str) -> Caption:

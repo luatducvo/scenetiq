@@ -90,7 +90,7 @@ class ModelPipeline:
 
         reporter.stage(Stage.CAPTIONING)
         caption_plans = {iid: plan for iid, plan in plans.items() if iid in embeddings and plan}
-        captions = caption_instances(
+        captions, generation = caption_instances(
             caption_plans,
             image_paths,
             view_data.cameras,
@@ -98,7 +98,7 @@ class ModelPipeline:
             reporter.progress(len(caption_plans)),
         )
         caption_data = embed_descriptions(captions, self.caption_encoder)
-        reporter.note(f"Captioned {len(captions)} Instances.")
+        reporter.note(f"Captioned {len(captions)} Instances: {generation.summary()}.")
 
         return Reconstruction(
             points=points,

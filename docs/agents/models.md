@@ -15,3 +15,5 @@ Captioning, the Query parser and the label matcher:
 - Do not add `pattern` to a string that has `minLength`/`maxLength`: xgrammar 0.2.8 then ignores the length limits.
 - Keep `parse_caption`, `read_parsed_query` and `read_matching_labels` as second checks: a reply can be cut off at `max_new_tokens`.
 - The label matcher's schema is an enum of the Scene's names, so it compiles one grammar per distinct name list; its token budget comes from the names' JSON length.
+- Captioning sends `CAPTION_BATCH_SIZE` Instances per `generate` (one xgrammar matcher per row, the tokenizer pads on the left). A batch that runs out of GPU memory is halved and retried; one Instance that does not fit fails the job. Greedy replies in a batch can differ slightly from one-at-a-time replies because of padding.
+- `GenerationStats` (prompt and new tokens, prefill and total seconds) reaches the job notes and `timings.json`; read it before changing the batch size or the Caption schema.
