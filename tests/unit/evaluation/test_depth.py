@@ -1,6 +1,14 @@
-import numpy as np
+import math
 
-from scenetiq.evaluation.depth import grow_nearest, mesh_consistent_depth, rendered_depth
+import numpy as np
+import pytest
+
+from scenetiq.evaluation.depth import (
+    depth_errors,
+    grow_nearest,
+    mesh_consistent_depth,
+    rendered_depth,
+)
 
 K = np.array([[2.0, 0.0, 2.0], [0.0, 2.0, 2.0], [0.0, 0.0, 1.0]])
 
@@ -31,3 +39,18 @@ def test_mesh_consistent_depth_drops_pixels_off_the_mesh() -> None:
     assert kept[0, 0] == 0.0
     assert kept[3, 3] == 0.0
     assert kept[1, 1] == 2.0
+
+
+def test_depth_errors_scale_the_prediction_and_skip_unknown_pixels() -> None:
+    predicted = np.array([[1.0, 2.0], [0.0, 4.0]])
+    truth = np.array([[2.0, 4.0], [3.0, 10.0]])
+    abs_rel, delta1, count = depth_errors(predicted, truth, scale=2.0)
+    assert count == 3
+    assert abs_rel == pytest.approx(0.2 / 3)
+    assert delta1 == pytest.approx(2 / 3)
+
+
+def test_depth_errors_without_overlap_are_nan() -> None:
+    abs_rel, _, count = depth_errors(np.zeros((2, 2)), np.ones((2, 2)), scale=1.0)
+    assert count == 0
+    assert math.isnan(abs_rel)

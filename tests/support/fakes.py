@@ -6,7 +6,7 @@ import numpy.typing as npt
 
 from scenetiq.domain.query import ParsedQuery, QueryParseError
 from scenetiq.domain.scene import FloatArray
-from scenetiq.pipeline.stages.captioning import Described, GenerationStats
+from scenetiq.understanding.captioning import Described, GenerationStats
 
 
 class FakeTextEncoder:

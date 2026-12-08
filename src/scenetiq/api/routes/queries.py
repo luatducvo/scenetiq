@@ -3,9 +3,9 @@ from fastapi import APIRouter, HTTPException, status
 from scenetiq.api.dependencies import ModelsDep, StoreDep, ready_reconstruction_dir
 from scenetiq.api.schemas import AnchorOut, MatchOut, QueryIn, QueryOut
 from scenetiq.domain.query import Viewer
-from scenetiq.query.answer import answer_query
-from scenetiq.query.ranking import MissingEmbeddingsError
 from scenetiq.storage.artifacts import load_instances
+from scenetiq.understanding.query.answer import answer_query
+from scenetiq.understanding.query.ranking import MissingEmbeddingsError
 
 router = APIRouter()
 

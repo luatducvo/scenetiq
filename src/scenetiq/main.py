@@ -14,21 +14,26 @@ from scenetiq.storage.scene_store import SceneStore
 
 
 def build_models() -> Models:
-    from scenetiq.pipeline.model_pipeline import ModelPipeline
-    from scenetiq.pipeline.models.qwen3_embedding import Qwen3Embedder
-    from scenetiq.pipeline.models.qwen3_vl import Qwen3VL
-    from scenetiq.pipeline.models.siglip2 import SigLIP2
-    from scenetiq.pipeline.stages.alignment import GeoCalibUpEstimator
-    from scenetiq.pipeline.stages.masking import SAM2Masker
-    from scenetiq.pipeline.stages.reconstructing import DA3Reconstructor
-    from scenetiq.query.labels import VLMLabelMatcher
-    from scenetiq.query.parser import VLMQueryParser
+    from scenetiq.models.qwen3_embedding import Qwen3Embedder
+    from scenetiq.models.qwen3_vl import Qwen3VL
+    from scenetiq.models.siglip2 import SigLIP2
+    from scenetiq.perception.layer import PerceptionLayer
+    from scenetiq.perception.masking import SAM2Masker
+    from scenetiq.pipeline import ModelPipeline
+    from scenetiq.reconstruction.alignment import GeoCalibUpEstimator
+    from scenetiq.reconstruction.layer import ReconstructionLayer
+    from scenetiq.reconstruction.reconstructing import DA3Reconstructor
+    from scenetiq.understanding.layer import UnderstandingLayer
+    from scenetiq.understanding.query.labels import VLMLabelMatcher
+    from scenetiq.understanding.query.parser import VLMQueryParser
 
     siglip = SigLIP2()
     embedder = Qwen3Embedder()
     qwen_vl = Qwen3VL()
     pipeline = ModelPipeline(
-        DA3Reconstructor(), SAM2Masker(), GeoCalibUpEstimator(), siglip, qwen_vl, embedder
+        ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator()),
+        PerceptionLayer(SAM2Masker()),
+        UnderstandingLayer(siglip, qwen_vl, embedder),
     )
     return Models(pipeline, siglip, embedder, VLMQueryParser(qwen_vl), VLMLabelMatcher(qwen_vl))
 

@@ -13,10 +13,17 @@ from scenetiq.evaluation.replay import (
     answer_json,
     viewer_from_json,
 )
-from scenetiq.query.answer import answer_query
 from scenetiq.storage.artifacts import load_instances
+from scenetiq.understanding.query.answer import answer_query
 
-COPIED = ("cameras.npz", "timings.json", "query_embeddings.npz", "replay.json")
+COPIED = (
+    "cameras.npz",
+    "timings.json",
+    "query_embeddings.npz",
+    "replay.json",
+    "views.npz",
+    "masks.npz",
+)
 
 
 def parse_args() -> argparse.Namespace:

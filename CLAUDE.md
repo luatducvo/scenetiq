@@ -18,14 +18,17 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 ## Every task
 
 - Write no comments and no docstrings (Python `#` and docstrings, TypeScript `//`, `/* */` and JSDoc, CSS `/* */`); only `src/scenetiq/vendor/` and the generated `frontend/src/api-schema.ts` keep theirs.
-- Keep `docs/agents/` in step with the code, in the same commit: when a change makes a rule in an area's file wrong, removes what it names, or adds a rule the code cannot show (a constraint, a pin, a reason), update that file. A change to behaviour that `docs/technical/` describes (pipeline stages, Queries, API, evaluation) updates those reports too.
+- Keep `docs/agents/` in step with the code, in the same commit: when a change makes a rule in an area's file wrong, removes what it names, or adds a rule the code cannot show (a constraint, a pin, a reason), update that file. A change to behaviour that `docs/technical/` describes (layers and their stages, Queries, API, evaluation) updates those reports too.
 
 ## Before working in an area, read its file
 
 - [Dependencies](docs/agents/dependencies.md): `pyproject.toml`, `uv.lock`, the `gpu` extra, DA3, SAM2, `xgrammar`/`transformers` pins, `src/scenetiq/vendor/`.
 - [Models](docs/agents/models.md): GPU memory, resident models and their locks, schema-forced generation.
-- [Pipeline](docs/agents/pipeline.md): any Model Pipeline stage, from fusion to Captioning.
-- [Queries](docs/agents/queries.md): Query ranking, the Query parser, Relations, stored embeddings.
+- [Pipeline](docs/agents/pipeline.md): the three layers, their contracts and `scenetiq.pipeline`; read it before any layer's file.
+- [Reconstruction](docs/agents/reconstruction.md): `scenetiq.reconstruction`: DA3, fusion, gravity alignment, `SceneGeometry`.
+- [Perception](docs/agents/perception.md): `scenetiq.perception`: superpoints, SAM2 masks, MV3DIS merging, Instance confidence.
+- [Understanding](docs/agents/understanding.md): `scenetiq.understanding`: Instance embeddings and Captioning.
+- [Queries](docs/agents/queries.md): `scenetiq.understanding.query`: ranking, the Query parser, Relations, stored embeddings.
 - [API](docs/agents/api.md): routes or their request and response models.
 - [Frontend](docs/agents/frontend.md): `frontend/` tooling and dependencies.
 - [Deployment](docs/agents/deployment.md): `notebooks/`, the GPU runtime, the tunnel.

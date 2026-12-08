@@ -10,8 +10,9 @@ from PIL import Image
 
 from scenetiq.api.dependencies import Models
 from scenetiq.domain.query import Viewer
-from scenetiq.domain.scene import Camera, Capture, Stage, View
+from scenetiq.domain.scene import Camera, Reconstruction, Stage, View
 from scenetiq.evaluation.alignment import Similarity, umeyama
+from scenetiq.evaluation.inputs import mesh_scene, truth_instance_map
 from scenetiq.evaluation.query_set import EvalQuery
 from scenetiq.evaluation.replay import (
     NoParser,
@@ -20,22 +21,26 @@ from scenetiq.evaluation.replay import (
     scene_viewer,
     viewer_to_json,
 )
-from scenetiq.pipeline.snapshot import pack_segmentation
-from scenetiq.pipeline.view_data import ViewData
-from scenetiq.query.answer import answer_query
-from scenetiq.query.parser import VLMQueryParser
+from scenetiq.perception.layer import InstanceMap
+from scenetiq.perception.mask_snapshot import pack_masks
+from scenetiq.reconstruction.layer import ReconstructionLayer, SceneGeometry
+from scenetiq.reconstruction.snapshot import pack_views
+from scenetiq.reconstruction.view_data import ViewData
 from scenetiq.storage.artifacts import save_reconstruction
+from scenetiq.understanding.query.answer import answer_query
+from scenetiq.understanding.query.parser import VLMQueryParser
 
 GT_WIDTH = 640
 GT_HEIGHT = 480
 PARSE_CACHE_SIZE = 100_000
+RUNS = ("da3", "gt", "gt-mesh", "gt-instances")
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run SceneTIQ on prepared ScanNet++ scenes")
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--geometry", nargs="+", choices=("da3", "gt"), default=["da3"])
+    parser.add_argument("--runs", nargs="+", choices=RUNS, default=["da3"])
     parser.add_argument("--scenes", nargs="*", default=None)
     parser.add_argument("--force", action="store_true")
     return parser.parse_args()
@@ -120,13 +125,51 @@ class GroundTruthReconstructor:
 class RecordingMasker:
     def __init__(self, masker) -> None:
         self.masker = masker
-        self.view_data: ViewData | None = None
         self.masks: list = []
 
     def masks_for(self, view_data: ViewData, image_paths, checkpoint):
         self.masks = self.masker.masks_for(view_data, image_paths, checkpoint)
-        self.view_data = view_data
         return self.masks
+
+
+def build_scene(
+    run: str, source: Path, cameras: dict, views: list[View], models: Models, reporter
+) -> SceneGeometry:
+    from scenetiq.pipeline import ModelPipeline
+
+    pipeline = models.pipeline
+    assert isinstance(pipeline, ModelPipeline)
+    if run == "da3":
+        return pipeline.reconstruction.run(views, reporter)
+    truth_views = GroundTruthReconstructor(cameras, source / "depth")
+    if run == "gt":
+        layer = ReconstructionLayer(truth_views, pipeline.reconstruction.up_estimator)
+        return layer.run(views, reporter)
+    reporter.stage(Stage.RECONSTRUCTING)
+    mesh = np.load(source / "mesh.npz")
+    return mesh_scene(
+        mesh["vertices"], mesh["colors"], mesh["triangles"], truth_views.reconstruct(views)
+    )
+
+
+def find_instances(
+    run: str,
+    source: Path,
+    scene: SceneGeometry,
+    image_paths: list[Path],
+    models: Models,
+    reporter,
+    recorder: RecordingMasker,
+) -> InstanceMap:
+    from scenetiq.perception.layer import PerceptionLayer
+    from scenetiq.pipeline import ModelPipeline
+
+    pipeline = models.pipeline
+    assert isinstance(pipeline, ModelPipeline)
+    if run == "gt-instances":
+        return truth_instance_map(np.load(source / "mesh.npz")["instance"])
+    layer = PerceptionLayer(recorder, pipeline.perception.settings)
+    return layer.run(scene, image_paths, reporter)
 
 
 def scene_to_truth(cameras: list[Camera], truth_poses: list) -> Similarity:
@@ -139,39 +182,36 @@ def query_viewer(query: EvalQuery, to_truth: Similarity) -> Viewer | None:
     return None if query.viewer is None else scene_viewer(query.viewer, to_truth)
 
 
-def run_scene(scene: str, geometry: str, args: argparse.Namespace, models: Models) -> None:
-    from scenetiq.pipeline.model_pipeline import ModelPipeline
+def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) -> None:
+    from scenetiq.pipeline import ModelPipeline
 
     source = args.bundle / scene
-    target = args.out / geometry / scene
+    target = args.out / run / scene
     cameras = json.loads((source / "cameras.json").read_text())
     views = [View(source / "images" / f"{f}.jpg") for f in cameras["frames"]]
-    base = models.pipeline
-    assert isinstance(base, ModelPipeline)
-    reconstructor = (
-        GroundTruthReconstructor(cameras, source / "depth")
-        if geometry == "gt"
-        else base.reconstructor
-    )
-    recorder = RecordingMasker(base.masker)
-    pipeline = ModelPipeline(
-        reconstructor,
-        recorder,
-        base.up_estimator,
-        base.image_encoder,
-        base.captioner,
-        base.caption_encoder,
-    )
+    image_paths = [view.path for view in views]
+    pipeline = models.pipeline
+    assert isinstance(pipeline, ModelPipeline)
+    recorder = RecordingMasker(pipeline.perception.masker)
     reporter = TimingReporter()
     started = time.monotonic()
-    reconstruction = pipeline.run(Capture(views), reporter)
+    geometry = build_scene(run, source, cameras, views, models, reporter)
+    instance_map = find_instances(run, source, geometry, image_paths, models, reporter, recorder)
+    understood = pipeline.understanding.run(geometry, instance_map, image_paths, reporter)
     reporter.finish()
     total = time.monotonic() - started
+    reconstruction = Reconstruction(
+        points=geometry.points,
+        colors=geometry.colors,
+        instance_ids=understood.instance_ids,
+        cameras=geometry.views.cameras,
+        instances=understood.instances,
+    )
     save_reconstruction(target / "reconstruction", reconstruction)
-    if recorder.view_data is not None:
-        np.savez_compressed(
-            target / "segmentation.npz", **pack_segmentation(recorder.view_data, recorder.masks)
-        )
+    np.savez_compressed(target / "views.npz", **pack_views(geometry.views))
+    if recorder.masks:
+        _, height, width = geometry.views.depth.shape
+        np.savez_compressed(target / "masks.npz", **pack_masks(recorder.masks, height, width))
     np.savez(
         target / "cameras.npz",
         cam_to_world=np.stack([c.cam_to_world for c in reconstruction.cameras]),
@@ -231,7 +271,8 @@ def run_scene(scene: str, geometry: str, args: argparse.Namespace, models: Model
 
     timings = {
         "gpu": torch.cuda.get_device_name(),
-        "geometry": geometry,
+        "run": run,
+        "point_spacing": geometry.point_spacing,
         "views": len(views),
         "points": len(reconstruction.points),
         "instances": len(instances),
@@ -255,19 +296,19 @@ def main() -> None:
         parser = VLMQueryParser(models.query_parser.model, cache_size=PARSE_CACHE_SIZE)
         models = models._replace(query_parser=parser)
     for scene in scenes:
-        for geometry in args.geometry:
-            target = args.out / geometry / scene
+        for run in args.runs:
+            target = args.out / run / scene
             if (target / "timings.json").exists() and not args.force:
-                print(f"{geometry}/{scene}: done already", flush=True)
+                print(f"{run}/{scene}: done already", flush=True)
                 continue
             target.mkdir(parents=True, exist_ok=True)
-            print(f"{geometry}/{scene}: running", flush=True)
+            print(f"{run}/{scene}: running", flush=True)
             try:
-                run_scene(scene, geometry, args, models)
-                print(f"{geometry}/{scene}: ok", flush=True)
+                run_scene(scene, run, args, models)
+                print(f"{run}/{scene}: ok", flush=True)
             except Exception:
                 (target / "error.txt").write_text(traceback.format_exc())
-                print(f"{geometry}/{scene}: failed, see error.txt", flush=True)
+                print(f"{run}/{scene}: failed, see error.txt", flush=True)
 
 
 if __name__ == "__main__":

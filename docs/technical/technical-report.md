@@ -36,7 +36,7 @@ flowchart LR
   subgraph GPU["GPU runtime (FastAPI)"]
     API[REST API + token]
     JR[JobRunner: 1 job / lần, thread nền]
-    MP[Model Pipeline: 8 Stage]
+    MP[Model Pipeline: Reconstruction → Perception → Understanding]
     QE[Query Engine]
     ST[(SQLite + artifact files)]
     RM[Model thường trú: SigLIP2, Qwen3-VL, Qwen3-Embedding]
@@ -59,12 +59,18 @@ flowchart LR
 | Thư mục | Vai trò |
 |---|---|
 | `domain/` | Mô hình miền thuần (Scene, Capture, View, Camera, Instance, Caption, Aspect, ParsedQuery, Relation…), không phụ thuộc framework |
-| `pipeline/` | Model Pipeline: điều phối + 8 Stage + wrapper các model |
-| `query/` | Query Engine: parser, ranking, spatial reasoning, answer |
+| `reconstruction/` | **Reconstruction Layer:** DA3, TSDF fusion, căn trọng lực → `SceneGeometry` |
+| `perception/` | **Perception Layer:** superpoint, mask SAM2, gộp MV3DIS, độ tin cậy Instance → `InstanceMap` |
+| `understanding/` | **Understanding Layer:** embedding và Caption của Instance → `SceneUnderstanding`; `understanding/query/` là Query Engine (parser, ranking, spatial reasoning, answer) |
+| `pipeline.py` | `ModelPipeline`: chỉ nối ba tầng và dựng `Reconstruction` để lưu |
+| `models/` | Wrapper các model dùng chung (SigLIP2, Qwen3-VL, Qwen3-Embedding) và giải phóng bộ nhớ GPU |
+| `evaluation/` | Chỉ số đánh giá và đầu vào ground truth cho từng tầng |
 | `storage/` | SQLite (scene, job, sự kiện) + định dạng artifact trên đĩa |
 | `api/` | Route FastAPI + schema Pydantic |
 | `jobs.py` | JobRunner: chạy pipeline ở thread nền, báo tiến độ, huỷ |
 | `vendor/` | Mã nguồn mở bên thứ ba được nhúng và chỉnh sửa (MV3DIS, ScanNet Segmentator) |
+
+Ba tầng độc lập: mỗi tầng nhận một kết quả có kiểu rõ ràng và chỉ import từ các tầng trước nó, không bao giờ từ tầng sau. Nhờ vậy khi đánh giá, đầu vào của một tầng có thể thay bằng ground truth (mục 9), và sai số của tầng trước không lẫn vào điểm của tầng sau.
 
 Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc) do nơi dùng khai báo (`Reconstructor`, `Masker`, `ImageEncoder`, `Captioner`, `QueryParser`…). Chỉ `main.build_models` tạo model thật, nên toàn bộ logic thuật toán được unit test bằng fake mà không cần GPU.
 
@@ -108,11 +114,11 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 
 ---
 
-## 4. Model Pipeline (dựng cảnh và tách Instance)
+## 4. Model Pipeline: ba tầng Reconstruction, Perception, Understanding
 
 ### 4.1 Điều phối và quản lý bộ nhớ GPU — *(C)*
 
-`ModelPipeline.run(capture, reporter)` chạy tuần tự 8 Stage:
+`ModelPipeline.run(capture, reporter)` chạy lần lượt ba tầng, tổng cộng 8 Stage. Reconstruction gồm 4.2–4.4 và trả về `SceneGeometry`. Perception gồm 4.5–4.7 và trả về `InstanceMap`. Understanding gồm 4.8–4.9 và trả về các Instance đã mô tả:
 
 ```
 RECONSTRUCTING → FUSING → ALIGNING → SUPERPOINTS → MASKING → MERGING → EMBEDDING → CAPTIONING
@@ -418,13 +424,22 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/scannetpp-evaluation-colab.md). Quy tắc chi tiết: [docs/agents/evaluation.md](../agents/evaluation.md).
 
 - **Dữ liệu:** ScanNet++ val theo bố cục của Open3DIS; mỗi cảnh lấy 80 khung hình. Chỉ chấm các điểm ground truth mà các khung đã chọn nhìn thấy, và chỉ các instance có ít nhất 30% điểm được thấy.
-- **Quy trình:** `prepare.py` (CPU) đóng gói ảnh và ground truth → notebook `scannetpp_eval.ipynb` chạy SceneTIQ trên GPU → `score.py` (CPU) tính chỉ số.
-- **Căn hệ toạ độ:** Reconstruction được đưa về hệ của ground truth bằng Umeyama Sim(3) trên tâm camera, tinh chỉnh bằng ICP; nhãn được gán cho điểm ground truth bằng láng giềng gần nhất trong 5 cm.
-- **Phân đoạn:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic (xếp hạng theo độ tin cậy Instance) và theo lớp trên 84 lớp benchmark (chia head/common/tail). `resegment.py` chạy lại Superpoints và Merging trên CPU từ mask SAM2 đã ghi (`segmentation.npz`). Thử với mask 2D dựng từ ground truth cho thấy giới hạn đầu tiên là superpoint chứ không phải SAM2: với 20 vertex/superpoint, MV3DIS chỉ đạt AP50 22.6; với 5 vertex đạt 33.9.
-- **Query:** bốn nhóm: A ngữ nghĩa, B thuộc tính, C không gian (14 quan hệ trong 6 họ), D kết hợp. Query được sinh tự động từ bbox ground truth, cộng thêm 100 Query viết tay cho cảnh `0d2ee665be`. Query trái/phải/trước/sau lấy khung hình nhìn thấy anchor gần tâm ảnh nhất làm camera người xem.
-- **Replay:** lần chạy GPU ghi lại mọi lần parse, khớp nhãn và embedding; `replay.py` trả lời lại cùng các Query bằng code xếp hạng hiện tại trên CPU, để đo tác động của từng hằng số mà không cần GPU.
-- **Cận trên hình học:** `--geometry gt` thay DA3 bằng depth và pose thật, tách lỗi hình học khỏi lỗi phân đoạn. Depth thật chỉ giữ các pixel khớp mesh ground truth (sai lệch ≤ 5%), vì depth iPhone nhìn xuyên qua cửa ra vùng mà mesh không có.
-- **Tốc độ:** các geometry chạy chung một process; Query của mỗi cảnh được parse theo lô trước khi trả lời, và lượt `gt` dùng lại kết quả parse của lượt `da3`.
+- **Quy trình:** `prepare.py` (CPU) đóng gói ảnh, depth, mesh và ground truth. Notebook `scannetpp_eval.ipynb` chạy SceneTIQ trên GPU. Cuối cùng `score.py` (CPU) chấm từng tầng; có thể chấm riêng một tầng bằng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_understanding.py`.
+- **Đánh giá độc lập từng tầng:** mỗi tầng được chạy trên đầu vào không mang sai số của các tầng trước:
+
+| Run | Reconstruction | Perception | Dùng để chấm |
+|---|---|---|---|
+| `da3` | DA3 từ ảnh | SAM2 + MV3DIS | Reconstruction, và cả hệ thống end-to-end |
+| `gt-mesh` | mesh, depth và pose thật | SAM2 + MV3DIS | Perception, trên cùng mesh với Open3DIS và ISBNet |
+| `gt-instances` | mesh, depth và pose thật | Instance thật | Understanding |
+
+- **Reconstruction Layer:** ATE của tâm camera sau Umeyama Sim(3); AbsRel và δ<1.25 của depth từng View so với depth thật, sau khi nhân tỉ lệ Sim(3); accuracy, completeness, Chamfer và F-score ở 5 cm so với mesh, sau ICP.
+- **Perception Layer:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic, xếp hạng theo độ tin cậy Instance; so với proposal của ISBNet. Kèm tỉ lệ vật tìm được ở IoU 0.25 và 0.5. `resegment.py` chạy lại Superpoints và Merging trên CPU từ mask SAM2 đã ghi (`masks.npz`). Thử với mask 2D dựng từ ground truth cho thấy giới hạn đầu tiên là superpoint chứ không phải SAM2: với 20 vertex/superpoint, MV3DIS chỉ đạt AP50 22.6; với 5 vertex đạt 33.9.
+- **Understanding Layer:** Query chia bốn nhóm: A ngữ nghĩa, B thuộc tính, C không gian (14 quan hệ trong 6 họ), D kết hợp. Query được sinh tự động từ bbox ground truth, cộng thêm 100 Query viết tay cho cảnh `0d2ee665be`. Query trái/phải/trước/sau lấy khung hình nhìn thấy anchor gần tâm ảnh nhất làm camera người xem. Chỉ số gồm P/R/F1 và Acc ở IoU 0.25 và 0.5, AP theo lớp trên 84 lớp benchmark (chia head/common/tail), tỉ lệ từ chối vật vắng mặt và ablation không parser. Con số của run `gt-instances` là con số đo riêng tầng này.
+- **Căn hệ toạ độ:** kết quả được đưa về hệ của ground truth bằng Umeyama Sim(3) trên tâm camera, tinh chỉnh bằng ICP. Nhãn được gán cho điểm ground truth bằng láng giềng gần nhất trong 5 cm. Mesh ScanNet++ có trục z hướng lên, nên được xoay về quy ước −y hướng lên của SceneTIQ cùng với camera.
+- **Replay:** lần chạy GPU ghi lại mọi lần parse, khớp nhãn và embedding. `replay.py` trả lời lại cùng các Query bằng code xếp hạng hiện tại trên CPU, để đo tác động của từng hằng số mà không cần GPU.
+- **Depth thật:** chỉ giữ các pixel khớp mesh ground truth (sai lệch ≤ 5%), vì depth iPhone nhìn xuyên qua cửa ra vùng mà mesh không có.
+- **Tốc độ:** các run chạy chung một process; Query của mỗi cảnh được parse theo lô trước khi trả lời, và các run sau dùng lại kết quả parse của run đầu.
 
 ---
 

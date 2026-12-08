@@ -32,22 +32,29 @@ Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive
    ```python
    BUNDLE = None
    RESULTS = None
-   GEOMETRIES = ["da3", "gt"]
+   RUNS = ["da3", "gt-mesh", "gt-instances"]
    ```
 
    - `BUNDLE = None` tự tìm bundle; đặt đường dẫn tới thư mục bundle hoặc file `.zip` nếu có nhiều bundle.
    - `RESULTS = None` ghi kết quả vào `MyDrive/scenetiq/scannetpp-results` khi có Drive (còn lại khi runtime bị ngắt; chạy lại sẽ bỏ qua scene đã xong, tức có `timings.json`), ngược lại vào thư mục làm việc.
-   - `gt` chạy lại pipeline với depth và pose thật của ScanNet++, làm mốc cận trên. Hai geometry chạy chung một process theo từng scene, nên model chỉ tải một lần và `gt` dùng lại kết quả parse của `da3`. Chỉ để `["da3"]` nếu muốn tiết kiệm thời gian.
+   - Mỗi run cấp cho từng tầng một loại đầu vào, để chấm riêng từng tầng:
+     - `da3`: toàn bộ hệ thống từ ảnh. Dùng để chấm Reconstruction và đo end-to-end.
+     - `gt-mesh`: dùng mesh, depth và pose thật của ScanNet++, rồi chạy Perception và Understanding. Dùng để chấm Perception theo đúng giao thức của Open3DIS.
+     - `gt-instances`: dùng mesh và Instance thật, chỉ chạy Understanding. Dùng để chấm Understanding mà không bị lỗi phân đoạn kéo xuống.
+     - `gt` (tuỳ chọn): TSDF từ depth thật, là mốc cận trên cũ.
+   - Các run chạy chung một process theo từng scene, nên model chỉ tải một lần và các run sau dùng lại kết quả parse của run đầu. Nếu muốn tiết kiệm thời gian, có thể chỉ để `["da3"]`.
    - Dòng `parameters ok: ...` in ra đường dẫn bundle và kết quả đã chọn.
 
-4. **Runtime → Run all**. Mỗi cell in một dòng `... ok`; mỗi scene in `<geometry>/<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi. Trên RTX PRO 6000, một scene mất khoảng 4–5 phút cho pipeline cộng thời gian trả lời Query.
+4. **Runtime → Run all**. Mỗi cell in một dòng `... ok`; mỗi scene in `<run>/<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi. Trên RTX PRO 6000, một scene mất khoảng 4–5 phút cho pipeline cộng thời gian trả lời Query.
 
-Mỗi scene trong `RESULTS/<da3|gt>/<scene>/` gồm:
+Mỗi scene trong `RESULTS/<run>/<scene>/` gồm:
 
 | File | Nội dung |
 |---|---|
 | `reconstruction/` | Reconstruction và Instance của SceneTIQ |
 | `cameras.npz` | Pose camera ước lượng, dùng để căn với ground truth |
+| `views.npz` | Depth và camera của từng View (đầu ra của Reconstruction), dùng để chấm depth |
+| `masks.npz` | Mask SAM2 đã ghi (không có ở `gt-instances`), dùng cho `resegment.py` |
 | `answers.json` | Câu trả lời của mọi Query, có parser và không parser |
 | `replay.json`, `replay_embeddings.npz` | Bản ghi parse, khớp nhãn và embedding, dùng cho replay |
 | `query_embeddings.npz` | Embedding của nguyên câu Query |
@@ -56,32 +63,35 @@ Mỗi scene trong `RESULTS/<da3|gt>/<scene>/` gồm:
 
 ## 3. Chấm điểm trên máy
 
-Tải thư mục `scannetpp-results` từ Drive, đặt sao cho có `datasets/scannetpp/eval/results/da3` và `datasets/scannetpp/eval/results/gt`, rồi chạy:
+Tải thư mục `scannetpp-results` từ Drive, đặt sao cho có `datasets/scannetpp/eval/results/<run>` cho mỗi run, rồi chạy:
 
 ```powershell
-uv run python scripts/scannetpp_eval/score.py --truth datasets/scannetpp/eval/truth --results da3=datasets/scannetpp/eval/results/da3 gt=datasets/scannetpp/eval/results/gt --out datasets/scannetpp/eval/report
+uv run --with sentence-transformers python scripts/scannetpp_eval/score.py --truth datasets/scannetpp/eval/truth --bundle datasets/scannetpp/eval/bundle --results da3=datasets/scannetpp/eval/results/da3 gt-mesh=datasets/scannetpp/eval/results/gt-mesh gt-instances=datasets/scannetpp/eval/results/gt-instances --out datasets/scannetpp/eval/report
 ```
 
-Bỏ `gt=...` nếu chỉ chạy `da3`. Kết quả:
+Bỏ những run chưa chạy. Muốn chấm riêng một tầng thì dùng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_understanding.py` với cùng tham số. Kết quả:
 
-- `report/report.md`: AP class-agnostic so với ISBNet, bảng nhóm A–D và từng kind, từng họ Relation, tỉ lệ trả rỗng đúng với vật vắng mặt, ablation không parser, chất lượng Reconstruction, thời gian chạy.
-- `report/per_query.csv`: từng Query đúng hay sai, để tìm nguyên nhân.
-- `report/per_scene.csv`: số liệu theo scene.
+- `report/report.md` có một phần cho mỗi tầng:
+  - **Reconstruction:** ATE, AbsRel và δ<1.25 của depth, Chamfer, F@5cm.
+  - **Perception:** AP class-agnostic so với ISBNet, tỉ lệ vật tìm được ở IoU 0.25 và 0.5.
+  - **Understanding:** bảng nhóm A–D, từng kind, từng họ Relation, vật vắng mặt, ablation không parser, và AP gọi tên tự do theo giao thức OE-3DIS (thêm `--no-open-ended` để bỏ qua bảng này).
+  - Cuối báo cáo là thời gian chạy.
+- `report/reconstruction.csv`, `perception.csv`, `understanding.csv`: số liệu theo scene và theo từng Query.
 
 ## 4. Chỉnh hằng số không cần GPU
 
 Sau khi sửa phần xếp hạng Query (gate nhãn, công thức điểm, các tỉ lệ cắt), trả lời lại các Query đã ghi trên CPU rồi chấm bản sao:
 
 ```powershell
-uv run python scripts/scannetpp_eval/replay.py --results datasets/scannetpp/eval/results/da3 --out datasets/scannetpp/eval/replayed/da3
-uv run python scripts/scannetpp_eval/score.py --truth datasets/scannetpp/eval/truth --results da3=datasets/scannetpp/eval/replayed/da3 --out datasets/scannetpp/eval/report-replayed
+uv run python scripts/scannetpp_eval/replay.py --results datasets/scannetpp/eval/results/gt-instances --out datasets/scannetpp/eval/replayed/gt-instances
+uv run python scripts/scannetpp_eval/eval_understanding.py --truth datasets/scannetpp/eval/truth --results gt-instances=datasets/scannetpp/eval/replayed/gt-instances --out datasets/scannetpp/eval/report-replayed
 ```
 
 Phải chạy lại trên Colab khi:
 
 - đổi prompt parser, bộ khớp nhãn hoặc encoder (replay dùng parse đã ghi);
 - `replay_misses.json` của một scene có mục nào (code mới hỏi một chuỗi chưa được ghi);
-- đổi pipeline dựng Scene.
+- đổi Reconstruction, hoặc đổi Masking của Perception. Đổi superpoint hay merging thì dùng `resegment.py` trên `masks.npz` đã ghi, không cần GPU.
 
 ## Cập nhật code trên runtime đang kết nối
 

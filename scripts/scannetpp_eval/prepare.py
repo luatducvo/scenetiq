@@ -47,6 +47,28 @@ def to_byte_colors(colors: np.ndarray) -> np.ndarray:
     return colors
 
 
+def read_mesh(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    data = path.read_bytes()
+    marker = b"end_header\n"
+    end = data.index(marker) + len(marker)
+    header = data[:end].decode("ascii").splitlines()
+    vertices = int(next(line for line in header if line.startswith("element vertex")).split()[-1])
+    faces = int(next(line for line in header if line.startswith("element face")).split()[-1])
+    vertex_dtype = np.dtype(
+        [("x", "<f4"), ("y", "<f4"), ("z", "<f4"), ("r", "u1"), ("g", "u1"), ("b", "u1")]
+    )
+    vertex = np.frombuffer(data, dtype=vertex_dtype, count=vertices, offset=end)
+    face_dtype = np.dtype([("n", "u1"), ("v", "<i4", (3,))])
+    face = np.frombuffer(
+        data, dtype=face_dtype, count=faces, offset=end + vertices * vertex_dtype.itemsize
+    )
+    if not np.all(face["n"] == 3):
+        raise ValueError(f"{path} has faces that are not triangles")
+    points = np.stack([vertex["x"], vertex["y"], vertex["z"]], axis=1)
+    colors = np.stack([vertex["r"], vertex["g"], vertex["b"]], axis=1)
+    return points, colors, face["v"].astype(np.int32)
+
+
 def rle_decode(rle: dict) -> np.ndarray:
     counts = rle["counts"]
     values = np.asarray(counts.split() if isinstance(counts, str) else counts, dtype=np.int64)
@@ -166,6 +188,16 @@ def prepare_scene(scene: str, args: argparse.Namespace, classes: dict) -> dict:
         bundle / "depth", chosen, poses, intrinsics, depths, image_size, points
     )
     valid = (inst >= 0) & (sem >= stuff) & (sem != unlabeled)
+    mesh_points, mesh_colors, triangles = read_mesh(gt_root / "original_ply_files" / f"{scene}.ply")
+    if len(mesh_points) != len(points) or np.abs(mesh_points - points).max() > 1e-4:
+        raise ValueError(f"{scene}: the mesh and the ground-truth points differ")
+    np.savez_compressed(
+        bundle / "mesh.npz",
+        vertices=mesh_points,
+        colors=mesh_colors,
+        triangles=triangles,
+        instance=np.where(valid, inst, -1).astype(np.int32),
+    )
     instance = np.full(len(points), -1, dtype=np.int32)
     objects = []
     truth_objects = []

@@ -5,41 +5,50 @@ import time
 from pathlib import Path
 
 import numpy as np
-from score import align, kept_objects, load_truth
+from common import ICP_DISTANCE, MAX_DISTANCE, Truth, align, kept_objects, load_truth
 
 from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
+from scenetiq.evaluation.inputs import mesh_scene
 from scenetiq.evaluation.overlap import Overlap, overlap_from_labels, transfer_labels
-from scenetiq.pipeline.snapshot import unpack_segmentation
-from scenetiq.pipeline.stages.confidence import instance_confidence
-from scenetiq.pipeline.stages.fusion import VOXEL_SIZE, fuse
-from scenetiq.pipeline.stages.merging import MergeSettings, merge_instances
-from scenetiq.pipeline.stages.superpoints import K_THRESH, MIN_VERTS, mesh_superpoints
-
-MAX_DISTANCE = 0.05
-ICP_DISTANCE = 0.1
+from scenetiq.perception.cloud_superpoints import GRAPH_NEIGHBORS, cloud_superpoints
+from scenetiq.perception.layer import PerceptionSettings, merge, superpoints
+from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
+from scenetiq.perception.mask_snapshot import unpack_masks
+from scenetiq.perception.merging import MergeSettings
+from scenetiq.reconstruction.fusion import VOXEL_SIZE, fuse
+from scenetiq.reconstruction.layer import SceneGeometry
+from scenetiq.reconstruction.point_cloud import depth_point_cloud
+from scenetiq.reconstruction.snapshot import unpack_views
 
 
 @dataclasses.dataclass(frozen=True)
 class Variant:
     name: str
     voxel: float = VOXEL_SIZE
-    k_thresh: float = K_THRESH
-    min_verts: int = MIN_VERTS
-    merge: MergeSettings = dataclasses.field(default_factory=MergeSettings)
+    perception: PerceptionSettings = dataclasses.field(default_factory=PerceptionSettings)
+    substrate: str = "tsdf"
+    merger: str = "mv3dis"
+    knn: int = GRAPH_NEIGHBORS
+    cluster: ClusterSettings = dataclasses.field(default_factory=ClusterSettings)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Merge recorded SAM2 masks again on the CPU and score class-agnostic AP"
+        description="Run the Perception Layer again on the CPU from recorded SAM2 masks"
     )
     parser.add_argument("--results", type=Path, required=True)
     parser.add_argument("--truth", type=Path, required=True)
+    parser.add_argument("--bundle", type=Path, default=None, help="needed for gt-mesh results")
     parser.add_argument("--scenes", nargs="*", default=None)
     parser.add_argument(
         "--variant",
         action="append",
         default=[],
-        help="name:key=value,... with keys voxel, k_thresh, min_verts and the MergeSettings fields",
+        help=(
+            "name:key=value,... with keys voxel, k_thresh, min_verts, substrate=tsdf|cloud, "
+            "merger=mv3dis|maskclustering, knn, the MergeSettings fields and mc_<field> for "
+            "the ClusterSettings fields"
+        ),
     )
     parser.add_argument("--out", type=Path, default=None)
     return parser.parse_args()
@@ -47,54 +56,113 @@ def parse_args() -> argparse.Namespace:
 
 def parse_variant(text: str) -> Variant:
     name, _, assignments = text.partition(":")
-    voxel, k_thresh, min_verts = VOXEL_SIZE, K_THRESH, MIN_VERTS
-    merge: dict[str, float | int | None] = {}
+    voxel = VOXEL_SIZE
+    settings = PerceptionSettings()
+    merge_fields: dict[str, float | int | None] = {}
     merge_types = {f.name: str(f.type) for f in dataclasses.fields(MergeSettings)}
+    cluster_types = {f.name: str(f.type) for f in dataclasses.fields(ClusterSettings)}
+    cluster_fields: dict[str, float | int] = {}
+    substrate = "tsdf"
+    merger = "mv3dis"
+    knn = GRAPH_NEIGHBORS
     for assignment in filter(None, assignments.split(",")):
         key, _, value = assignment.partition("=")
         if key == "voxel":
             voxel = float(value)
         elif key == "k_thresh":
-            k_thresh = float(value)
+            settings = dataclasses.replace(settings, k_thresh=float(value))
         elif key == "min_verts":
-            min_verts = int(value)
+            settings = dataclasses.replace(settings, min_verts=int(value))
+        elif key == "substrate":
+            if value not in ("tsdf", "cloud"):
+                raise SystemExit(f"unknown substrate {value!r}")
+            substrate = value
+        elif key == "merger":
+            if value not in ("mv3dis", "maskclustering"):
+                raise SystemExit(f"unknown merger {value!r}")
+            merger = value
+        elif key == "knn":
+            knn = int(value)
+        elif key.startswith("mc_"):
+            field = key[3:]
+            if field not in cluster_types:
+                raise SystemExit(f"unknown setting {key!r}")
+            cluster_fields[field] = int(value) if "int" in cluster_types[field] else float(value)
         elif key not in merge_types:
             raise SystemExit(f"unknown setting {key!r}")
         elif value.lower() == "none":
-            merge[key] = None
+            merge_fields[key] = None
         else:
-            merge[key] = int(value) if "int" in merge_types[key] else float(value)
-    settings = dataclasses.replace(MergeSettings(), **merge)
-    return Variant(name, voxel, k_thresh, min_verts, settings)
+            merge_fields[key] = int(value) if "int" in merge_types[key] else float(value)
+    merged = dataclasses.replace(settings.merge, **merge_fields)
+    return Variant(
+        name,
+        voxel,
+        dataclasses.replace(settings, merge=merged),
+        substrate,
+        merger,
+        knn,
+        dataclasses.replace(ClusterSettings(), **cluster_fields),
+    )
 
 
-def segment_scene(result: Path, truth, variant: Variant) -> tuple:
-    with np.load(result / "segmentation.npz") as arrays:
-        view_data, masks = unpack_segmentation(dict(arrays))
-    geometry = fuse(view_data, variant.voxel)
-    points = geometry.vertices
-    primitives = mesh_superpoints(points, geometry.triangles, variant.k_thresh, variant.min_verts)
-    ids = merge_instances(points, primitives, view_data, masks, variant.merge)
-    confidence = instance_confidence(points, ids, view_data, masks)
-    moved = align(result, truth, points, ICP_DISTANCE)["similarity"].apply(points)
+def rebuild_scene(
+    result: Path, run: str, bundle: Path | None, voxel: float, substrate: str = "tsdf"
+) -> SceneGeometry:
+    with np.load(result / "views.npz") as arrays:
+        views = unpack_views(dict(arrays))
+    if substrate == "cloud":
+        return depth_point_cloud(views, voxel)
+    if run == "gt-mesh":
+        if bundle is None:
+            raise SystemExit("gt-mesh results need --bundle for the ScanNet++ mesh")
+        mesh = np.load(bundle / result.name / "mesh.npz")
+        vertices, colors, triangles = mesh["vertices"], mesh["colors"], mesh["triangles"]
+        return mesh_scene(vertices, colors, triangles, views, views_aligned=True)
+    geometry = fuse(views, voxel)
+    return SceneGeometry(geometry.vertices, geometry.colors, geometry.triangles, views, voxel, True)
+
+
+def segment_scene(result: Path, truth: Truth, bundle: Path | None, variant: Variant) -> tuple:
+    run = json.loads((result / "timings.json").read_text()).get("run", "da3")
+    scene = rebuild_scene(result, run, bundle, variant.voxel, variant.substrate)
+    _, height, width = scene.views.depth.shape
+    with np.load(result / "masks.npz") as arrays:
+        masks = unpack_masks(dict(arrays), height, width)
+    if variant.merger == "maskclustering":
+        instance_map = cluster_masks(scene.points, scene.views, masks, variant.cluster)
+    else:
+        if variant.substrate == "cloud":
+            centres = np.stack([c.cam_to_world[:3, 3] for c in scene.views.cameras])
+            primitives = cloud_superpoints(
+                scene.points,
+                centres,
+                variant.perception.k_thresh,
+                variant.perception.min_verts,
+                variant.knn,
+            )
+        else:
+            primitives = superpoints(scene, variant.perception)
+        instance_map = merge(scene, primitives, masks, variant.perception)
+    ids = instance_map.instance_ids
+    moved = align(result, truth, scene.points, ICP_DISTANCE)["similarity"].apply(scene.points)
     labels = transfer_labels(moved, ids, truth.points, MAX_DISTANCE)
     visible = truth.visible
     overlap = overlap_from_labels(labels[visible], truth.instance[visible], truth.ignore[visible])
-    return overlap, confidence, len(np.unique(ids[ids >= 0]))
+    return overlap, instance_map.confidences, len(np.unique(ids[ids >= 0]))
 
 
 def main() -> None:
     args = parse_args()
     scenes = args.scenes or sorted(
-        p.name for p in args.results.iterdir() if (p / "segmentation.npz").exists()
+        p.name for p in args.results.iterdir() if (p / "masks.npz").exists()
     )
     if not scenes:
-        raise SystemExit(f"no segmentation.npz under {args.results}; rerun run_gpu.py")
+        raise SystemExit(f"no masks.npz under {args.results}; rerun run_gpu.py")
     truths = {s: load_truth(args.truth, s) for s in scenes}
     variants = [parse_variant(v) for v in (args.variant or ["base:"])]
     rows: list[tuple[str, int, ApSummary, ApSummary]] = []
     for variant in variants:
-        name = variant.name
         overlaps: dict[str, Overlap] = {}
         flat: list[Detection] = []
         scored: list[Detection] = []
@@ -103,7 +171,7 @@ def main() -> None:
         tick = time.monotonic()
         for scene in scenes:
             overlap, confidence, instances = segment_scene(
-                args.results / scene, truths[scene], variant
+                args.results / scene, truths[scene], args.bundle, variant
             )
             overlaps[scene] = overlap
             targets[scene] = kept_objects(truths[scene])
@@ -125,7 +193,7 @@ def main() -> None:
             ),
             flush=True,
         )
-        rows.append((name, count, plain, ranked))
+        rows.append((variant.name, count, plain, ranked))
     lines = [
         "| Variant | Instances | AP | AP50 | AP25 | AP (conf) | AP50 (conf) | AP25 (conf) |",
         "|---|---|---|---|---|---|---|---|",

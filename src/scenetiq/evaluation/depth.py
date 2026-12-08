@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import numpy.typing as npt
 
@@ -50,3 +52,17 @@ def mesh_consistent_depth(
     rendered = grow_nearest(rendered_depth(points, cam_to_world, intrinsics, width, height))
     keep = (measured > 0) & (np.abs(measured - rendered) <= tolerance * measured)
     return np.where(keep, measured, 0.0)
+
+
+def depth_errors(
+    predicted: npt.ArrayLike, truth: npt.ArrayLike, scale: float
+) -> tuple[float, float, int]:
+    pred = np.asarray(predicted, dtype=np.float64) * scale
+    true = np.asarray(truth, dtype=np.float64)
+    both = (pred > 0) & (true > 0)
+    if not both.any():
+        return math.nan, math.nan, 0
+    p, t = pred[both], true[both]
+    abs_rel = float(np.mean(np.abs(p - t) / t))
+    delta1 = float(np.mean(np.maximum(p / t, t / p) < 1.25))
+    return abs_rel, delta1, int(both.sum())

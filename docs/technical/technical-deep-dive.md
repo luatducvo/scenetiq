@@ -23,9 +23,11 @@
 
 [![Scene lifecycle, part b: load the Reconstruction and answer a Query (steps 16–21)](../assets/diagrams/1-1b-scene-lifecycle.png)](../assets/diagrams/1-1b-scene-lifecycle.html)
 
-### 1.2 Core logic: 8 Stage của `ModelPipeline.run`
+### 1.2 Core logic: ba tầng và 8 Stage của `ModelPipeline.run`
 
 [![The 8 stages of ModelPipeline.run in three groups, with the data passed between stages](../assets/diagrams/1-2-pipeline-stages.png)](../assets/diagrams/1-2-pipeline-stages.html)
+
+**Ba tầng.** Reconstruction (①–③) trả về `SceneGeometry`, Perception (④–⑥) trả về `InstanceMap`, Understanding (⑦–⑧) trả về các Instance đã mô tả. Mỗi tầng chỉ import từ các tầng trước nó, nên khi đánh giá có thể thay đầu vào của một tầng bằng ground truth.
 
 **Luồng dữ liệu và bất biến.** Sau Stage ② số điểm $P$ và thứ tự điểm cố định cho tới cuối. Mọi mảng theo điểm (màu, primitive id, instance id) đều dùng cùng chỉ số $j$, nên `points.ply` và `instance_ids.bin` ghép với nhau theo vị trí.
 

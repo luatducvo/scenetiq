@@ -1,0 +1,7 @@
+# Understanding Layer
+
+- `plan_views` takes `SceneGeometry.point_spacing` for splat radii, so it works on fused and ground-truth meshes alike.
+- `Aspect` order is a storage contract: `caption_embeddings.npy` keeps one row per Aspect in that order. Keep its members' names and order as they are.
+- Every Instance has a Caption with at least one Caption embedding; `Instance`, `build_instances` and storage refuse one without. An unusable Caption reply is a bug and fails the job, never a skipped Instance.
+- An Instance that no View sees well enough gets no image embedding and is dropped (its points go to −1), also on ground-truth Instances.
+- Captioning's generation rules: [Models](models.md#schema-forced-generation). Query rules: [Queries](queries.md).
