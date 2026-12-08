@@ -29,6 +29,7 @@ def build_instances(
                 embedding=embeddings.get(int(iid)),
                 caption=embedded.caption,
                 caption_embeddings=dict(embedded.embeddings),
+                point_count=len(member),
             )
         )
     return instances

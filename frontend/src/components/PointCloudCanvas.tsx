@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
 import * as THREE from 'three'
 
 export interface PointHit {
@@ -13,6 +13,7 @@ interface Props {
   geometry: THREE.BufferGeometry
   pointScale?: number
   onPointHover?: (hit: PointHit | null) => void
+  cameraRef?: MutableRefObject<THREE.Camera | null>
   children?: ReactNode
 }
 
@@ -26,7 +27,24 @@ function PointPickRadius({ radius }: { radius: number }) {
   return null
 }
 
-export function PointCloudCanvas({ geometry, pointScale = 1, onPointHover, children }: Props) {
+function CameraHandle({ handle }: { handle: MutableRefObject<THREE.Camera | null> }) {
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    handle.current = camera
+    return () => {
+      handle.current = null
+    }
+  }, [camera, handle])
+  return null
+}
+
+export function PointCloudCanvas({
+  geometry,
+  pointScale = 1,
+  onPointHover,
+  cameraRef,
+  children,
+}: Props) {
   const { center, radius } = useMemo(() => {
     geometry.computeBoundingSphere()
     const sphere = geometry.boundingSphere ?? new THREE.Sphere(new THREE.Vector3(), 1)
@@ -70,6 +88,7 @@ export function PointCloudCanvas({ geometry, pointScale = 1, onPointHover, child
     >
       <color attach="background" args={['#ffffff']} />
       <PointPickRadius radius={pointSize / 2} />
+      {cameraRef && <CameraHandle handle={cameraRef} />}
       <points geometry={geometry} {...pickHandlers}>
         <pointsMaterial size={pointSize} vertexColors sizeAttenuation />
       </points>

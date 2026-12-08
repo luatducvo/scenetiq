@@ -1,7 +1,13 @@
+import dataclasses
 import json
+import re
+import threading
+from collections import OrderedDict
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 from scenetiq.domain.query import (
+    MAX_CATEGORIES,
     MAX_CONSTRAINTS,
     MAX_QUERY_OBJECTS,
     Constraint,
@@ -19,6 +25,10 @@ MAX_PHRASE_LENGTH = 120
 MAX_UNSUPPORTED = 4
 
 MAX_UNSUPPORTED_LENGTH = 80
+
+MAX_CATEGORY_LENGTH = 40
+
+_CACHE_SIZE = 256
 
 _MAX_NEW_TOKENS = 1024
 
@@ -42,8 +52,17 @@ PARSE_SCHEMA: dict[str, Any] = {
                         "maxItems": len(Aspect),
                         "items": {"enum": [a.value for a in Aspect]},
                     },
+                    "categories": {
+                        "type": "array",
+                        "maxItems": MAX_CATEGORIES,
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": MAX_CATEGORY_LENGTH,
+                        },
+                    },
                 },
-                "required": ["id", "phrase", "aspects"],
+                "required": ["id", "phrase", "aspects", "categories"],
                 "additionalProperties": False,
             },
         },
@@ -92,6 +111,13 @@ _RELATION_MEANINGS = {
     Relation.SMALLEST: "of all objects the subject's phrase fits, the smallest one",
     Relation.TALLEST: "of all objects the subject's phrase fits, the tallest one",
     Relation.LOWEST: "of all objects the subject's phrase fits, the one placed lowest",
+    Relation.LEFT_OF: "the subject is to the left of the anchor, as the person looking sees it",
+    Relation.RIGHT_OF: "the subject is to the right of the anchor, as the person looking sees it",
+    Relation.IN_FRONT_OF: (
+        "the subject is in front of the anchor, closer to the person looking than the anchor"
+    ),
+    Relation.BEHIND: "the subject is behind the anchor, farther from the person looking",
+    Relation.INSIDE: "the subject is inside the anchor, contained in it",
 }
 
 
@@ -106,6 +132,73 @@ _ASPECT_MEANINGS = {
 def _anchor_count_phrase(relation: Relation) -> str:
     count = relation.anchor_count
     return "no anchor" if count == 0 else f"{count} anchor" + ("s" if count > 1 else "")
+
+
+def _example(
+    objects: Sequence[tuple[str, list[str], list[str]]],
+    constraints: Sequence[tuple[str, str, list[str]]] = (),
+    unsupported: Sequence[str] = (),
+) -> dict[str, Any]:
+    return {
+        "objects": [
+            {"id": i, "phrase": phrase, "aspects": aspects, "categories": categories}
+            for i, (phrase, aspects, categories) in zip(OBJECT_IDS, objects, strict=False)
+        ],
+        "target": "a",
+        "constraints": [
+            {"relation": relation, "subject": subject, "anchors": anchors}
+            for relation, subject, anchors in constraints
+        ],
+        "unsupported": list(unsupported),
+    }
+
+
+_EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
+    (
+        "the pillow on the bed",
+        _example(
+            [("pillow", ["identity"], ["pillow"]), ("bed", ["identity"], ["bed"])],
+            [("on", "a", ["b"])],
+        ),
+    ),
+    (
+        "cái ghế màu đen bên trái cái bàn",
+        _example(
+            [
+                ("black chair", ["identity", "appearance"], ["chair"]),
+                ("table", ["identity"], ["table", "desk"]),
+            ],
+            [("left_of", "a", ["b"])],
+        ),
+    ),
+    ("the largest box", _example([("box", ["identity"], ["box"])], [("largest", "a", [])])),
+    (
+        "lò vi sóng gần tủ lạnh nhất",
+        _example(
+            [
+                ("microwave", ["identity"], ["microwave"]),
+                ("refrigerator", ["identity"], ["refrigerator", "fridge"]),
+            ],
+            [("nearest_to", "a", ["b"])],
+        ),
+    ),
+    (
+        "the cup between the kettle and the wooden cutting board",
+        _example(
+            [
+                ("cup", ["identity"], ["cup", "mug"]),
+                ("kettle", ["identity"], ["kettle"]),
+                ("wooden cutting board", ["identity", "material"], ["cutting board"]),
+            ],
+            [("between", "a", ["b", "c"])],
+        ),
+    ),
+    ("something to sit on", _example([("something to sit on", ["use"], [])])),
+    (
+        "how many books are in the bedroom",
+        _example([("book", ["identity"], ["book"])], unsupported=["how many", "in the bedroom"]),
+    ),
+)
 
 
 _QUOTED_IDS = ", ".join(f'"{i}"' for i in OBJECT_IDS)
@@ -126,7 +219,12 @@ _INSTRUCTIONS = (
     'also has "aspects": the sides of the object that its phrase speaks about, one or more '
     "of " + ", ".join(f'"{a.value}" ({text})' for a, text in _ASPECT_MEANINGS.items()) + ". "
     'A phrase that only names a kind of thing, such as a chair, speaks about "identity" '
-    "alone.\n"
+    'alone. Each also has "categories": the kind of thing the object is, as English nouns '
+    f"in the singular, at most {MAX_CATEGORIES}: its usual name first, then other common "
+    "names for the same kind, or the kinds a word may mean, such as table and desk for the "
+    'Vietnamese "bàn". Name the kind only, without colour, material or size. If the query '
+    "does not say what kind of thing it is, such as something to sit on, give an empty "
+    "list.\n"
     '- "target": the id of the object the user wants to find. The other objects only help '
     "to locate it.\n"
     f'- "constraints": the spatial relations the query states, at most {MAX_CONSTRAINTS}. '
@@ -134,16 +232,22 @@ _INSTRUCTIONS = (
     'relation is about) and "anchors" (the ids of the objects it is measured against, as '
     "many as the list says). An object is never its own anchor. If the query states no "
     "relation, give an empty list.\n"
-    '- "unsupported": the parts of the query that no relation below can express, such as '
-    "left, right, in front of, behind, negation, counting or ordinals (first, second, "
-    f"third), at most {MAX_UNSUPPORTED}, each quoted exactly from the query. Put such a "
-    "part here instead of forcing it into a relation. If there is none, give an empty "
-    "list.\n"
+    '- "unsupported": the parts of the query that no relation below can express and that no '
+    "phrase holds, such as negation, counting, ordinals (first, second, third) or a room "
+    f"name, at most {MAX_UNSUPPORTED}, each quoted exactly from the query. Never put the "
+    "whole query, an object or a relation from the list here. If there is none, give an "
+    "empty list.\n"
     "\n"
     "Relations:\n"
     + "".join(
         f'- "{r.value}" ({_anchor_count_phrase(r)}): {meaning}.\n'
         for r, meaning in _RELATION_MEANINGS.items()
+    )
+    + "\nExamples:\n"
+    + "".join(
+        f"Query: {json.dumps(query, ensure_ascii=False)}\n"
+        f"Reply: {json.dumps(reply, ensure_ascii=False, separators=(',', ':'))}\n"
+        for query, reply in _EXAMPLES
     )
     + "\n"
     "Query: "
@@ -201,7 +305,21 @@ def _object(item: object) -> QueryObject:
     named = item.get("aspects", [])
     if not isinstance(named, list):
         raise QueryParseError(f"the aspects of object {item['id']!r} are not a list: {named!r}")
-    return QueryObject(item["id"], phrase.strip(), tuple(a for a in Aspect if a.value in named))
+    categories = item.get("categories", [])
+    if not isinstance(categories, list):
+        raise QueryParseError(
+            f"the categories of object {item['id']!r} are not a list: {categories!r}"
+        )
+    kinds: list[str] = []
+    for kind in categories:
+        if isinstance(kind, str) and kind.strip() and kind.strip().lower() not in kinds:
+            kinds.append(kind.strip().lower())
+    return QueryObject(
+        item["id"],
+        phrase.strip(),
+        tuple(a for a in Aspect if a.value in named),
+        tuple(kinds[:MAX_CATEGORIES]),
+    )
 
 
 def _constraint(item: object) -> Constraint:
@@ -225,11 +343,66 @@ class SchemaGenerator(Protocol):
     ) -> str: ...
 
 
+_RELATION_WORDS: dict[Relation, frozenset[str]] = {
+    Relation.ABOVE: frozenset({"above", "over"}),
+    Relation.BELOW: frozenset({"below", "beneath"}),
+    Relation.ON: frozenset({"on", "top", "onto"}),
+    Relation.UNDER: frozenset({"under", "underneath", "beneath"}),
+    Relation.NEAR: frozenset({"near", "next", "beside", "close", "by"}),
+    Relation.FAR_FROM: frozenset({"far", "away"}),
+    Relation.BETWEEN: frozenset({"between"}),
+    Relation.NEAREST_TO: frozenset({"nearest", "closest"}),
+    Relation.FARTHEST_FROM: frozenset({"farthest", "furthest"}),
+    Relation.LARGEST: frozenset({"largest", "biggest"}),
+    Relation.SMALLEST: frozenset({"smallest", "tiniest"}),
+    Relation.TALLEST: frozenset({"tallest", "highest"}),
+    Relation.LOWEST: frozenset({"lowest"}),
+    Relation.LEFT_OF: frozenset({"left"}),
+    Relation.RIGHT_OF: frozenset({"right"}),
+    Relation.IN_FRONT_OF: frozenset({"front"}),
+    Relation.BEHIND: frozenset({"behind", "back"}),
+    Relation.INSIDE: frozenset({"inside", "in", "within"}),
+}
+
+_FILLER_WORDS = frozenset({"the", "a", "an", "of", "to", "from", "one", "is", "side", "hand"})
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.casefold())
+
+
+def clean_unsupported(text: str, parsed: ParsedQuery) -> ParsedQuery:
+    whole = _words(text)
+    stated = frozenset().union(*(_RELATION_WORDS[c.relation] for c in parsed.constraints))
+    phrases = {tuple(_words(o.phrase)) for o in parsed.objects}
+    kept = []
+    for part in parsed.unsupported:
+        words = _words(part)
+        content = [w for w in words if w not in _FILLER_WORDS]
+        if not words or words == whole or tuple(words) in phrases:
+            continue
+        if content and all(w in stated for w in content):
+            continue
+        kept.append(part)
+    return dataclasses.replace(parsed, unsupported=tuple(kept))
+
+
 class VLMQueryParser:
     def __init__(self, model: SchemaGenerator) -> None:
         self.model = model
+        self._cache: OrderedDict[str, ParsedQuery] = OrderedDict()
+        self._lock = threading.Lock()
 
     def parse(self, text: str) -> ParsedQuery:
+        with self._lock:
+            if text in self._cache:
+                self._cache.move_to_end(text)
+                return self._cache[text]
         content = [{"type": "text", "text": parse_prompt(text)}]
         reply = self.model.generate(content, PARSE_SCHEMA, _MAX_NEW_TOKENS)
-        return read_parsed_query(reply)
+        parsed = clean_unsupported(text, read_parsed_query(reply))
+        with self._lock:
+            self._cache[text] = parsed
+            while len(self._cache) > _CACHE_SIZE:
+                self._cache.popitem(last=False)
+        return parsed

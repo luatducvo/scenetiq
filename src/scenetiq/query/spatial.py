@@ -4,11 +4,12 @@ import itertools
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
-from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, Relation
-from scenetiq.domain.scene import Aspect, Instance
+from scenetiq.domain.query import Constraint, ParsedQuery, Relation, Viewer
+from scenetiq.domain.scene import Instance
 from scenetiq.query.ranking import Anchor, Match
 
 _CANDIDATES_PER_OBJECT = 5
@@ -16,6 +17,9 @@ _FALLOFF = 0.1
 _CAPTION_MARGIN = 0.1
 _IMAGE_MARGIN = 0.05
 _RELATION_SCORE_RATIO = 0.5
+_TARGET_PHRASE_RATIO = 0.5
+TARGET_PHRASE_EXPONENT = 1.0
+ANCHOR_PHRASE_EXPONENT = 0.5
 
 
 class UnsupportedRelationError(NotImplementedError): ...
@@ -107,7 +111,7 @@ def between(subject: Instance, first: Instance, second: Instance, falloff: float
 def ordering_score(
     subject: Instance,
     candidates: Sequence[Instance],
-    measure: Callable[[Instance], float],
+    measure: Callable[[Instance], Any],
     *,
     highest_first: bool,
 ) -> float:
@@ -122,6 +126,102 @@ def box_volume(instance: Instance) -> float:
     return float(np.prod(instance.bbox_max - instance.bbox_min))
 
 
+def instance_size(instance: Instance) -> tuple[int, float]:
+    return instance.point_count, box_volume(instance)
+
+
+def centre_distance(a: Instance, b: Instance) -> float:
+    return float(np.linalg.norm(np.asarray(a.centroid, np.float64) - b.centroid))
+
+
+def inside(subject: Instance, anchor: Instance) -> float:
+    volume = box_volume(subject)
+    if volume <= 0.0:
+        low_ok = np.all(subject.bbox_min >= anchor.bbox_min)
+        return 1.0 if low_ok and np.all(subject.bbox_max <= anchor.bbox_max) else 0.0
+    low = np.maximum(subject.bbox_min, anchor.bbox_min)
+    high = np.minimum(subject.bbox_max, anchor.bbox_max)
+    shared = np.maximum(0.0, high - low)
+    return min(1.0, float(np.prod(shared)) / volume)
+
+
+_UP_VECTOR = np.array([0.0, -1.0, 0.0])
+
+
+def viewer_axes(viewer: Viewer) -> tuple[np.ndarray, np.ndarray] | None:
+    forward = np.asarray(viewer.forward, dtype=np.float64)
+    level = forward - float(forward @ _UP_VECTOR) * _UP_VECTOR
+    length = float(np.linalg.norm(level))
+    if length < 1e-9:
+        return None
+    level /= length
+    return np.cross(level, _UP_VECTOR), level
+
+
+def _viewer_offset(
+    subject: Instance, anchor: Instance, viewer: Viewer
+) -> tuple[float, float] | None:
+    axes = viewer_axes(viewer)
+    if axes is None:
+        return None
+    right, ahead = axes
+    delta = np.asarray(subject.centroid, np.float64) - np.asarray(anchor.centroid, np.float64)
+    return float(delta @ right), float(delta @ ahead)
+
+
+def _directional(
+    subject: Instance,
+    anchor: Instance,
+    viewer: Viewer | None,
+    extent: float,
+    falloff: float,
+    lateral_sign: int,
+    depth_sign: int,
+) -> float:
+    if viewer is None:
+        return 0.0
+    offset = _viewer_offset(subject, anchor, viewer)
+    if offset is None:
+        return 0.0
+    lateral, depth = offset
+    total = abs(lateral) + abs(depth)
+    if total <= 0.0:
+        return 0.0
+    if lateral_sign:
+        if lateral * lateral_sign <= 0.0:
+            return 0.0
+        share = abs(lateral) / total
+    else:
+        if depth * depth_sign <= 0.0:
+            return 0.0
+        share = abs(depth) / total
+    return share * falloff_score(box_gap(subject, anchor), extent, falloff)
+
+
+def left_of(
+    subject: Instance, anchor: Instance, viewer: Viewer | None, extent: float, falloff: float
+) -> float:
+    return _directional(subject, anchor, viewer, extent, falloff, -1, 0)
+
+
+def right_of(
+    subject: Instance, anchor: Instance, viewer: Viewer | None, extent: float, falloff: float
+) -> float:
+    return _directional(subject, anchor, viewer, extent, falloff, 1, 0)
+
+
+def in_front_of(
+    subject: Instance, anchor: Instance, viewer: Viewer | None, extent: float, falloff: float
+) -> float:
+    return _directional(subject, anchor, viewer, extent, falloff, 0, -1)
+
+
+def behind(
+    subject: Instance, anchor: Instance, viewer: Viewer | None, extent: float, falloff: float
+) -> float:
+    return _directional(subject, anchor, viewer, extent, falloff, 0, 1)
+
+
 def vertical_extent(instance: Instance) -> float:
     return float(instance.bbox_max[_UP] - instance.bbox_min[_UP])
 
@@ -130,20 +230,24 @@ def bottom_height(instance: Instance) -> float:
     return -float(instance.bbox_max[_UP])
 
 
+def _distance_to(anchor: Instance) -> Callable[[Instance], tuple[float, float]]:
+    return lambda c: (box_gap(c, anchor), centre_distance(c, anchor))
+
+
 def nearest_to(subject: Instance, anchor: Instance, candidates: Sequence[Instance]) -> float:
-    return ordering_score(subject, candidates, lambda c: box_gap(c, anchor), highest_first=False)
+    return ordering_score(subject, candidates, _distance_to(anchor), highest_first=False)
 
 
 def farthest_from(subject: Instance, anchor: Instance, candidates: Sequence[Instance]) -> float:
-    return ordering_score(subject, candidates, lambda c: box_gap(c, anchor), highest_first=True)
+    return ordering_score(subject, candidates, _distance_to(anchor), highest_first=True)
 
 
 def largest(subject: Instance, candidates: Sequence[Instance]) -> float:
-    return ordering_score(subject, candidates, box_volume, highest_first=True)
+    return ordering_score(subject, candidates, instance_size, highest_first=True)
 
 
 def smallest(subject: Instance, candidates: Sequence[Instance]) -> float:
-    return ordering_score(subject, candidates, box_volume, highest_first=False)
+    return ordering_score(subject, candidates, instance_size, highest_first=False)
 
 
 def tallest(subject: Instance, candidates: Sequence[Instance]) -> float:
@@ -161,6 +265,7 @@ class RelationContext:
     subject_candidates: Sequence[Instance]
     extent: float
     falloff: float
+    viewer: Viewer | None = None
 
 
 RelationScore = Callable[[RelationContext], float]
@@ -179,6 +284,13 @@ RELATION_SCORES: dict[Relation, RelationScore] = {
     Relation.SMALLEST: lambda c: smallest(c.subject, c.subject_candidates),
     Relation.TALLEST: lambda c: tallest(c.subject, c.subject_candidates),
     Relation.LOWEST: lambda c: lowest(c.subject, c.subject_candidates),
+    Relation.LEFT_OF: lambda c: left_of(c.subject, c.anchors[0], c.viewer, c.extent, c.falloff),
+    Relation.RIGHT_OF: lambda c: right_of(c.subject, c.anchors[0], c.viewer, c.extent, c.falloff),
+    Relation.IN_FRONT_OF: lambda c: in_front_of(
+        c.subject, c.anchors[0], c.viewer, c.extent, c.falloff
+    ),
+    Relation.BEHIND: lambda c: behind(c.subject, c.anchors[0], c.viewer, c.extent, c.falloff),
+    Relation.INSIDE: lambda c: inside(c.subject, c.anchors[0]),
 }
 
 
@@ -194,6 +306,8 @@ def solve(
     target: str,
     extent: float,
     falloff: float,
+    weights: Mapping[str, Mapping[int, float]] | None = None,
+    viewer: Viewer | None = None,
 ) -> list[Assignment]:
     missing = sorted({c.relation.value for c in constraints if c.relation not in RELATION_SCORES})
     if missing:
@@ -205,7 +319,12 @@ def solve(
             continue
         chosen = dict(zip(ids, combo, strict=True))
         score = 1.0
+        if weights is not None:
+            for object_id, inst in chosen.items():
+                score *= weights.get(object_id, {}).get(inst.instance_id, 1.0)
         for c in constraints:
+            if score <= 0.0:
+                break
             score *= RELATION_SCORES[c.relation](
                 RelationContext(
                     subject=chosen[c.subject],
@@ -213,6 +332,7 @@ def solve(
                     subject_candidates=candidates[c.subject],
                     extent=extent,
                     falloff=falloff,
+                    viewer=viewer,
                 )
             )
         key = chosen[target].instance_id
@@ -238,35 +358,33 @@ def apply_candidate_margin(
     ]
 
 
-PhraseRanking = Callable[[QueryObject, int | None], list[Match]]
-
-
 def run_spatial_query(
     instances: Sequence[Instance],
     parsed: ParsedQuery,
-    rank_phrase: PhraseRanking,
+    rankings: Mapping[str, Sequence[Match]],
+    viewer: Viewer | None = None,
 ) -> list[Match] | None:
     by_id = {inst.instance_id: inst for inst in instances}
-    first: dict[tuple[str, tuple[Aspect, ...]], QueryObject] = {}
-    whole: set[tuple[str, tuple[Aspect, ...]]] = set()
+    target = next(o for o in parsed.objects if o.object_id == parsed.target)
+    candidates: dict[str, list[Match]] = {}
     for o in parsed.objects:
-        key = (o.phrase, o.aspects)
-        first.setdefault(key, o)
-        if o.object_id == parsed.target:
-            whole.add(key)
-    ranked = {
-        key: rank_phrase(o, None if key in whole else _CANDIDATES_PER_OBJECT)
-        for key, o in first.items()
-    }
-    candidates = {
-        o.object_id: ranked[o.phrase, o.aspects]
-        if o.object_id == parsed.target
-        else apply_candidate_margin(
-            ranked[o.phrase, o.aspects][:_CANDIDATES_PER_OBJECT],
-            _CAPTION_MARGIN,
-            _IMAGE_MARGIN,
-        )
-        for o in parsed.objects
+        ranked = list(rankings[o.object_id])
+        if o.object_id != parsed.target:
+            ranked = apply_candidate_margin(
+                ranked[:_CANDIDATES_PER_OBJECT], _CAPTION_MARGIN, _IMAGE_MARGIN
+            )
+        elif not target.categories and ranked:
+            ranked = [m for m in ranked if m.score >= _TARGET_PHRASE_RATIO * ranked[0].score]
+        if not ranked:
+            return []
+        candidates[o.object_id] = ranked
+    weights = {
+        object_id: {
+            m.instance_id: max(m.score, 0.0)
+            ** (TARGET_PHRASE_EXPONENT if object_id == parsed.target else ANCHOR_PHRASE_EXPONENT)
+            for m in ms
+        }
+        for object_id, ms in candidates.items()
     }
     assignments = solve(
         {i: [by_id[m.instance_id] for m in ms] for i, ms in candidates.items()},
@@ -274,6 +392,8 @@ def run_spatial_query(
         parsed.target,
         scene_extent(instances),
         _FALLOFF,
+        weights,
+        viewer,
     )
     if not assignments or assignments[0].score <= 0.0:
         return None

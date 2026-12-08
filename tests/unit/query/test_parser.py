@@ -3,17 +3,32 @@ from typing import Any
 
 import pytest
 
-from scenetiq.domain.query import MAX_CONSTRAINTS, MAX_QUERY_OBJECTS, QueryParseError, Relation
+from scenetiq.domain.query import (
+    MAX_CATEGORIES,
+    MAX_CONSTRAINTS,
+    MAX_QUERY_OBJECTS,
+    Constraint,
+    ParsedQuery,
+    QueryObject,
+    QueryParseError,
+    Relation,
+)
 from scenetiq.domain.scene import Aspect
-from scenetiq.query.parser import PARSE_SCHEMA, VLMQueryParser, parse_prompt, read_parsed_query
+from scenetiq.query.parser import (
+    PARSE_SCHEMA,
+    VLMQueryParser,
+    clean_unsupported,
+    parse_prompt,
+    read_parsed_query,
+)
 from tests.support.fakes import FakeGenerator
 
 
 def reply(**overrides: Any) -> str:
     raw: dict[str, Any] = {
         "objects": [
-            {"id": "a", "phrase": "chair", "aspects": ["identity"]},
-            {"id": "b", "phrase": "window", "aspects": ["identity"]},
+            {"id": "a", "phrase": "chair", "aspects": ["identity"], "categories": ["chair"]},
+            {"id": "b", "phrase": "window", "aspects": ["identity"], "categories": ["window"]},
         ],
         "target": "a",
         "constraints": [{"relation": "near", "subject": "a", "anchors": ["b"]}],
@@ -56,12 +71,16 @@ def test_cleans_unsupported_parts() -> None:
         (reply(objects=[{"phrase": "chair", "aspects": []}]), "an object has no id"),
         (reply(objects=[{"id": "a", "phrase": "  ", "aspects": []}]), "has no phrase"),
         (reply(objects=[{"id": "a", "phrase": "x", "aspects": "use"}]), "are not a list"),
+        (
+            reply(objects=[{"id": "a", "phrase": "x", "aspects": [], "categories": "x"}]),
+            "categories of object 'a' are not a list",
+        ),
         (reply(target=1), "the target is not an id"),
         (reply(constraints="near"), "constraints is not a list"),
         (reply(constraints=["near"]), "a constraint is not an object"),
         (
-            reply(constraints=[{"relation": "left_of", "subject": "a", "anchors": ["b"]}]),
-            "unknown Relation 'left_of'",
+            reply(constraints=[{"relation": "beside", "subject": "a", "anchors": ["b"]}]),
+            "unknown Relation 'beside'",
         ),
         (
             reply(constraints=[{"relation": "near", "subject": 1, "anchors": ["b"]}]),
@@ -105,6 +124,8 @@ def test_schema_follows_the_domain_limits() -> None:
     assert properties["constraints"]["maxItems"] == MAX_CONSTRAINTS
     assert constraint["relation"]["enum"] == [r.value for r in Relation]
     assert constraint["anchors"]["maxItems"] == max(r.anchor_count for r in Relation)
+    assert objects["items"]["properties"]["categories"]["maxItems"] == MAX_CATEGORIES
+    assert "categories" in objects["items"]["required"]
 
 
 def test_vlm_parser_sends_the_prompt_and_schema() -> None:
@@ -114,3 +135,83 @@ def test_vlm_parser_sends_the_prompt_and_schema() -> None:
     ((content, schema, _),) = generator.calls
     assert content == [{"type": "text", "text": parse_prompt("the chair near the window")}]
     assert schema is PARSE_SCHEMA
+
+
+def test_reads_categories_in_lower_case_without_repeats() -> None:
+    objects = [
+        {
+            "id": "a",
+            "phrase": "desk",
+            "aspects": ["identity"],
+            "categories": [" Table", "desk", "table", "", 3],
+        },
+    ]
+    (desk,) = read_parsed_query(reply(objects=objects, constraints=[])).objects
+    assert desk.categories == ("table", "desk")
+
+
+def test_objects_without_categories_read_as_none() -> None:
+    objects = [{"id": "a", "phrase": "chair", "aspects": ["identity"]}]
+    (chair,) = read_parsed_query(reply(objects=objects, constraints=[])).objects
+    assert chair.categories == ()
+
+
+def test_reads_viewer_relations() -> None:
+    parsed = read_parsed_query(
+        reply(constraints=[{"relation": "left_of", "subject": "a", "anchors": ["b"]}])
+    )
+    assert parsed.constraints[0].relation is Relation.LEFT_OF
+
+
+def test_prompt_examples_are_valid_replies() -> None:
+    prompt = parse_prompt("chair")
+    examples = [
+        line.removeprefix("Reply: ") for line in prompt.splitlines() if line.startswith("Reply: ")
+    ]
+    assert examples
+    for example in examples:
+        read_parsed_query(example)
+
+
+def parsed_with(unsupported: tuple[str, ...], *constraints: Constraint) -> ParsedQuery:
+    return ParsedQuery(
+        (QueryObject("a", "door"), QueryObject("b", "bed")),
+        "a",
+        constraints,
+        unsupported,
+    )
+
+
+def test_clean_unsupported_drops_the_whole_query_objects_and_stated_relations() -> None:
+    farthest = Constraint(Relation.FARTHEST_FROM, "a", ("b",))
+    parsed = parsed_with(
+        ("door farthest from the bed", "farthest from", "bed", "in the bedroom", "how many"),
+        farthest,
+    )
+    cleaned = clean_unsupported("Door farthest from the bed!", parsed)
+    assert cleaned.unsupported == ("in the bedroom", "how many")
+
+
+def test_clean_unsupported_keeps_relations_that_were_not_stated() -> None:
+    parsed = parsed_with(("the largest",))
+    assert clean_unsupported("the largest door", parsed).unsupported == ("the largest",)
+
+
+def test_vlm_parser_caches_by_text() -> None:
+    generator = FakeGenerator(reply())
+    parser = VLMQueryParser(generator)
+    first = parser.parse("the chair near the window")
+    second = parser.parse("the chair near the window")
+    assert first is second
+    assert len(generator.calls) == 1
+    parser.parse("another chair")
+    assert len(generator.calls) == 2
+
+
+def test_vlm_parser_does_not_cache_failures() -> None:
+    generator = FakeGenerator("no json")
+    parser = VLMQueryParser(generator)
+    for _ in range(2):
+        with pytest.raises(QueryParseError):
+            parser.parse("chair")
+    assert len(generator.calls) == 2

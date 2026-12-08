@@ -933,6 +933,16 @@
             "type": "string",
             "maxLength": 500,
             "title": "Text"
+          },
+          "viewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewerIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1156,6 +1166,50 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ViewerIn": {
+        "properties": {
+          "position": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Position"
+          },
+          "forward": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Forward"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "forward"
+        ],
+        "title": "ViewerIn"
       }
     },
     "securitySchemes": {

@@ -54,3 +54,10 @@ def test_refine_icp_removes_a_small_offset() -> None:
     initial = Similarity(1.0, _rotation(0.02), np.array([0.03, -0.02, 0.01]))
     refined = refine_icp(target, target, initial, max_distance=0.2)
     assert trajectory_error(refined.apply(target), target) < 1e-3
+
+
+def test_similarity_inverse_undoes_it() -> None:
+    turn = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    forward = Similarity(1.5, turn, np.array([0.2, -1.0, 3.0]))
+    points = np.array([[1.0, 2.0, 3.0], [-1.0, 0.5, 0.0]])
+    assert forward.inverse().apply(forward.apply(points)) == pytest.approx(points)

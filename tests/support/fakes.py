@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -47,6 +48,16 @@ class FakeQueryParser:
         if isinstance(self.result, QueryParseError):
             raise self.result
         return self.result
+
+
+class FakeLabelMatcher:
+    def __init__(self, answers: dict[str, set[str]]) -> None:
+        self.answers = answers
+        self.calls: list[tuple[str, tuple[str, ...]]] = []
+
+    def matching_labels(self, category: str, labels: Sequence[str]) -> frozenset[str]:
+        self.calls.append((category, tuple(labels)))
+        return frozenset(self.answers.get(category, set()) & set(labels))
 
 
 class FakeGenerator:

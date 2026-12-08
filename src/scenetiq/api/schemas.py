@@ -87,8 +87,14 @@ class InstanceOut(BaseModel):
     name: str
 
 
+class ViewerIn(BaseModel):
+    position: tuple[float, float, float]
+    forward: tuple[float, float, float]
+
+
 class QueryIn(BaseModel):
     text: str = Field(max_length=500)
+    viewer: ViewerIn | None = None
 
 
 class AnchorOut(BaseModel):

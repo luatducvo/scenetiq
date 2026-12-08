@@ -214,16 +214,19 @@ export async function getInstances(cfg: BackendConfig, sceneId: string): Promise
   return (await request(cfg, `/scenes/${sceneId}/instances`)).json()
 }
 
+export type QueryViewer = Schemas['ViewerIn']
+
 export async function queryScene(
   cfg: BackendConfig,
   sceneId: string,
   text: string,
+  viewer?: QueryViewer,
 ): Promise<QueryResult> {
   return (
     await request(cfg, `/scenes/${sceneId}/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text } satisfies Schemas['QueryIn']),
+      body: JSON.stringify({ text, viewer } satisfies Schemas['QueryIn']),
     })
   ).json()
 }

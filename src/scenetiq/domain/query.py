@@ -20,6 +20,15 @@ class Relation(StrEnum):
     SMALLEST = "smallest"
     TALLEST = "tallest"
     LOWEST = "lowest"
+    LEFT_OF = "left_of"
+    RIGHT_OF = "right_of"
+    IN_FRONT_OF = "in_front_of"
+    BEHIND = "behind"
+    INSIDE = "inside"
+
+    @property
+    def needs_viewer(self) -> bool:
+        return self in (Relation.LEFT_OF, Relation.RIGHT_OF, Relation.IN_FRONT_OF, Relation.BEHIND)
 
     @property
     def anchor_count(self) -> int:
@@ -30,6 +39,13 @@ class Relation(StrEnum):
 
 MAX_QUERY_OBJECTS = 4
 MAX_CONSTRAINTS = 4
+MAX_CATEGORIES = 3
+
+
+@dataclass(frozen=True)
+class Viewer:
+    position: tuple[float, float, float]
+    forward: tuple[float, float, float]
 
 
 @dataclass(frozen=True)
@@ -37,6 +53,7 @@ class QueryObject:
     object_id: str
     phrase: str
     aspects: tuple[Aspect, ...] = ()
+    categories: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -153,3 +153,26 @@ def test_eval_query_refuses_a_kind_from_another_group() -> None:
     raw = {"query_id": "x", "text": "x", "group": "attribute", "kind": "on", "targets": []}
     with pytest.raises(ValueError, match="not a kind"):
         EvalQuery.from_json(raw)
+
+
+def test_eval_query_keeps_its_viewer_through_json() -> None:
+    viewer = ((1.0, 2.0, 1.5), (0.0, 1.0, 0.0))
+    query = EvalQuery(
+        "spatial:left:x",
+        "the box left of the chair",
+        QueryGroup.SPATIAL,
+        "left",
+        (10,),
+        viewer=viewer,
+    )
+    assert query.to_json()["viewer"] == {"position": [1.0, 2.0, 1.5], "forward": [0.0, 1.0, 0.0]}
+    assert EvalQuery.from_json(query.to_json()) == query
+
+
+def test_view_pose_is_the_camera_centre_and_optical_axis() -> None:
+    cam_to_world = np.eye(4)
+    cam_to_world[:3, :3] = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]]
+    cam_to_world[:3, 3] = [1.0, 2.0, 3.0]
+    position, forward = View(np.linalg.inv(cam_to_world)).pose()
+    assert position == pytest.approx((1.0, 2.0, 3.0))
+    assert forward == pytest.approx((0.0, 1.0, 0.0))

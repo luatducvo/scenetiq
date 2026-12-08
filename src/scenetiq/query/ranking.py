@@ -1,4 +1,3 @@
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -49,62 +48,6 @@ def standardize(values: Sequence[float]) -> list[float]:
     return ((array - array.mean()) / deviation).tolist()
 
 
-def _tokenize_label(text: str) -> set[str]:
-    tokens = set(re.findall(r"[a-z0-9]+", text.lower()))
-    stopwords = {
-        "a",
-        "an",
-        "the",
-        "of",
-        "in",
-        "on",
-        "at",
-        "to",
-        "for",
-        "with",
-        "and",
-        "or",
-        "is",
-        "it",
-        "this",
-        "that",
-        "thing",
-        "object",
-        "kind",
-        "type",
-        "some",
-    }
-    words = {w for w in tokens if w not in stopwords and len(w) > 1}
-    stems = set(words)
-    for w in words:
-        if w.endswith("es") and len(w) > 3:
-            stems.add(w[:-2])
-        elif w.endswith("s") and len(w) > 2:
-            stems.add(w[:-1])
-    return stems
-
-
-def is_semantic_match(
-    phrase: str,
-    instance: Instance,
-    caption_score: float,
-    aspects: Sequence[Aspect] = (),
-    min_confidence: float = 0.35,
-) -> bool:
-    words = _tokenize_label(phrase)
-    if not words:
-        return True
-    caption = instance.caption
-    named = _tokenize_label(caption.name).union(*(_tokenize_label(s) for s in caption.synonyms))
-    if words & named:
-        return True
-    for a in aspects or Aspect:
-        description = caption.description(a)
-        if description and words & _tokenize_label(description):
-            return True
-    return caption_score >= min_confidence
-
-
 def run_query(
     instances: list[Instance],
     image_query: FloatArray,
@@ -112,7 +55,7 @@ def run_query(
     top_k: int | None,
     score_ratio: float | None,
     aspects: Sequence[Aspect] = (),
-    phrase: str | None = None,
+    allowed: Mapping[int, float] | None = None,
 ) -> list[Match]:
     if not instances:
         return []
@@ -130,26 +73,23 @@ def run_query(
     image_z = standardize([image[i] for i in ids])
     caption_z = standardize([caption[i][0] for i in ids])
     fused = {i: (a + b) / 2 for i, a, b in zip(ids, image_z, caption_z, strict=True)}
-
-    order = sorted(ids, key=lambda i: (-fused[i], -image[i], i))
-
-    if phrase is not None:
-        by_id = {inst.instance_id: inst for inst in instances}
-        candidates = [
-            i for i in order if is_semantic_match(phrase, by_id[i], caption[i][0], aspects)
-        ]
-        if not candidates:
-            return []
-    else:
-        candidates = order
-
+    factors = dict.fromkeys(ids, 1.0) if allowed is None else allowed
+    candidates = [i for i in ids if i in factors]
+    if not candidates:
+        return []
+    floor = min(fused.values())
     best = max(fused[i] for i in candidates)
+    span = best - floor
+    score = {
+        i: (1.0 if span <= 1e-12 else (fused[i] - floor) / span) * factors[i] for i in candidates
+    }
+    order = sorted(candidates, key=lambda i: (-score[i], -image[i], i))
+    top = score[order[0]]
     matches = []
-    for i in candidates:
-        score = fused[i] / best if best > 1e-12 else 1.0
+    for i in order:
         if (top_k is not None and len(matches) == top_k) or (
-            score_ratio is not None and score < score_ratio
+            score_ratio is not None and score[i] < score_ratio * top
         ):
             break
-        matches.append(Match(i, score, image[i], *caption[i]))
+        matches.append(Match(i, score[i], image[i], *caption[i]))
     return matches

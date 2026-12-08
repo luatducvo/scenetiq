@@ -10,6 +10,7 @@ import {
   type BackendConfig,
   type InstanceInfo,
   type QueryResult,
+  type QueryViewer,
   type SceneSummary,
 } from '../api'
 import { heatmapGradient, highlightColors, namesColors } from '../highlight'
@@ -63,6 +64,13 @@ interface HoverMode {
 const HEATMAP_GRADIENT = heatmapGradient()
 
 const SUGGESTIONS = ['red chair', 'something to sit on', 'the lamp near the sofa']
+
+function viewerOf(camera: THREE.Camera | null): QueryViewer | undefined {
+  if (!camera) return undefined
+  const { x, y, z } = camera.getWorldPosition(new THREE.Vector3())
+  const forward = camera.getWorldDirection(new THREE.Vector3())
+  return { position: [x, y, z], forward: [forward.x, forward.y, forward.z] }
+}
 
 export function SceneViewer({ config, sceneId, onBack }: Props) {
   const viewerRef = useRef<HTMLDivElement>(null)
@@ -159,13 +167,14 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
   }
 
   const latestQuery = useRef(0)
+  const cameraRef = useRef<THREE.Camera | null>(null)
 
   async function runQuery(query: string) {
     const id = ++latestQuery.current
     setQuerying(true)
     setQueryError(null)
     try {
-      const answer = await queryScene(config, sceneId, query)
+      const answer = await queryScene(config, sceneId, query, viewerOf(cameraRef.current))
       if (id !== latestQuery.current) return
       setResult(answer)
     } catch (err) {
@@ -201,6 +210,7 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
           <PointCloudCanvas
             geometry={scene.geometry}
             pointScale={pointScale}
+            cameraRef={cameraRef}
             onPointHover={hoverable && ((hit) => setHovered(hit ? { hit, mode: hoverable } : null))}
           />
         </div>

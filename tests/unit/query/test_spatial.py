@@ -3,7 +3,7 @@ import itertools
 import numpy as np
 import pytest
 
-from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, Relation
+from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, Relation, Viewer
 from scenetiq.domain.scene import Aspect
 from scenetiq.query import spatial
 from scenetiq.query.ranking import Anchor, Match
@@ -13,21 +13,28 @@ from scenetiq.query.spatial import (
     UnsupportedRelationError,
     above,
     apply_candidate_margin,
+    behind,
     below,
     between,
     box_gap,
     far_from,
+    in_front_of,
+    inside,
     largest,
+    left_of,
     lowest,
     near,
+    nearest_to,
     on,
     ordering_score,
+    right_of,
     run_spatial_query,
     scene_extent,
     smallest,
     solve,
     tallest,
     under,
+    viewer_axes,
 )
 from tests.support.factories import make_instance
 
@@ -37,6 +44,7 @@ FLOOR_CUP = make_instance(3, (5.0, -0.2, 5.0), (5.2, 0.0, 5.2))
 FLOATING_CUP = make_instance(4, (0.9, -3.2, 0.9), (1.1, -3.0, 1.1))
 EXTENT = scene_extent([TABLE, CUP, FLOOR_CUP, FLOATING_CUP])
 FALLOFF = 0.1
+LOOKING_ALONG_Z = Viewer((0.0, -1.5, 0.0), (0.0, 0.3, 1.0))
 
 
 def test_scene_extent_is_the_diagonal_of_all_boxes() -> None:
@@ -108,7 +116,9 @@ def test_every_relation_scores_between_zero_and_one() -> None:
     extent = scene_extent(instances)
     for relation, score in RELATION_SCORES.items():
         for chosen in itertools.permutations(instances, 1 + relation.anchor_count):
-            context = RelationContext(chosen[0], chosen[1:], instances, extent, FALLOFF)
+            context = RelationContext(
+                chosen[0], chosen[1:], instances, extent, FALLOFF, LOOKING_ALONG_Z
+            )
             assert 0.0 <= score(context) <= 1.0, relation
 
 
@@ -164,14 +174,12 @@ def test_spatial_query_returns_the_match_with_its_anchors() -> None:
         "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
     matches = run_spatial_query(
-        [TABLE, CUP, FLOOR_CUP],
-        cup_on_table(),
-        lambda wanted, _: rankings[wanted.phrase],
+        [TABLE, CUP, FLOOR_CUP], cup_on_table(), {"a": rankings["cup"], "b": rankings["table"]}
     )
     assert matches is not None
     (match,) = matches
     assert match.instance_id == CUP.instance_id
-    assert match.score == pytest.approx(1.0)
+    assert match.score == pytest.approx(0.9)
     assert match.image_score == 0.88
     assert match.anchors == (Anchor(TABLE.instance_id, "table"),)
 
@@ -183,7 +191,7 @@ def test_spatial_query_without_any_assignment() -> None:
         constraints=(Constraint(Relation.NEAR, "a", ("b",)),),
     )
     only_cup = [Match(CUP.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)]
-    assert run_spatial_query([CUP], parsed, lambda _, __: only_cup) is None
+    assert run_spatial_query([CUP], parsed, {"a": only_cup, "b": only_cup}) is None
 
 
 def test_spatial_query_keeps_every_target_that_fits_the_relations() -> None:
@@ -191,21 +199,11 @@ def test_spatial_query_keeps_every_target_that_fits_the_relations() -> None:
         make_instance(10 + i, (0.2 * i, -1.2, 0.5), (0.2 * i + 0.1, -1.0, 0.6)) for i in range(8)
     ]
     rankings = {
-        "cup": [
-            Match(c.instance_id, 1.0 - 0.1 * i, 0.9 - 0.1 * i, 0.0, Aspect.IDENTITY)
-            for i, c in enumerate(cups)
-        ],
-        "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
+        "a": [Match(c.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY) for c in cups],
+        "b": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
-    asked: dict[str, int | None] = {}
-
-    def rank(wanted: QueryObject, depth: int | None) -> list[Match]:
-        asked[wanted.phrase] = depth
-        return rankings[wanted.phrase]
-
-    matches = run_spatial_query([TABLE, *cups], cup_on_table(), rank)
+    matches = run_spatial_query([TABLE, *cups], cup_on_table(), rankings)
     assert matches is not None
-    assert asked["cup"] is None
     assert sorted(m.instance_id for m in matches) == [c.instance_id for c in cups]
 
 
@@ -218,7 +216,9 @@ def test_spatial_query_drops_targets_far_below_the_best_relation_score() -> None
         "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
     matches = run_spatial_query(
-        [TABLE, CUP, FLOATING_CUP], cup_on_table(), lambda wanted, _: rankings[wanted.phrase]
+        [TABLE, CUP, FLOATING_CUP],
+        cup_on_table(),
+        {"a": rankings["cup"], "b": rankings["table"]},
     )
     assert matches is not None
     assert [m.instance_id for m in matches] == [CUP.instance_id]
@@ -231,7 +231,109 @@ def test_spatial_query_where_no_target_fits_the_relations() -> None:
     }
     assert (
         run_spatial_query(
-            [TABLE, FLOOR_CUP], cup_on_table(), lambda wanted, _: rankings[wanted.phrase]
+            [TABLE, FLOOR_CUP], cup_on_table(), {"a": rankings["cup"], "b": rankings["table"]}
         )
         is None
     )
+
+
+def test_ordering_by_size_prefers_point_counts() -> None:
+    small_box = make_instance(1, (0.0, -1.0, 0.0), (1.0, 0.0, 1.0))
+    big_box = make_instance(2, (0.0, -3.0, 0.0), (2.0, -1.0, 2.0))
+    small_box.point_count, big_box.point_count = 500, 100
+    assert largest(small_box, [small_box, big_box]) == 1.0
+    assert smallest(big_box, [small_box, big_box]) == 1.0
+
+
+def test_nearest_breaks_box_gap_ties_by_centre_distance() -> None:
+    anchor = make_instance(1, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+    close = make_instance(2, (1.0, 0.0, 0.0), (1.2, 1.0, 1.0))
+    wide = make_instance(3, (1.0, 0.0, 0.0), (3.0, 1.0, 1.0))
+    assert box_gap(close, anchor) == box_gap(wide, anchor) == 0.0
+    assert nearest_to(close, anchor, [close, wide]) == 1.0
+    assert nearest_to(wide, anchor, [close, wide]) == 0.0
+
+
+def test_inside_is_the_share_of_the_subject_in_the_anchor() -> None:
+    shelf = make_instance(1, (0.0, 0.0, 0.0), (2.0, 2.0, 2.0))
+    book = make_instance(2, (0.5, 0.5, 0.5), (1.0, 1.0, 1.0))
+    half = make_instance(3, (1.5, 0.5, 0.5), (2.5, 1.0, 1.0))
+    away = make_instance(4, (5.0, 5.0, 5.0), (6.0, 6.0, 6.0))
+    assert inside(book, shelf) == pytest.approx(1.0)
+    assert inside(half, shelf) == pytest.approx(0.5)
+    assert inside(away, shelf) == 0.0
+    assert inside(shelf, book) == pytest.approx(0.125 / 8.0)
+
+
+def test_viewer_axes_are_level_and_follow_the_camera() -> None:
+    axes = viewer_axes(LOOKING_ALONG_Z)
+    assert axes is not None
+    right, ahead = axes
+    assert right == pytest.approx([1.0, 0.0, 0.0])
+    assert ahead == pytest.approx([0.0, 0.0, 1.0])
+    assert viewer_axes(Viewer((0.0, 0.0, 0.0), (0.0, -1.0, 0.0))) is None
+
+
+ANCHOR = make_instance(1, (0.0, -1.0, 4.0), (1.0, 0.0, 5.0))
+TO_THE_RIGHT = make_instance(2, (1.0, -1.0, 4.0), (2.0, 0.0, 5.0))
+IN_FRONT = make_instance(3, (0.0, -1.0, 3.0), (1.0, 0.0, 4.0))
+DIRECTION_EXTENT = scene_extent([ANCHOR, TO_THE_RIGHT, IN_FRONT])
+
+
+def test_left_and_right_as_the_viewer_sees_them() -> None:
+    args = (LOOKING_ALONG_Z, DIRECTION_EXTENT, FALLOFF)
+    assert right_of(TO_THE_RIGHT, ANCHOR, *args) > 0.5
+    assert left_of(TO_THE_RIGHT, ANCHOR, *args) == 0.0
+    assert left_of(ANCHOR, TO_THE_RIGHT, *args) > 0.5
+    assert right_of(IN_FRONT, ANCHOR, *args) == 0.0
+    turned = Viewer((0.0, -1.5, 9.0), (0.0, 0.0, -1.0))
+    assert left_of(TO_THE_RIGHT, ANCHOR, turned, DIRECTION_EXTENT, FALLOFF) > 0.5
+
+
+def test_in_front_of_is_closer_to_the_viewer() -> None:
+    args = (LOOKING_ALONG_Z, DIRECTION_EXTENT, FALLOFF)
+    assert in_front_of(IN_FRONT, ANCHOR, *args) > 0.5
+    assert behind(IN_FRONT, ANCHOR, *args) == 0.0
+    assert behind(ANCHOR, IN_FRONT, *args) > 0.5
+    assert in_front_of(TO_THE_RIGHT, ANCHOR, *args) == 0.0
+
+
+def test_viewer_relations_score_zero_without_a_viewer() -> None:
+    assert right_of(TO_THE_RIGHT, ANCHOR, None, DIRECTION_EXTENT, FALLOFF) == 0.0
+
+
+def test_solve_weighs_assignments_by_phrase_scores() -> None:
+    cup = make_instance(1, (1.0, 0.0, 0.0), (1.2, 0.2, 0.2))
+    shelf = make_instance(2, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+    desk = make_instance(3, (1.2, 0.0, 0.0), (2.0, 1.0, 1.0))
+    near_it = Constraint(Relation.NEAR, "a", ("b",))
+    (best,) = solve(
+        {"a": [cup], "b": [shelf, desk]},
+        [near_it],
+        "a",
+        EXTENT,
+        FALLOFF,
+        {"b": {shelf.instance_id: 0.2, desk.instance_id: 1.0}},
+    )
+    assert best.instances["b"] is desk
+    assert best.score == pytest.approx(1.0)
+
+
+def test_spatial_query_returns_nothing_when_an_object_has_no_candidate() -> None:
+    rankings = {"a": [Match(CUP.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)], "b": []}
+    assert run_spatial_query([TABLE, CUP], cup_on_table(), rankings) == []
+
+
+def test_spatial_query_cuts_unnamed_targets_by_phrase_score() -> None:
+    cups = [
+        make_instance(10 + i, (0.2 * i, -1.2, 0.5), (0.2 * i + 0.1, -1.0, 0.6)) for i in range(3)
+    ]
+    ranked = [
+        Match(c.instance_id, score, 0.9, 0.0, Aspect.IDENTITY)
+        for c, score in zip(cups, (1.0, 0.6, 0.3), strict=True)
+    ]
+    table = [Match(TABLE.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)]
+    matches = run_spatial_query([TABLE, *cups], cup_on_table(), {"a": ranked, "b": table})
+    assert matches is not None
+    assert [m.instance_id for m in matches] == [10, 11]
+    assert [m.score for m in matches] == pytest.approx([1.0, 0.6])

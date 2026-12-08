@@ -22,6 +22,10 @@ class Similarity:
         p = np.asarray(points, dtype=np.float64)
         return self.scale * p @ self.rotation.T + self.translation
 
+    def inverse(self) -> Similarity:
+        rotation = self.rotation.T
+        return Similarity(1.0 / self.scale, rotation, -(rotation @ self.translation) / self.scale)
+
     def then(self, other: Similarity) -> Similarity:
         return Similarity(
             scale=other.scale * self.scale,

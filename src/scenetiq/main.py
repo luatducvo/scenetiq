@@ -21,6 +21,7 @@ def build_models() -> Models:
     from scenetiq.pipeline.stages.alignment import GeoCalibUpEstimator
     from scenetiq.pipeline.stages.masking import SAM2Masker
     from scenetiq.pipeline.stages.reconstructing import DA3Reconstructor
+    from scenetiq.query.labels import VLMLabelMatcher
     from scenetiq.query.parser import VLMQueryParser
 
     siglip = SigLIP2()
@@ -29,7 +30,7 @@ def build_models() -> Models:
     pipeline = ModelPipeline(
         DA3Reconstructor(), SAM2Masker(), GeoCalibUpEstimator(), siglip, qwen_vl, embedder
     )
-    return Models(pipeline, siglip, embedder, VLMQueryParser(qwen_vl))
+    return Models(pipeline, siglip, embedder, VLMQueryParser(qwen_vl), VLMLabelMatcher(qwen_vl))
 
 
 def create_app(settings: Settings, models: Models) -> FastAPI:

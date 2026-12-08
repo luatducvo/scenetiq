@@ -89,14 +89,21 @@ def manual_queries(path: Path | None, scene: str, kept: set[int]) -> list[EvalQu
     raw = json.loads(path.read_text(encoding="utf-8")).get(scene, [])
     queries = []
     for index, item in enumerate(raw):
+        targets = [t for t in item["targets"] if t in kept]
         missing = sorted(set(item["targets"]) - kept)
+        if missing and not targets:
+            print(f"{scene}: skipped manual query {item['text']!r}: {missing} not kept")
+            continue
         if missing:
-            raise SystemExit(
-                f"{scene}: manual query {item['text']!r} names unkept objects {missing}"
-            )
+            print(f"{scene}: manual query {item['text']!r} drops unkept targets {missing}")
         queries.append(
             EvalQuery.from_json(
-                {**item, "query_id": f"manual:{index}:{item['text']}", "manual": True}
+                {
+                    **item,
+                    "targets": targets,
+                    "query_id": f"manual:{index}:{item['text']}",
+                    "manual": True,
+                }
             )
         )
     return queries

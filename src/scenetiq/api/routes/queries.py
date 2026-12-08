@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from scenetiq.api.dependencies import ModelsDep, StoreDep, ready_reconstruction_dir
 from scenetiq.api.schemas import AnchorOut, MatchOut, QueryIn, QueryOut
+from scenetiq.domain.query import Viewer
 from scenetiq.query.answer import answer_query
 from scenetiq.query.ranking import MissingEmbeddingsError
 from scenetiq.storage.artifacts import load_instances
@@ -22,6 +23,8 @@ def query_scene(store: StoreDep, models: ModelsDep, scene_id: str, body: QueryIn
             models.text_encoder,
             models.caption_encoder,
             models.query_parser,
+            models.label_matcher,
+            None if body.viewer is None else Viewer(body.viewer.position, body.viewer.forward),
         )
     except MissingEmbeddingsError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc

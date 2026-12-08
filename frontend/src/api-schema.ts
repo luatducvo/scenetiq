@@ -357,6 +357,7 @@ export interface components {
         QueryIn: {
             /** Text */
             text: string;
+            viewer?: components["schemas"]["ViewerIn"] | null;
         };
         /** QueryOut */
         QueryOut: {
@@ -424,6 +425,21 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ViewerIn */
+        ViewerIn: {
+            /** Position */
+            position: [
+                number,
+                number,
+                number
+            ];
+            /** Forward */
+            forward: [
+                number,
+                number,
+                number
+            ];
         };
     };
     responses: never;

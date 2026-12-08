@@ -1,0 +1,1286 @@
+{
+ "0d2ee665be": [
+  {
+   "text": "Find the bed",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    42,
+    43
+   ],
+   "class_names": [
+    "bed",
+    "mattress"
+   ]
+  },
+  {
+   "text": "tìm cái lò vi sóng",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    76
+   ],
+   "class_names": [
+    "microwave"
+   ]
+  },
+  {
+   "text": "Find the pressure cooker",
+   "group": "semantic",
+   "kind": "synonym",
+   "targets": [
+    67
+   ],
+   "class_names": [
+    "instant pot"
+   ]
+  },
+  {
+   "text": "Find the kettle",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    64
+   ],
+   "class_names": [
+    "kettle"
+   ]
+  },
+  {
+   "text": "Find the toaster",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    70
+   ],
+   "class_names": [
+    "toaster"
+   ]
+  },
+  {
+   "text": "tìm cái thớt",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    19
+   ],
+   "class_names": [
+    "cutting board"
+   ]
+  },
+  {
+   "text": "Find the monitor",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    26
+   ],
+   "class_names": [
+    "monitor"
+   ]
+  },
+  {
+   "text": "Find the keyboard",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    36
+   ],
+   "class_names": [
+    "keyboard"
+   ]
+  },
+  {
+   "text": "Find the laptop",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    44
+   ],
+   "class_names": [
+    "laptop"
+   ]
+  },
+  {
+   "text": "Find the office chair",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    29
+   ],
+   "class_names": [
+    "office chair"
+   ]
+  },
+  {
+   "text": "tìm cái ghế",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    29,
+    35
+   ],
+   "class_names": [
+    "office chair",
+    "chair"
+   ]
+  },
+  {
+   "text": "Find the backpacks",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    32,
+    33
+   ],
+   "class_names": [
+    "backpack"
+   ]
+  },
+  {
+   "text": "Find the pillows",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    34,
+    38,
+    39
+   ],
+   "class_names": [
+    "pillow"
+   ]
+  },
+  {
+   "text": "tìm cái tủ đầu giường",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    31
+   ],
+   "class_names": [
+    "nightstand"
+   ]
+  },
+  {
+   "text": "tìm thùng rác",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    45
+   ],
+   "class_names": [
+    "trash can"
+   ]
+  },
+  {
+   "text": "Find the bookshelf",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    46
+   ],
+   "class_names": [
+    "book shelf"
+   ]
+  },
+  {
+   "text": "Find the jackets",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    8,
+    24
+   ],
+   "class_names": [
+    "jacket"
+   ]
+  },
+  {
+   "text": "tìm cái chăn",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    40,
+    41
+   ],
+   "class_names": [
+    "blanket"
+   ]
+  },
+  {
+   "text": "Find the towels",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    61,
+    62
+   ],
+   "class_names": [
+    "towel"
+   ]
+  },
+  {
+   "text": "Find the frying pans",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    72,
+    73
+   ],
+   "class_names": [
+    "pan"
+   ]
+  },
+  {
+   "text": "Find the windows",
+   "group": "semantic",
+   "kind": "name",
+   "targets": [
+    79,
+    80
+   ],
+   "class_names": [
+    "window"
+   ]
+  },
+  {
+   "text": "Find the TV",
+   "group": "semantic",
+   "kind": "absent",
+   "targets": [],
+   "class_names": [
+    "tv"
+   ]
+  },
+  {
+   "text": "Find the sofa",
+   "group": "semantic",
+   "kind": "absent",
+   "targets": [],
+   "class_names": [
+    "sofa"
+   ]
+  },
+  {
+   "text": "tìm cái bồn cầu",
+   "group": "semantic",
+   "kind": "absent",
+   "targets": [],
+   "class_names": [
+    "toilet"
+   ]
+  },
+  {
+   "text": "Find the bicycle",
+   "group": "semantic",
+   "kind": "absent",
+   "targets": [],
+   "class_names": [
+    "bicycle"
+   ]
+  },
+  {
+   "text": "the red blanket",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    41
+   ],
+   "class_names": [
+    "blanket"
+   ]
+  },
+  {
+   "text": "the gray blanket",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    40
+   ],
+   "class_names": [
+    "blanket"
+   ]
+  },
+  {
+   "text": "the black backpack",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    32
+   ],
+   "class_names": [
+    "backpack"
+   ]
+  },
+  {
+   "text": "the blue backpack",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    33
+   ],
+   "class_names": [
+    "backpack"
+   ]
+  },
+  {
+   "text": "the black jacket",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    8
+   ],
+   "class_names": [
+    "jacket"
+   ]
+  },
+  {
+   "text": "cái áo khoác màu nâu",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    24
+   ],
+   "class_names": [
+    "jacket"
+   ]
+  },
+  {
+   "text": "the white towel",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    62
+   ],
+   "class_names": [
+    "towel"
+   ]
+  },
+  {
+   "text": "the gray towel",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    61
+   ],
+   "class_names": [
+    "towel"
+   ]
+  },
+  {
+   "text": "the white chair",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    35
+   ],
+   "class_names": [
+    "chair"
+   ]
+  },
+  {
+   "text": "cái ghế màu đen",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    29
+   ],
+   "class_names": [
+    "office chair"
+   ]
+  },
+  {
+   "text": "the black metal shelf",
+   "group": "attribute",
+   "kind": "material",
+   "targets": [
+    63
+   ],
+   "class_names": [
+    "shelf"
+   ]
+  },
+  {
+   "text": "the white cup",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    12
+   ],
+   "class_names": [
+    "cup"
+   ]
+  },
+  {
+   "text": "the yellow bottle",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    17
+   ],
+   "class_names": [
+    "bottle"
+   ]
+  },
+  {
+   "text": "the red book",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    65
+   ],
+   "class_names": [
+    "book"
+   ]
+  },
+  {
+   "text": "cuốn sách màu xanh lá",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    88
+   ],
+   "class_names": [
+    "book"
+   ]
+  },
+  {
+   "text": "the black pillow",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    38
+   ],
+   "class_names": [
+    "pillow"
+   ]
+  },
+  {
+   "text": "the dark blue clothes",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    82
+   ],
+   "class_names": [
+    "clothes"
+   ]
+  },
+  {
+   "text": "the brown clothes",
+   "group": "attribute",
+   "kind": "color",
+   "targets": [
+    83
+   ],
+   "class_names": [
+    "clothes"
+   ]
+  },
+  {
+   "text": "the wooden cutting board",
+   "group": "attribute",
+   "kind": "material",
+   "targets": [
+    19
+   ],
+   "class_names": [
+    "cutting board"
+   ]
+  },
+  {
+   "text": "cái bàn gỗ",
+   "group": "attribute",
+   "kind": "material",
+   "targets": [
+    28
+   ],
+   "class_names": [
+    "table"
+   ]
+  },
+  {
+   "text": "the kitchen cabinet above the kitchen counter",
+   "group": "spatial",
+   "kind": "above",
+   "targets": [
+    20
+   ],
+   "class_names": [
+    "kitchen cabinet"
+   ]
+  },
+  {
+   "text": "cái tủ bếp bên dưới quầy bếp",
+   "group": "spatial",
+   "kind": "below",
+   "targets": [
+    22
+   ],
+   "class_names": [
+    "kitchen cabinet"
+   ]
+  },
+  {
+   "text": "the microwave above the kitchen counter",
+   "group": "spatial",
+   "kind": "above",
+   "targets": [
+    76
+   ],
+   "class_names": [
+    "microwave"
+   ]
+  },
+  {
+   "text": "the pillows on the bed",
+   "group": "spatial",
+   "kind": "on",
+   "targets": [
+    38,
+    39
+   ],
+   "class_names": [
+    "pillow"
+   ]
+  },
+  {
+   "text": "the pans below the toaster",
+   "group": "spatial",
+   "kind": "below",
+   "targets": [
+    72,
+    73
+   ],
+   "class_names": [
+    "pan"
+   ]
+  },
+  {
+   "text": "the laundry hamper on the cabinet",
+   "group": "spatial",
+   "kind": "on",
+   "targets": [
+    6
+   ],
+   "class_names": [
+    "laundry hamper"
+   ]
+  },
+  {
+   "text": "the towels above the kettle",
+   "group": "spatial",
+   "kind": "above",
+   "targets": [
+    61,
+    62
+   ],
+   "class_names": [
+    "towel"
+   ]
+  },
+  {
+   "text": "the paper to the right of the keyboard",
+   "group": "spatial",
+   "kind": "right",
+   "targets": [
+    50
+   ],
+   "class_names": [
+    "paper"
+   ],
+   "viewer": {
+    "position": [
+     1.2,
+     3.2,
+     1.2
+    ],
+    "forward": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "text": "tờ giấy bên trái bàn phím",
+   "group": "spatial",
+   "kind": "left",
+   "targets": [
+    54
+   ],
+   "class_names": [
+    "paper"
+   ],
+   "viewer": {
+    "position": [
+     1.2,
+     3.2,
+     1.2
+    ],
+    "forward": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the bottle to the left of the monitor",
+   "group": "spatial",
+   "kind": "left",
+   "targets": [
+    53
+   ],
+   "class_names": [
+    "bottle"
+   ],
+   "viewer": {
+    "position": [
+     1.2,
+     3.2,
+     1.2
+    ],
+    "forward": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the backpack to the left of the chair",
+   "group": "spatial",
+   "kind": "left",
+   "targets": [
+    32
+   ],
+   "class_names": [
+    "backpack"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the backpack to the right of the chair",
+   "group": "spatial",
+   "kind": "right",
+   "targets": [
+    33
+   ],
+   "class_names": [
+    "backpack"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the box to the right of the bag",
+   "group": "spatial",
+   "kind": "right",
+   "targets": [
+    3
+   ],
+   "class_names": [
+    "box"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the box near the door",
+   "group": "spatial",
+   "kind": "near",
+   "targets": [
+    1
+   ],
+   "class_names": [
+    "box"
+   ]
+  },
+  {
+   "text": "the pillow near the window",
+   "group": "spatial",
+   "kind": "near",
+   "targets": [
+    34
+   ],
+   "class_names": [
+    "pillow"
+   ]
+  },
+  {
+   "text": "cái cốc gần lò vi sóng",
+   "group": "spatial",
+   "kind": "near",
+   "targets": [
+    12,
+    13
+   ],
+   "class_names": [
+    "cup"
+   ]
+  },
+  {
+   "text": "the jacket near the door",
+   "group": "spatial",
+   "kind": "near",
+   "targets": [
+    8
+   ],
+   "class_names": [
+    "jacket"
+   ]
+  },
+  {
+   "text": "the shelf far from the bed",
+   "group": "spatial",
+   "kind": "far_from",
+   "targets": [
+    46
+   ],
+   "class_names": [
+    "book shelf"
+   ]
+  },
+  {
+   "text": "the towel near the kettle",
+   "group": "spatial",
+   "kind": "near",
+   "targets": [
+    61
+   ],
+   "class_names": [
+    "towel"
+   ]
+  },
+  {
+   "text": "the box in front of the bag",
+   "group": "spatial",
+   "kind": "in_front_of",
+   "targets": [
+    1
+   ],
+   "class_names": [
+    "box"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the box behind the bag",
+   "group": "spatial",
+   "kind": "behind",
+   "targets": [
+    2
+   ],
+   "class_names": [
+    "box"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "cái ghế phía trước cái bàn làm việc",
+   "group": "spatial",
+   "kind": "in_front_of",
+   "targets": [
+    29
+   ],
+   "class_names": [
+    "office chair"
+   ],
+   "viewer": {
+    "position": [
+     1.2,
+     3.2,
+     1.2
+    ],
+    "forward": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the pillow in front of the bed",
+   "group": "spatial",
+   "kind": "in_front_of",
+   "targets": [
+    34
+   ],
+   "class_names": [
+    "pillow"
+   ],
+   "viewer": {
+    "position": [
+     1.5,
+     3,
+     1.6
+    ],
+    "forward": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the backpack behind the chair",
+   "group": "spatial",
+   "kind": "behind",
+   "targets": [
+    32
+   ],
+   "class_names": [
+    "backpack"
+   ],
+   "viewer": {
+    "position": [
+     1.5,
+     3,
+     1.6
+    ],
+    "forward": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "text": "thùng rác phía sau cái tủ",
+   "group": "spatial",
+   "kind": "behind",
+   "targets": [
+    45
+   ],
+   "class_names": [
+    "trash can"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the boxes inside the bookshelf",
+   "group": "spatial",
+   "kind": "inside",
+   "targets": [
+    85,
+    86,
+    87,
+    89,
+    90
+   ],
+   "class_names": [
+    "box"
+   ]
+  },
+  {
+   "text": "the book inside the bookshelf",
+   "group": "spatial",
+   "kind": "inside",
+   "targets": [
+    88
+   ],
+   "class_names": [
+    "book"
+   ]
+  },
+  {
+   "text": "the box on top of the bookshelf",
+   "group": "spatial",
+   "kind": "on_top_of",
+   "targets": [
+    77
+   ],
+   "class_names": [
+    "box"
+   ]
+  },
+  {
+   "text": "quần áo trên nóc cái tủ",
+   "group": "spatial",
+   "kind": "on_top_of",
+   "targets": [
+    82,
+    83
+   ],
+   "class_names": [
+    "clothes"
+   ]
+  },
+  {
+   "text": "the instant pot on top of the shelf",
+   "group": "spatial",
+   "kind": "on_top_of",
+   "targets": [
+    67
+   ],
+   "class_names": [
+    "instant pot"
+   ]
+  },
+  {
+   "text": "the chair between the desk and the bed",
+   "group": "spatial",
+   "kind": "between",
+   "targets": [
+    29
+   ],
+   "class_names": [
+    "office chair"
+   ]
+  },
+  {
+   "text": "the chair between the bed and the window",
+   "group": "spatial",
+   "kind": "between",
+   "targets": [
+    35
+   ],
+   "class_names": [
+    "chair"
+   ]
+  },
+  {
+   "text": "cái gối giữa cửa sổ và ba lô",
+   "group": "spatial",
+   "kind": "between",
+   "targets": [
+    34
+   ],
+   "class_names": [
+    "pillow"
+   ]
+  },
+  {
+   "text": "the cup between the water filter and the kettle",
+   "group": "spatial",
+   "kind": "between",
+   "targets": [
+    12
+   ],
+   "class_names": [
+    "cup"
+   ]
+  },
+  {
+   "text": "the box between the bookshelf and the cabinet",
+   "group": "spatial",
+   "kind": "between",
+   "targets": [
+    85
+   ],
+   "class_names": [
+    "box"
+   ]
+  },
+  {
+   "text": "the red blanket on the bed",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    41
+   ],
+   "class_names": [
+    "blanket"
+   ]
+  },
+  {
+   "text": "the gray pillow on the chair",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    34
+   ],
+   "class_names": [
+    "pillow"
+   ]
+  },
+  {
+   "text": "the black pillow on the bed near the window",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    38
+   ],
+   "class_names": [
+    "pillow"
+   ]
+  },
+  {
+   "text": "the black backpack next to the nightstand",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    32
+   ],
+   "class_names": [
+    "backpack"
+   ]
+  },
+  {
+   "text": "the white towel above the kettle",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    62
+   ],
+   "class_names": [
+    "towel"
+   ]
+  },
+  {
+   "text": "the black jacket near the door",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    8
+   ],
+   "class_names": [
+    "jacket"
+   ]
+  },
+  {
+   "text": "the brown clothes on top of the cabinet",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    83
+   ],
+   "class_names": [
+    "clothes"
+   ]
+  },
+  {
+   "text": "the white cup near the microwave",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    12
+   ],
+   "class_names": [
+    "cup"
+   ]
+  },
+  {
+   "text": "the yellow bottle on the kitchen counter",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    17
+   ],
+   "class_names": [
+    "bottle"
+   ]
+  },
+  {
+   "text": "the white chair behind the office chair",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    35
+   ],
+   "class_names": [
+    "chair"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "the red book on the shelf near the bed",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    65
+   ],
+   "class_names": [
+    "book"
+   ]
+  },
+  {
+   "text": "cuốn sách màu xanh lá trong kệ sách",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    88
+   ],
+   "class_names": [
+    "book"
+   ]
+  },
+  {
+   "text": "the black metal shelf near the bed",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    63
+   ],
+   "class_names": [
+    "shelf"
+   ]
+  },
+  {
+   "text": "the black pans below the toaster",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    72,
+    73
+   ],
+   "class_names": [
+    "pan"
+   ]
+  },
+  {
+   "text": "the black monitor between the desk lamp and the laptop",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    26
+   ],
+   "class_names": [
+    "monitor"
+   ]
+  },
+  {
+   "text": "cái chăn màu xám trên giường",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    40
+   ],
+   "class_names": [
+    "blanket"
+   ]
+  },
+  {
+   "text": "the light gray chair near the window",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    35
+   ],
+   "class_names": [
+    "chair"
+   ]
+  },
+  {
+   "text": "the brown box in front of the bag near the door",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    1
+   ],
+   "class_names": [
+    "box"
+   ],
+   "viewer": {
+    "position": [
+     6.2,
+     2.4,
+     1.6
+    ],
+    "forward": [
+     -1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "text": "cái áo khoác nâu phía trên cái túi",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    24
+   ],
+   "class_names": [
+    "jacket"
+   ]
+  },
+  {
+   "text": "the gray box next to the trash can",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    86
+   ],
+   "class_names": [
+    "box"
+   ]
+  }
+ ]
+}

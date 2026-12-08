@@ -9,10 +9,19 @@ import numpy as np
 from PIL import Image
 
 from scenetiq.api.dependencies import Models
-from scenetiq.domain.query import ParsedQuery, QueryParseError
+from scenetiq.domain.query import Viewer
 from scenetiq.domain.scene import Camera, Capture, Stage, View
+from scenetiq.evaluation.alignment import Similarity, umeyama
+from scenetiq.evaluation.query_set import EvalQuery
+from scenetiq.evaluation.replay import (
+    NoParser,
+    Recording,
+    answer_json,
+    scene_viewer,
+    viewer_to_json,
+)
 from scenetiq.pipeline.view_data import ViewData
-from scenetiq.query.answer import Answer, answer_query
+from scenetiq.query.answer import answer_query
 from scenetiq.storage.artifacts import save_reconstruction
 
 GT_WIDTH = 640
@@ -105,29 +114,14 @@ class GroundTruthReconstructor:
         )
 
 
-class NoParser:
-    def parse(self, text: str) -> ParsedQuery:
-        raise QueryParseError("parser disabled for the ablation")
+def scene_to_truth(cameras: list[Camera], truth_poses: list) -> Similarity:
+    estimated = np.stack([c.cam_to_world[:3, 3] for c in cameras]).astype(np.float64)
+    reference = np.stack([np.asarray(p, dtype=np.float64)[:3, 3] for p in truth_poses])
+    return umeyama(estimated, reference)
 
 
-def answer_json(answer: Answer, seconds: float) -> dict:
-    return {
-        "matches": [
-            {
-                "instance_id": m.instance_id,
-                "score": m.score,
-                "image_score": m.image_score,
-                "caption_score": m.caption_score,
-                "anchors": [a.instance_id for a in m.anchors],
-            }
-            for m in answer.matches
-        ],
-        "relations_applied": answer.relations_applied,
-        "relations_stated": answer.relations_stated,
-        "unsupported": list(answer.unsupported),
-        "parse_failed": answer.parse_failed,
-        "seconds": seconds,
-    }
+def query_viewer(query: EvalQuery, to_truth: Similarity) -> Viewer | None:
+    return None if query.viewer is None else scene_viewer(query.viewer, to_truth)
 
 
 def run_scene(scene: str, args: argparse.Namespace, models: Models) -> None:
@@ -161,37 +155,47 @@ def run_scene(scene: str, args: argparse.Namespace, models: Models) -> None:
         frames=np.asarray(cameras["frames"]),
     )
 
-    queries = json.loads((source / "queries.json").read_text())
+    queries = [EvalQuery.from_json(q) for q in json.loads((source / "queries.json").read_text())]
+    to_truth = scene_to_truth(reconstruction.cameras, cameras["cam_to_world"])
+    recording = Recording()
+    text_encoder, caption_encoder, parser, matcher = recording.recorders(
+        models.text_encoder, models.caption_encoder, models.query_parser, models.label_matcher
+    )
     instances = reconstruction.instances
     answers = []
+    replayed = []
     image_vectors, caption_vectors = [], []
     query_seconds = []
     for query in queries:
-        text = query["text"]
-        tick = time.monotonic()
-        full = answer_query(
-            text, instances, models.text_encoder, models.caption_encoder, models.query_parser
+        text = query.text
+        viewer = query_viewer(query, to_truth)
+        replayed.append(
+            {"query_id": query.query_id, "text": text, "viewer": viewer_to_json(viewer)}
         )
+        tick = time.monotonic()
+        full = answer_query(text, instances, text_encoder, caption_encoder, parser, matcher, viewer)
         full_seconds = time.monotonic() - tick
         query_seconds.append(full_seconds)
         tick = time.monotonic()
-        plain = answer_query(
-            text, instances, models.text_encoder, models.caption_encoder, NoParser()
-        )
+        plain = answer_query(text, instances, text_encoder, caption_encoder, NoParser(), matcher)
         plain_seconds = time.monotonic() - tick
         image_vectors.append(models.text_encoder.encode(text))
         caption_vectors.append(models.caption_encoder.encode_query(text))
         answers.append(
             {
-                "query_id": query["query_id"],
+                "query_id": query.query_id,
                 "system": answer_json(full, full_seconds),
                 "no_parser": answer_json(plain, plain_seconds),
             }
         )
     (target / "answers.json").write_text(json.dumps(answers))
+    (target / "replay.json").write_text(
+        json.dumps({"recording": recording.to_json(), "queries": replayed}, ensure_ascii=False)
+    )
+    np.savez(target / "replay_embeddings.npz", **recording.arrays())
     np.savez(
         target / "query_embeddings.npz",
-        query_ids=np.asarray([q["query_id"] for q in queries]),
+        query_ids=np.asarray([q.query_id for q in queries]),
         image=np.stack(image_vectors) if image_vectors else np.zeros((0, 0)),
         caption=np.stack(caption_vectors) if caption_vectors else np.zeros((0, 0)),
     )

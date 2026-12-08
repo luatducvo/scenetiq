@@ -4,9 +4,7 @@ import pytest
 from scenetiq.domain.scene import Aspect, Caption
 from scenetiq.query.ranking import (
     MissingEmbeddingsError,
-    _tokenize_label,
     best_description,
-    is_semantic_match,
     run_query,
     standardize,
 )
@@ -49,40 +47,6 @@ def test_best_description_falls_back_to_every_aspect() -> None:
         best_description({}, Y)
 
 
-def test_tokenize_label_drops_stopwords_and_adds_stems() -> None:
-    assert _tokenize_label("The red chairs and a boxes") == {
-        "red",
-        "chairs",
-        "chair",
-        "boxes",
-        "box",
-    }
-
-
-def test_semantic_match_by_name_and_synonyms() -> None:
-    chair = make_instance(1, caption=Caption("office chair", synonyms=("desk seat",)))
-    assert is_semantic_match("chairs", chair, 0.0)
-    assert is_semantic_match("seat", chair, 0.0)
-    assert not is_semantic_match("table", chair, 0.0)
-
-
-def test_semantic_match_by_description_of_the_asked_aspects() -> None:
-    lamp = make_instance(1, caption=Caption("lamp", material="Made of brass."))
-    assert is_semantic_match("brass", lamp, 0.0)
-    assert not is_semantic_match("brass", lamp, 0.0, aspects=(Aspect.USE,))
-    assert is_semantic_match("brass", lamp, 0.5, aspects=(Aspect.USE,))
-
-
-def test_semantic_match_by_a_confident_caption_score() -> None:
-    plain = make_instance(1)
-    assert is_semantic_match("chair", plain, 0.4)
-    assert not is_semantic_match("chair", plain, 0.2)
-
-
-def test_semantic_match_of_a_phrase_without_words() -> None:
-    assert is_semantic_match("the", make_instance(1, caption=Caption("lamp")), 0.0)
-
-
 def test_run_query_without_instances() -> None:
     assert run_query([], X, X, top_k=5, score_ratio=None) == []
 
@@ -109,7 +73,11 @@ def test_run_query_cuts_by_top_k_and_score_ratio() -> None:
         make_instance(2, embedding=Y),
     ]
     assert len(run_query(instances, X, X, top_k=2, score_ratio=None)) == 2
-    assert [m.instance_id for m in run_query(instances, X, X, top_k=None, score_ratio=0.5)] == [0]
+    assert [m.instance_id for m in run_query(instances, X, X, top_k=None, score_ratio=0.8)] == [0]
+    assert [m.instance_id for m in run_query(instances, X, X, top_k=None, score_ratio=0.5)] == [
+        0,
+        1,
+    ]
 
 
 def test_run_query_breaks_ties_by_instance_id() -> None:
@@ -134,11 +102,32 @@ def test_run_query_fuses_the_caption_similarity() -> None:
     assert matches[0].caption_aspect is Aspect.IDENTITY
 
 
-def test_run_query_keeps_only_instances_whose_caption_fits_the_phrase() -> None:
+def test_run_query_scores_from_the_scene_floor_to_the_best_candidate() -> None:
     instances = [
-        make_instance(0, embedding=Y, caption=Caption("chair")),
-        make_instance(1, embedding=X, caption=Caption("table")),
+        make_instance(0, embedding=X),
+        make_instance(1, embedding=XY),
+        make_instance(2, embedding=Y),
     ]
-    matches = run_query(instances, X, Z, top_k=None, score_ratio=None, phrase="chair")
-    assert [m.instance_id for m in matches] == [0]
-    assert run_query(instances, X, Z, top_k=None, score_ratio=None, phrase="sofa") == []
+    scores = [m.score for m in run_query(instances, X, X, top_k=None, score_ratio=None)]
+    assert scores == pytest.approx([1.0, np.sqrt(0.5), 0.0])
+
+
+def test_run_query_keeps_only_allowed_instances() -> None:
+    instances = [
+        make_instance(0, embedding=X),
+        make_instance(1, embedding=XY),
+        make_instance(2, embedding=Y),
+    ]
+    matches = run_query(instances, X, X, None, None, allowed={1: 1.0, 2: 1.0})
+    assert [m.instance_id for m in matches] == [1, 2]
+    assert matches[0].score == pytest.approx(1.0)
+    assert matches[1].score == pytest.approx(0.0)
+    assert run_query(instances, X, X, None, None, allowed={}) == []
+
+
+def test_run_query_scales_scores_by_the_label_factor() -> None:
+    instances = [make_instance(0, embedding=X), make_instance(1, embedding=XY)]
+    instances.append(make_instance(2, embedding=Y))
+    matches = run_query(instances, X, X, None, None, allowed={0: 0.5, 1: 1.0})
+    assert [m.instance_id for m in matches] == [1, 0]
+    assert [m.score for m in matches] == pytest.approx([np.sqrt(0.5), 0.5])

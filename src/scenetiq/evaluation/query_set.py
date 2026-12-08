@@ -277,6 +277,10 @@ class TruthObject:
         return ""
 
 
+Point = tuple[float, float, float]
+ViewerPose = tuple[Point, Point]
+
+
 @dataclass(frozen=True)
 class View:
     world_to_camera: npt.NDArray[np.float64]
@@ -284,6 +288,15 @@ class View:
     def project(self, point: npt.ArrayLike) -> npt.NDArray[np.float64]:
         p = np.append(np.asarray(point, dtype=np.float64), 1.0)
         return (self.world_to_camera @ p)[:3]
+
+    def pose(self) -> ViewerPose:
+        cam_to_world = np.linalg.inv(self.world_to_camera)
+        position = cam_to_world[:3, 3]
+        forward = cam_to_world[:3, 2]
+        return (
+            (float(position[0]), float(position[1]), float(position[2])),
+            (float(forward[0]), float(forward[1]), float(forward[2])),
+        )
 
 
 @dataclass(frozen=True)
@@ -296,6 +309,7 @@ class EvalQuery:
     class_names: tuple[str, ...] = ()
     anchors: tuple[int, ...] = ()
     manual: bool = False
+    viewer: ViewerPose | None = None
 
     @property
     def multiplicity(self) -> str:
@@ -317,6 +331,9 @@ class EvalQuery:
             "class_names": list(self.class_names),
             "anchors": list(self.anchors),
             "manual": self.manual,
+            "viewer": None
+            if self.viewer is None
+            else {"position": list(self.viewer[0]), "forward": list(self.viewer[1])},
         }
 
     @classmethod
@@ -333,7 +350,18 @@ class EvalQuery:
             class_names=tuple(raw.get("class_names", ())),
             anchors=tuple(int(a) for a in raw.get("anchors", ())),
             manual=bool(raw.get("manual", False)),
+            viewer=_viewer_from_json(raw.get("viewer")),
         )
+
+
+def _viewer_from_json(raw: dict | None) -> ViewerPose | None:
+    if raw is None:
+        return None
+    position = tuple(float(v) for v in raw["position"])
+    forward = tuple(float(v) for v in raw["forward"])
+    if len(position) != 3 or len(forward) != 3:
+        raise ValueError(f"a viewer needs a 3D position and forward: {raw!r}")
+    return (position[0], position[1], position[2]), (forward[0], forward[1], forward[2])
 
 
 def color_name(rgb: npt.ArrayLike) -> str:
@@ -552,6 +580,7 @@ class _Relation:
     anchors: tuple[_Anchor, ...]
     target_class: _Class
     hits: frozenset[int]
+    view: View | None = None
 
     @property
     def phrase(self) -> str:
@@ -613,6 +642,7 @@ def _query(
     targets: Iterable[int],
     class_names: Iterable[str],
     anchors: Iterable[int] = (),
+    view: View | None = None,
 ) -> EvalQuery:
     return EvalQuery(
         query_id=f"{group.value}:{kind}:{text}",
@@ -622,6 +652,7 @@ def _query(
         targets=tuple(sorted(targets)),
         class_names=tuple(class_names),
         anchors=tuple(anchors),
+        viewer=None if view is None else view.pose(),
     )
 
 
@@ -734,7 +765,8 @@ def _relations(
                 if kind in RESTING_RELATIONS and cls.name in FIXTURES:
                     continue
                 hits = frozenset(o.object_id for o in cls.objects if test(o, anchor.obj, view))
-                relations.append(_Relation(kind, (anchor,), cls, hits))
+                shown = view if kind in VIEWER_RELATIONS else None
+                relations.append(_Relation(kind, (anchor,), cls, hits, shown))
     plain = [a for a in anchors if not a.qualified]
     for first, second in itertools.combinations(plain, 2):
         for cls in classes:
@@ -759,6 +791,7 @@ def _relation_query(
         hits,
         (relation.target_class.name,),
         tuple(a.obj.object_id for a in relation.anchors),
+        relation.view,
     )
 
 
@@ -802,12 +835,15 @@ def _compositional(relations: Sequence[_Relation], rng: np.random.Generator) -> 
                 continue
             if first.anchors[0].obj.object_id == second.anchors[0].obj.object_id:
                 continue
+            if first.view is not None and second.view is not None:
+                continue
             both = first.hits & second.hits
             if both and both != first.hits and both != second.hits:
                 text = f"the {name} {first.phrase} and {second.phrase}"
                 anchors = (first.anchors[0].obj.object_id, second.anchors[0].obj.object_id)
+                view = first.view or second.view
                 by_kind["spatial+spatial"].append(
-                    _query(group, "spatial+spatial", text, both, (name,), anchors)
+                    _query(group, "spatial+spatial", text, both, (name,), anchors, view)
                 )
     return [q for kind in KINDS[group] for q in _pick(by_kind[kind], MAX_PER_KIND, rng)]
 
