@@ -18,6 +18,7 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 ## Every task
 
 - Write no comments and no docstrings (Python `#` and docstrings, TypeScript `//`, `/* */` and JSDoc, CSS `/* */`); only `src/scenetiq/vendor/` and the generated `frontend/src/api-schema.ts` keep theirs.
+- Keep `docs/agents/` in step with the code, in the same commit: when a change makes a rule in an area's file wrong, removes what it names, or adds a rule the code cannot show (a constraint, a pin, a reason), update that file. A change to behaviour that `docs/technical/` describes (pipeline stages, Queries, API, evaluation) updates those reports too.
 
 ## Before working in an area, read its file
 

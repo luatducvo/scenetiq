@@ -73,7 +73,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 1280 568" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="4-2-hybrid-ranking-title 4-2-hybrid-ranking-desc">
         <title id="4-2-hybrid-ranking-title">Hybrid Ranking in run_query</title>
-        <desc id="4-2-hybrid-ranking-desc">Flowchart of run_query: a SigLIP2 image score and a Qwen3-Embedding caption score are z-scored per Scene, averaged, sorted, name-filtered and turned into a relative score cut at 0.5 for plain queries.</desc>
+        <desc id="4-2-hybrid-ranking-desc">Flowchart of run_query: a SigLIP2 image score and a Qwen3-Embedding caption score are z-scored per Scene, averaged and sorted; the label gate keeps the Instances whose Caption names the asked kind, and scores run from the Scene minimum to the best kept Instance, cut at 0.5 only when no kind is named.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
@@ -135,7 +135,7 @@
 <rect x="1000" y="192" width="240" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
 <rect x="1008" y="198" width="40" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
 <text x="1028" y="207" fill="rgba(45,49,66,0.8)" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">FILTER</text>
-<text x="1120" y="236" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Name filter</text>
+<text x="1120" y="236" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Label gate</text>
 
 <rect x="1000" y="336" width="240" height="80" rx="6" fill="#f5f5f5"/>
 <rect x="1000" y="336" width="240" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>

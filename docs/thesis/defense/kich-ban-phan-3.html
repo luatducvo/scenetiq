@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kịch bản bảo vệ Phần 3: Phương pháp & Kiến trúc Core — SceneTIQ</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --border: #e2e8f0;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --font-scale: 1;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --border: #1f2937;
+    --accent: #60a5fa;
+    --accent-soft: #172554;
+    --accent-border: #1e3a8a;
+    --green: #34d399;
+    --green-soft: #064e3b;
+    --amber: #fbbf24;
+    --amber-soft: #451a03;
+    --purple: #a78bfa;
+    --purple-soft: #2e1065;
+    --red: #f87171;
+    --red-soft: #450a0a;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+    font-size: calc(16px * var(--font-scale));
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: var(--shadow);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 0.98rem;
+  }
+
+  .brand-badge {
+    background: var(--accent);
+    color: #fff;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .timer-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+
+  .timer-box button {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+  }
+
+  .timer-box button:hover {
+    background: var(--accent-soft);
+  }
+
+  .layout {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 28px;
+    padding: 24px 20px 80px;
+  }
+
+  @media (max-width: 920px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static !important; }
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 76px;
+    align-self: start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .sidebar h3 {
+    margin: 0 0 10px;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .nav-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .nav-list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-decoration: none;
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: background 0.15s;
+  }
+
+  .nav-list a:hover {
+    background: var(--surface-2);
+    color: var(--accent);
+  }
+
+  .nav-time {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .progress-wrap {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .progress-bar {
+    height: 8px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--green);
+    transition: width 0.25s ease;
+  }
+
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  .hero h1 {
+    margin: 0 0 8px;
+    font-size: 1.65rem;
+    line-height: 1.3;
+  }
+
+  .hero p {
+    margin: 0 0 16px;
+    color: var(--text-muted);
+    font-size: 0.96rem;
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+  }
+
+  .meta-card {
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+
+  .meta-card .label {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .meta-card .value {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .slide-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 26px 28px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+    scroll-margin-top: 84px;
+  }
+
+  .slide-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .slide-tag {
+    display: inline-block;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+
+  .slide-title {
+    margin: 0;
+    font-size: 1.32rem;
+    line-height: 1.35;
+  }
+
+  .slide-goal {
+    margin: 4px 0 0;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .done-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 600;
+    user-select: none;
+  }
+
+  .done-toggle input {
+    accent-color: var(--green);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  .done-toggle.checked {
+    background: var(--green-soft);
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .speech-block {
+    background: var(--bg);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 12px 12px 0;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+
+  .speech-block p {
+    margin: 0 0 14px;
+  }
+
+  .speech-block p:last-child {
+    margin-bottom: 0;
+  }
+
+  .cue {
+    display: inline-block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 6px;
+    margin-right: 6px;
+    vertical-align: 1px;
+  }
+
+  .cue-slide { background: var(--purple-soft); color: var(--purple); }
+  .cue-focus { background: var(--amber-soft); color: var(--amber); }
+  .cue-link  { background: var(--green-soft);  color: var(--green); }
+
+  body.hide-cues .cue { display: none; }
+
+  .hl {
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .keypoints {
+    background: var(--surface-2);
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+
+  .keypoints h4 {
+    margin: 0 0 8px;
+    font-size: 0.86rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .keypoints ul {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  .keypoints li {
+    margin-bottom: 6px;
+    font-size: 0.93rem;
+  }
+
+  .keypoints li:last-child { margin-bottom: 0; }
+
+  body.compact-mode .speech-block { display: none; }
+
+  .pipeline-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+
+  .stage-pill {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+    font-size: 0.8rem;
+  }
+
+  .stage-pill strong {
+    display: block;
+    font-size: 0.84rem;
+    color: var(--text);
+  }
+
+  .stage-pill span {
+    color: var(--text-muted);
+    font-size: 0.74rem;
+  }
+
+  .stage-g1 { border-top: 3px solid #2563eb; }
+  .stage-g2 { border-top: 3px solid #7c3aed; }
+  .stage-g3 { border-top: 3px solid #059669; }
+
+  .numbers-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    margin-top: 10px;
+  }
+
+  .numbers-table th,
+  .numbers-table td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .numbers-table th {
+    background: var(--surface-2);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .qa-item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .qa-q {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    padding: 14px 18px;
+    font-size: 0.96rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .qa-q:hover {
+    background: var(--surface-2);
+  }
+
+  .qa-a {
+    display: none;
+    padding: 0 18px 16px;
+    color: var(--text);
+    font-size: 0.94rem;
+    border-top: 1px dashed var(--border);
+    padding-top: 12px;
+  }
+
+  .qa-item.open .qa-a {
+    display: block;
+  }
+
+  .qa-icon {
+    color: var(--accent);
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .tip-box {
+    background: var(--amber-soft);
+    border: 1px solid var(--amber);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-top: 16px;
+    font-size: 0.92rem;
+  }
+
+  .tip-box strong {
+    color: var(--amber);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-badge">SceneTIQ</span>
+    <span>Kịch bản bảo vệ — Phần 3: Phương pháp &amp; Kiến trúc Core</span>
+  </div>
+  <div class="controls">
+    <div class="timer-box" title="Đồng hồ tập nói (mục tiêu phần 3: ~6 phút)">
+      <span id="timerDisplay">00:00</span>
+      <button type="button" id="timerToggle">Bắt đầu</button>
+      <button type="button" id="timerReset">Đặt lại</button>
+    </div>
+    <button type="button" class="btn" id="modeBtn">Chỉ ý chính</button>
+    <button type="button" class="btn" id="cueBtn">Ẩn ghi chú</button>
+    <button type="button" class="btn" id="fontDown">A-</button>
+    <button type="button" class="btn" id="fontUp">A+</button>
+    <button type="button" class="btn" id="themeBtn">Chế độ tối</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <h3>Mục lục Phần 3 (Slides 7–11)</h3>
+    <ul class="nav-list">
+      <li><a href="#slide-03-1"><span>03.1 Kiến trúc tổng thể</span><span class="nav-time">~1:15</span></a></li>
+      <li><a href="#slide-03-2"><span>03.2 Phân đoạn 3D Instance</span><span class="nav-time">~1:05</span></a></li>
+      <li><a href="#slide-03-3"><span>03.3 Embedding đa góc nhìn</span><span class="nav-time">~1:05</span></a></li>
+      <li><a href="#slide-03-4"><span>03.4 Captioning 4 Aspect</span><span class="nav-time">~1:15</span></a></li>
+      <li><a href="#slide-03-5"><span>03.5 Query Engine &amp; Spatial</span><span class="nav-time">~1:25</span></a></li>
+      <li><a href="#core-numbers"><span>Bảng con số vàng</span><span class="nav-time">Ôn</span></a></li>
+      <li><a href="#qa-section"><span>Hỏi – Đáp Hội đồng</span><span class="nav-time">8 câu</span></a></li>
+    </ul>
+
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span>Tiến độ học thuộc</span>
+        <span id="progressText">0 / 5 slide</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <section class="hero">
+      <h1>Kịch bản trình bày kiến trúc core — SceneTIQ</h1>
+      <p>
+        Soạn theo văn nói tự nhiên để báo cáo trực tiếp trước Hội đồng, bám sát đúng 5 slide Phần 03 (Slides 7–11) và các thiết kế cốt lõi trong mã nguồn của dự án.
+      </p>
+      <div class="meta-grid">
+        <div class="meta-card">
+          <div class="label">Phạm vi trình bày</div>
+          <div class="value">Slide 7 → Slide 11 (Phần 03)</div>
+        </div>
+        <div class="meta-card">
+          <div class="label">Thời lượng chuẩn</div>
+          <div class="value">6 phút 05 giây</div>
+        </div>
+        <div class="meta-card">
+          <div class="label">Trọng tâm cốt lõi</div>
+          <div class="value">8-Stage Pipeline · 2 Kênh · Spatial Solver</div>
+        </div>
+        <div class="meta-card">
+          <div class="label">Cách học nhanh</div>
+          <div class="value">Đọc văn nói → Bật "Chỉ ý chính" → Tập bấm giờ</div>
+        </div>
+      </div>
+    </section>
+
+    <article class="slide-card" id="slide-03-1">
+      <div class="slide-header">
+        <div>
+          <span class="slide-tag">Slide 7 · Mục 03.1 · ~1 phút 15 giây</span>
+          <h2 class="slide-title">Kiến trúc tổng thể: Pipeline 8 Stage &amp; Luồng Query</h2>
+          <p class="slide-goal">Mục tiêu: Cho Hội đồng thấy bức tranh toàn cảnh 2 pha (Offline 8 stage + Online Query) và giá trị của Gravity Align.</p>
+        </div>
+        <label class="done-toggle"><input type="checkbox" class="slide-check" data-id="s1"> Đã thuộc</label>
+      </div>
+
+      <div class="pipeline-strip">
+        <div class="stage-pill stage-g1"><strong>1. Reconstruct</strong><span>DA3 depth + pose</span></div>
+        <div class="stage-pill stage-g1"><strong>2. Fuse</strong><span>TSDF 2 cm</span></div>
+        <div class="stage-pill stage-g1"><strong>3. Align</strong><span>GeoCalib + RANSAC</span></div>
+        <div class="stage-pill stage-g2"><strong>4. Superpoints</strong><span>Felzenszwalb</span></div>
+        <div class="stage-pill stage-g2"><strong>5. Masking</strong><span>SAM2 2D masks</span></div>
+        <div class="stage-pill stage-g2"><strong>6. Merging</strong><span>MV3DIS 3D</span></div>
+        <div class="stage-pill stage-g3"><strong>7. Embedding</strong><span>SigLIP2 multi-view</span></div>
+        <div class="stage-pill stage-g3"><strong>8. Captioning</strong><span>Qwen3-VL 4 Aspect</span></div>
+      </div>
+
+      <div class="speech-block">
+        <p>
+          <span class="cue cue-link">Mở đầu phần 3</span>
+          Tiếp theo, em xin trình bày phần trọng tâm của khóa luận là <span class="hl">kiến trúc và phương pháp cốt lõi của SceneTIQ</span>.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ nửa trên sơ đồ</span>
+          Như quý Thầy Cô thấy trên slide, hệ thống được tách thành hai luồng rõ ràng: <span class="hl">luồng xử lý Offline gồm 8 stage</span> để dựng và hiểu cảnh 3D, và <span class="hl">luồng truy vấn Online</span> khi người dùng đặt câu hỏi.
+        </p>
+        <p>
+          Ở luồng Offline, đầu vào của tụi em chỉ là một tập <span class="hl">ảnh chụp thường chưa hiệu chỉnh</span> — không có cảm biến độ sâu, cũng không có pose camera. Luồng 8 stage này chia thành 3 nhóm việc chính:
+        </p>
+        <p>
+          <span class="cue cue-focus">Nhóm 1 — Hình học 3D</span>
+          Đầu tiên, tụi em đưa toàn bộ ảnh qua <span class="hl">Depth Anything 3</span> trong một lần chạy duy nhất để ước lượng đồng thời depth map theo tỉ lệ mét, độ tin cậy, intrinsics và pose của tất cả camera. Sau đó lọc bỏ các pixel có độ tin cậy thấp và tích hợp vào <span class="hl">TSDF Fusion</span> với kích thước voxel 2 cm bằng Open3D để tạo thành mesh 3D. Điểm quan trọng ở Stage 3 là <span class="hl">Gravity Align</span>: vì hệ trục của DA3 là tùy ý, tụi em kết hợp GeoCalib để tìm hướng trọng lực đồng thuận trên các góc nhìn, rồi dùng RANSAC bắt mặt phẳng lớn nhất — thường là mặt sàn — để tinh chỉnh và xoay toàn bộ cảnh sao cho hướng lên chuẩn về trục <span class="hl">-Y</span>. Nhờ bước này, các quan hệ như "trên", "dưới", "cao nhất" ở phía sau mới có ý nghĩa vật lý chính xác.
+        </p>
+        <p>
+          <span class="cue cue-focus">Nhóm 2 &amp; 3 — Tách vật &amp; Biểu diễn</span>
+          Từ đám mây điểm đã chuẩn trọng lực — và lưu ý là thứ tự điểm từ sau bước TSDF được giữ cố định hoàn toàn tới cuối — nhóm stage 4, 5, 6 sẽ tách cảnh thành các <span class="hl">Instance 3D riêng biệt</span> không cần nhãn lớp cố định. Sau đó, nhóm stage 7 và 8 sẽ mô tả từng vật thể qua <span class="hl">hai kênh độc lập</span>: một kênh hình ảnh bằng SigLIP2 và một kênh văn bản có cấu trúc bằng Qwen3-VL.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ nửa dưới sơ đồ</span>
+          Cuối cùng, khi người dùng gõ một câu truy vấn tự nhiên như <em>"the lamp near the monitor"</em>, <span class="hl">Query Engine</span> sẽ phân tích câu hỏi, xếp hạng ứng viên bằng cả hai kênh rồi giải ràng buộc không gian trên hình học 3D để trả về heatmap và vật làm mốc.
+        </p>
+      </div>
+
+      <div class="keypoints">
+        <h4>Ý chốt cần nhớ (Slide 7)</h4>
+        <ul>
+          <li><strong>2 luồng:</strong> Offline Pipeline (8 stage, chia 3 nhóm: Hình học → Tách Instance → Mô tả 2 kênh) + Online Query Engine.</li>
+          <li><strong>Stage 1–2:</strong> DA3 chạy 1 pass lấy metric depth + pose → lọc confidence 30% + depth ≤ 12 m → Open3D tensor TSDF (voxel 2 cm).</li>
+          <li><strong>Stage 3 (Gravity Align):</strong> GeoCalib (tín hiệu ảnh, bền nhưng nhiễu) tìm đồng thuận &gt; 50% trong 10° + RANSAC mặt sàn (tín hiệu hình học, chính xác) → xoay cảnh về hướng lên <code>-Y</code>.</li>
+          <li><strong>Bất biến quan trọng:</strong> Số lượng và thứ tự vertex từ TSDF giữ nguyên tới cuối để <code>points.ply</code> và <code>instance_ids.bin</code> khớp nhau theo vị trí.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="slide-card" id="slide-03-2">
+      <div class="slide-header">
+        <div>
+          <span class="slide-tag">Slide 8 · Mục 03.2 · ~1 phút 05 giây</span>
+          <h2 class="slide-title">Phân đoạn Instance 3D không nhãn lớp (Stage 4–6)</h2>
+          <p class="slide-goal">Mục tiêu: Giải thích mạch lạc cách biến mask 2D rời rạc thành vật thể 3D liền khối mà không cần huấn luyện nhãn lớp cố định.</p>
+        </div>
+        <label class="done-toggle"><input type="checkbox" class="slide-check" data-id="s2"> Đã thuộc</label>
+      </div>
+
+      <div class="speech-block">
+        <p>
+          <span class="cue cue-link">Chuyển ý từ Slide 7</span>
+          Đi sâu vào nhóm thứ hai — làm sao để tách một đám mây điểm 3D thành từng vật thể riêng biệt mà <span class="hl">không bị giới hạn bởi bộ nhãn cố định</span> như các mô hình truyền thống?
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ nhánh trên (TSDF mesh → Superpoints)</span>
+          Tụi em chia thành hai nhánh chạy độc lập trước khi gộp. Ở nhánh 3D phía trên, thay vì xử lý trực tiếp trên hàng trăm nghìn điểm rời rạc vừa chậm vừa dễ nhiễu, tụi em dựng đồ thị pháp tuyến trên mesh TSDF và dùng thuật toán <span class="hl">Felzenszwalb</span> để gom các mặt tam giác kề nhau có hướng phẳng tương đồng thành vài nghìn <span class="hl">Superpoint</span>. Mỗi superpoint là một mảnh bề mặt nhỏ, đồng nhất, gần như chắc chắn chỉ thuộc về một vật thể duy nhất — và toàn bộ bộ tách superpoint này tụi em đã port từ C++ của ScanNet sang Python/NumPy để chạy gọn nhẹ không cần biên dịch.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ nhánh dưới (Multi-view photos → SAM2)</span>
+          Song song đó ở nhánh 2D, mỗi ảnh chụp được đưa qua <span class="hl">SAM2 Automatic Mask Generator</span> với lưới 32×32 điểm prompt để sinh ra các mask 2D cho mọi vật thể trong ảnh. Tụi em lọc bỏ các mask quá nhỏ dưới 0.1% diện tích ảnh, giữ lại tối đa <span class="hl">255 mask chất lượng cao nhất</span> theo điểm IoU dự đoán trên mỗi góc nhìn.
+        </p>
+        <p>
+          <span class="cue cue-focus">Nhấn mạnh bước MV3DIS Merging</span>
+          Cuối cùng, <span class="hl">MV3DIS</span> sẽ gộp hai nhánh này lại ngay trên bộ nhớ RAM thông qua adapter <code>InMemoryMV3DIS</code> mà tụi em viết lại. Cụ thể: toàn bộ điểm 3D được chiếu xuống từng ảnh và <span class="hl">kiểm tra độ sâu (depth check) với sai số 5%</span> để loại điểm bị che khuất. Sau khi lọc trùng mask bằng NMS, nguyên lý gộp rất trực quan: <span class="hl">nếu hai superpoint kề nhau thường xuyên rơi vào cùng một mask 2D qua nhiều góc nhìn</span>, chúng có độ tương đồng cao và sẽ được gộp chung bằng thuật toán tăng trưởng vùng (region growing), sau đó tinh chỉnh lại một vòng nữa và gom các mảnh nhỏ dưới 200 điểm.
+        </p>
+        <p>
+          Kết quả sau Stage 6 là danh sách các <span class="hl">Instance 3D hoàn toàn class-agnostic</span> — hệ thống chưa cần biết nó tên là gì, chỉ cần biết ranh giới 3D của từng vật là chính xác.
+        </p>
+      </div>
+
+      <div class="keypoints">
+        <h4>Ý chốt cần nhớ (Slide 8)</h4>
+        <ul>
+          <li><strong>Nhánh 3D (Superpoints):</strong> Mesh TSDF → đồ thị normal (ưu tiên cắt ở chỗ lõm) → Felzenszwalb (port từ C++ ScanNet sang Python/NumPy) → vài nghìn mảnh nguyên tử.</li>
+          <li><strong>Nhánh 2D (Masking):</strong> SAM2 lưới 32×32, lọc <code>pred_iou ≥ 0.8</code>, <code>stability ≥ 0.9</code>, diện tích ≥ 0.1%, giữ tối đa 255 mask/ảnh (khớp kiểu <code>uint8</code>).</li>
+          <li><strong>Gộp (InMemoryMV3DIS):</strong> Chiếu 3D→2D + z-test 5% → Mask NMS → Ma trận tương đồng (mask-agreement affinity) → Region growing + 1 vòng refinement → gộp vùng nhỏ &lt; 200 điểm.</li>
+          <li><strong>Đóng góp tích hợp:</strong> Chạy hoàn toàn in-memory bằng NumPy, không phụ thuộc định dạng file ScanNet, tránh nhánh <code>point_level</code> lỗi ở upstream.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="slide-card" id="slide-03-3">
+      <div class="slide-header">
+        <div>
+          <span class="slide-tag">Slide 9 · Mục 03.3 · ~1 phút 05 giây</span>
+          <h2 class="slide-title">Instance Embedding đa góc nhìn (Stage 7)</h2>
+          <p class="slide-goal">Mục tiêu: Trình bày 3 vấn đề thực tế khi đưa vật 3D vào SigLIP2 2D và 3 giải pháp tự thiết kế (z-test, splat SAT, 3 crops 50/50).</p>
+        </div>
+        <label class="done-toggle"><input type="checkbox" class="slide-check" data-id="s3"> Đã thuộc</label>
+      </div>
+
+      <div class="speech-block">
+        <p>
+          <span class="cue cue-link">Chuyển ý từ Slide 8</span>
+          Khi đã có các vật thể 3D rồi, câu hỏi tiếp theo là: làm sao để máy tính hiểu được ngữ nghĩa của từng vật thể đó? Ở Stage 7, tụi em xây dựng <span class="hl">kênh biểu diễn hình ảnh bằng SigLIP2</span>. Vì SigLIP2 chỉ đọc ảnh 2D, tụi em phải chiếu từng Instance 3D về các góc nhìn tốt nhất của nó — và ở đây có <span class="hl">ba bài toán kỹ thuật thực tế</span> mà tụi em đã giải quyết:
+        </p>
+        <p>
+          <span class="cue cue-focus">Thách thức 1: Che khuất → Z-test &amp; Top-5 Views</span>
+          Thứ nhất, một vật có thể bị che khuất ở nhiều góc chụp. Nên khi chiếu điểm của Instance xuống từng ảnh, tụi em áp dụng <span class="hl">z-test với sai số tương đối 5%</span> so với depth map để chỉ giữ những điểm thực sự nhìn thấy được. Sau đó, tụi em chọn tối đa <span class="hl">5 góc nhìn có nhiều điểm hiển thị nhất</span>, yêu cầu ít nhất 30 điểm. Nếu vật không nhìn rõ ở góc nào thì loại bỏ để tránh sinh nhiễu.
+        </p>
+        <p>
+          <span class="cue cue-focus">Thách thức 2: Điểm thưa → Splat thích nghi + Summed-Area Table</span>
+          Thứ hai, đám mây điểm 3D khi chiếu xuống ảnh 2D chỉ là các chấm rời rạc, không tạo thành mask liền mạch. Vì các điểm trên mesh cách nhau khoảng 2 cm theo voxel fusion, tụi em <span class="hl">splat mỗi điểm thành một hình vuông có bán kính thích nghi theo độ sâu</span> — càng gần camera hình vuông càng lớn, tối đa 12 pixel — để phủ kín bề mặt vật. Đặc biệt, thay vì tô từng hình vuông rất chậm, tụi em dùng kỹ thuật <span class="hl">bảng tổng tiền tố 2D (Summed-Area Table)</span>: chỉ cần đánh dấu +1, -1 ở 4 góc rồi cộng dồn, giúp dựng toàn bộ mask trong thời gian tuyến tính.
+        </p>
+        <p>
+          <span class="cue cue-focus">Thách thức 3: Vật nhỏ cần ngữ cảnh vs bị lẫn nền → 3 crops &amp; gộp 50/50</span>
+          Thứ ba, khi cắt ảnh trên <span class="hl">ảnh gốc độ phân giải đầy đủ</span>, nếu cắt sát vật quá thì vật nhỏ như cái cốc hay điều khiển rất khó nhận diện; còn nếu cắt rộng quá thì lại lẫn sang vật bên cạnh. Vì vậy, trên mỗi góc nhìn, tụi em tạo <span class="hl">3 crop</span>: hai crop giữ ngữ cảnh nới rộng 10% và 40%, và một crop chỉ giữ riêng vật bằng cách tô xám nền ngoài mask.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ bước cuối sơ đồ</span>
+          Tất cả tối đa 15 crop này được đưa qua SigLIP2, chuẩn hóa L2 rồi <span class="hl">gộp trung bình đa góc nhìn theo tỉ lệ 50% nhánh có mask và 50% nhánh ngữ cảnh</span>. Kết quả là mỗi vật thể 3D có một vector đại diện duy nhất, vừa sắc nét về hình dạng vừa có ngữ cảnh, và kế hoạch chọn góc nhìn này được <span class="hl">tái sử dụng luôn cho Stage 8</span>.
+        </p>
+      </div>
+
+      <div class="keypoints">
+        <h4>Ý chốt cần nhớ (Slide 9)</h4>
+        <ul>
+          <li><strong>Chọn View:</strong> Chiếu 3D→2D + z-test 5% → chọn Top-5 View có nhiều điểm hiển thị nhất (tối thiểu 30 điểm).</li>
+          <li><strong>Dựng Mask:</strong> Splat thích nghi độ sâu <code>r = clip(ceil(s·f / 2Z), 1, 12)</code> + kỹ thuật <strong>Summed-Area Table</strong> giảm độ phức tạp xuống <code>O(|P_i| + HW)</code>.</li>
+          <li><strong>Cắt 3 crop trên ảnh gốc độ phân giải cao:</strong> 2 crop ngữ cảnh (nới 10%, 40%) + 1 crop chỉ có vật (nới 10%, ngoài mask tô xám 127).</li>
+          <li><strong>Multi-view fusion:</strong> <code>e = normalize(0.5 · e_mask + 0.5 · e_ctx)</code>, tối đa 5 × 3 = 15 crop/vật.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="slide-card" id="slide-03-4">
+      <div class="slide-header">
+        <div>
+          <span class="slide-tag">Slide 10 · Mục 03.4 · ~1 phút 15 giây</span>
+          <h2 class="slide-title">Captioning có cấu trúc theo 4 Aspect (Stage 8)</h2>
+          <p class="slide-goal">Mục tiêu: Làm nổi bật lý do cần kênh thứ 2, Visual Prompting 3 lớp, Constrained Decoding bằng xgrammar và tách 4 Aspect.</p>
+        </div>
+        <label class="done-toggle"><input type="checkbox" class="slide-check" data-id="s4"> Đã thuộc</label>
+      </div>
+
+      <div class="speech-block">
+        <p>
+          <span class="cue cue-link">Chuyển ý từ Slide 9</span>
+          Tuy nhiên, chỉ dùng embedding hình ảnh SigLIP2 là chưa đủ. SigLIP2 mạnh về hình dáng bên ngoài, nhưng rất yếu khi người dùng hỏi theo <span class="hl">công dụng</span> như <em>"chỗ để ngủ"</em>, hỏi về <span class="hl">chất liệu</span> như <em>"đồ bằng gỗ"</em>, hay dùng từ đồng nghĩa. Đó là lý do tụi em thiết kế Stage 8: <span class="hl">Captioning có cấu trúc theo 4 Aspect</span>.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ phần Top-3 views đầu vào</span>
+          Với mỗi vật thể, tụi em lấy lại <span class="hl">3 góc nhìn rõ nhất</span> từ kế hoạch ở Stage 7 và áp dụng kỹ thuật <span class="hl">Visual Prompting 3 lớp</span> để VLM biết chính xác cần mô tả vật nào mà không bị mất ngữ cảnh: cắt rộng 60%, làm tối phần nền ngoài mask xuống còn 35% độ sáng, và vẽ thêm khung đỏ ôm sát vật thể.
+        </p>
+        <p>
+          <span class="cue cue-focus">Nhấn mạnh xgrammar Constrained Decoding</span>
+          Điểm kỹ thuật cốt lõi ở đây là tụi em không để Qwen3-VL sinh văn bản tự do rồi mới dùng regex sửa lỗi. Thay vào đó, tụi em tích hợp <span class="hl">xgrammar để thực hiện Constrained Decoding ngay tại bước sinh token</span>. Ở mỗi bước, xgrammar sẽ che đi mọi token làm sai cú pháp JSON Schema bằng cách gán logit về âm vô cùng. Tụi em cũng tắt <code>any_whitespace</code> để tránh model sinh khoảng trắng vô hạn, và tính toán sẵn ngân sách tối đa 11.619 token trực tiếp từ giới hạn độ dài của schema. Nhờ vậy, <span class="hl">100% đầu ra luôn là JSON hợp lệ, đúng trường và tái lập được</span>.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ khung JSON 6 trường &amp; 4 Aspect</span>
+          Như Thầy Cô thấy trên slide, mỗi vật được mô tả thành 6 trường: tên chính, tối đa 3 từ đồng nghĩa, và đặc biệt là <span class="hl">4 Aspect tách biệt</span>: <code>identity</code> (nó là gì), <code>appearance</code> (màu sắc, hình dáng), <code>material</code> (chất liệu, bộ phận) và <code>use</code> (công dụng). Nếu ảnh không nhìn rõ chất liệu, model được phép để trống thay vì bịa đặt.
+        </p>
+        <p>
+          <span class="cue cue-focus">Vì sao tách 4 vector riêng?</span>
+          Cuối cùng, mỗi Aspect không rỗng được nhúng thành <span class="hl">một vector riêng bằng Qwen3-Embedding</span> theo cơ chế truy hồi bất đối xứng (tài liệu không có instruction, còn câu query có instruction). Lợi ích lớn nhất của việc tách 4 vector thay vì gộp chung một câu dài là <span class="hl">tránh pha loãng ngữ nghĩa</span>: khi người dùng hỏi <em>"something made of wood"</em>, hệ thống sẽ so khớp thẳng vào vector <code>material</code>, không bị nhiễu bởi màu sắc hay công dụng, đồng thời giải thích được cho người dùng biết vật khớp ở khía cạnh nào.
+        </p>
+      </div>
+
+      <div class="keypoints">
+        <h4>Ý chốt cần nhớ (Slide 10)</h4>
+        <ul>
+          <li><strong>Tại sao cần Stage 8:</strong> Bù điểm yếu của SigLIP2 ở công dụng (<em>where can I sleep</em>), chất liệu, từ đồng nghĩa.</li>
+          <li><strong>Visual Prompting 3 lớp (Top-3 views, ≤ 448² px):</strong> Crop rộng 60% + làm tối nền còn 35% + khung đỏ quanh bbox vật.</li>
+          <li><strong>xgrammar Constrained Decoding:</strong> Mask token sai schema thành <code>-∞</code> ngay lúc decode; <code>any_whitespace=False</code>; <code>max_new_tokens = 11.619</code> chứng minh từ schema; greedy decoding.</li>
+          <li><strong>4 Aspect riêng biệt:</strong> <code>identity, appearance, material, use</code> → nhúng thành 4 vector riêng bằng Qwen3-Embedding (asymmetric retrieval) để không bị loãng nghĩa và giải thích được <code>caption_aspect</code>.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="slide-card" id="slide-03-5">
+      <div class="slide-header">
+        <div>
+          <span class="slide-tag">Slide 11 · Mục 03.5 · ~1 phút 25 giây</span>
+          <h2 class="slide-title">Query Engine: Parser · Hybrid Ranking · Spatial Solver</h2>
+          <p class="slide-goal">Mục tiêu: Giải thích trọn vẹn luồng Online — hiểu câu tự nhiên Việt/Anh, kết hợp 2 kênh bằng z-score không top-k, và giải quan hệ 3D bằng hình học chính xác.</p>
+        </div>
+        <label class="done-toggle"><input type="checkbox" class="slide-check" data-id="s5"> Đã thuộc</label>
+      </div>
+
+      <div class="speech-block">
+        <p>
+          <span class="cue cue-link">Chuyển ý sang luồng Online</span>
+          Cuối cùng trong phần Phương pháp là <span class="hl">Query Engine</span> — bộ não xử lý trực tuyến khi người dùng gõ câu hỏi. Em xin lấy ví dụ ngay trên slide: <em>"the lamp near the monitor"</em>. Luồng xử lý đi qua 3 tầng rõ rệt:
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ khối 1: Query Parser</span>
+          Tầng thứ nhất là <span class="hl">Query Parser</span>. Tụi em dùng lại chính Qwen3-VL kết hợp xgrammar để phân tích câu hỏi tự nhiên thành một cấu trúc JSON có kiểu chặt chẽ: tách ra tối đa 4 đối tượng, xác định đâu là đối tượng đích (<code>target</code> = lamp), đâu là vật mốc (<code>anchor</code> = monitor), gán các Aspect liên quan và trích xuất các ràng buộc trong bộ <span class="hl">13 quan hệ không gian bất biến góc nhìn</span>. Cách làm này mang lại hai lợi ích lớn: thứ nhất, <span class="hl">hỗ trợ song ngữ Việt – Anh tự nhiên</span> vì LLM tự chuẩn hóa phrase về tiếng Anh cho đồng bộ với Caption và SigLIP2; thứ hai, những phần chưa hỗ trợ như trái/phải hay phủ định sẽ được tách riêng vào trường <code>unsupported</code> để báo minh bạch cho người dùng chứ không đoán bừa.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ khối 2: Hybrid Ranking</span>
+          Tầng thứ hai là <span class="hl">Hybrid Ranking</span> để chấm điểm từng phrase trên các vật thể trong cảnh. Mỗi vật được tính hai điểm: điểm ảnh từ SigLIP2 và điểm Caption là cosine lớn nhất trong đúng các Aspect mà câu hỏi đề cập. Vì hai model có thang phân phối cosine hoàn toàn khác nhau nên không cộng thẳng được, tụi em <span class="hl">chuẩn hóa z-score trong nội bộ từng cảnh</span> rồi lấy trung bình 50/50 — tức là đo xem vật đó nổi bật đến mức nào so với phần còn lại của căn phòng. Sau đó, một <span class="hl">bộ lọc tên kết hợp ngưỡng ngữ nghĩa 0.35</span> sẽ chặn các vật giống hình ảnh nhưng sai chủng loại. Đặc biệt, hệ thống <span class="hl">không dùng top-k cố định</span> mà cắt theo tỉ lệ 50% so với điểm cao nhất — nhờ vậy nếu phòng có 5 cái ghế thì cả 5 đều có thể được tìm thấy.
+        </p>
+        <p>
+          <span class="cue cue-slide">Chỉ khối 3: Spatial Solver</span>
+          Tầng thứ ba là <span class="hl">Spatial Solver</span> — nơi tụi em <span class="hl">không giao cho LLM đoán tọa độ</span> mà tính toán trực tiếp trên hình học 3D đã căn trọng lực. Toàn bộ 13 quan hệ chia làm hai nhóm: nhóm metric (như <code>near, above, on, under, between</code>) dùng hàm suy giảm mũ theo khoảng cách tương đối với <span class="hl">đường chéo toàn cảnh D</span> để không bị phụ thuộc tỉ lệ phòng to hay nhỏ; và nhóm so sánh (như <code>nearest_to, tallest, largest</code>) chấm theo thứ hạng trong tập ứng viên.
+        </p>
+        <p>
+          <span class="cue cue-focus">Điểm thiết kế đắt giá: Bất đối xứng Target vs Anchor</span>
+          Một quyết định thiết kế rất quan trọng trong bộ giải là <span class="hl">sự bất đối xứng giữa Target và Anchor</span>: với Anchor (vật mốc), tụi em chỉ giữ tối đa top 5 ứng viên sát nhất để loại nhiễu; nhưng với Target, tụi em giữ <span class="hl">toàn bộ ứng viên qua bộ lọc tên</span> — vì cái đèn đúng quan hệ "gần màn hình" có thể không phải cái đèn có điểm phrase cao nhất. Bộ giải duyệt tổ hợp và nhân điểm các ràng buộc như phép AND mềm. Vì số object tối đa là 4 và anchor tối đa là 5, không gian duyệt rất nhỏ nên luôn tìm được <span class="hl">nghiệm tối ưu toàn cục cực nhanh</span>. Nếu không tổ hợp nào thỏa mãn, hệ thống tự động suy biến an toàn về truy vấn thường và báo rõ trên giao diện.
+        </p>
+        <p>
+          <span class="cue cue-link">Chốt chuyển sang Phần 4</span>
+          Vừa rồi là toàn bộ kiến trúc cốt lõi của SceneTIQ. Tiếp theo, nhóm em xin trình bày Phần 4 về cách triển khai hệ thống, quản lý VRAM GPU và giao diện Web 3D Viewer.
+        </p>
+      </div>
+
+      <div class="keypoints">
+        <h4>Ý chốt cần nhớ (Slide 11)</h4>
+        <ul>
+          <li><strong>Query Parser:</strong> Qwen3-VL + xgrammar → <code>ParsedQuery</code> (≤ 4 objects, target, ≤ 4 constraints từ 13 relations, <code>unsupported</code>); tự dịch Việt → Anh; không route bằng keyword.</li>
+          <li><strong>Hybrid Ranking:</strong> SigLIP2 + Qwen3-Embedding (đúng Aspect) → <strong>z-score theo Scene</strong> → trung bình 50/50 → <strong>Name Filter</strong> (khớp từ hoặc <code>s_cap ≥ 0.35</code>) → cắt <code>score ≥ 0.5</code> (không dùng top-k).</li>
+          <li><strong>Spatial Solver (13 relations trên trục -Y lên):</strong>
+            7 metric (<code>near, far_from, above, below, on, under, between</code>) dùng <code>exp(-d / 0.1·D)</code> tương đối theo đường chéo cảnh <code>D</code>;
+            6 so sánh (<code>nearest_to, farthest_from, largest, smallest, tallest, lowest</code>) theo thứ hạng.</li>
+          <li><strong>Bất đối xứng Target/Anchor:</strong> Target không giới hạn số lượng; Anchor top-5 + biên (0.05 ảnh / 0.1 caption). Tích các ràng buộc (AND mềm), duyệt tối ưu toàn cục, fallback an toàn về Plain Query nếu điểm = 0.</li>
+        </ul>
+      </div>
+    </article>
+
+    <section class="slide-card" id="core-numbers">
+      <div class="slide-header">
+        <div>
+          <span class="slide-tag">Cheat Sheet · Ôn nhanh trước giờ G</span>
+          <h2 class="slide-title">Bảng "Con số vàng" trong kiến trúc Core</h2>
+          <p class="slide-goal">Nhớ nhanh các tham số thực tế trong mã nguồn để trả lời dứt khoát khi Hội đồng hỏi sâu.</p>
+        </div>
+      </div>
+
+      <table class="numbers-table">
+        <thead>
+          <tr>
+            <th>Thành phần</th>
+            <th>Thông số / Giá trị</th>
+            <th>Ý nghĩa kỹ thuật</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>DA3 &amp; TSDF Fusion</strong></td>
+            <td>Cạnh dài 504 · lọc conf 30% · depth ≤ 12 m · voxel 2 cm</td>
+            <td>Chạy 1 pass lấy metric depth + pose; dùng Open3D tensor <code>VoxelBlockGrid</code> (tránh lỗi <code>ScalableTSDFVolume</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>Gravity Align</strong></td>
+            <td>12 views · lệch ≤ 10° · đồng thuận &gt; 50% · RANSAC 3 cm</td>
+            <td>GeoCalib chọn đúng mặt sàn, RANSAC lấy pháp tuyến chính xác xoay về trục lên <code>(0, -1, 0)</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Superpoints &amp; SAM2</strong></td>
+            <td>SAM2 lưới 32×32 · max 255 mask/ảnh · gộp &lt; 200 điểm</td>
+            <td>255 khớp <code>uint8</code> của MV3DIS; Superpoints đảm bảo ranh giới hình học sắc nét.</td>
+          </tr>
+          <tr>
+            <td><strong>Multi-view Embedding</strong></td>
+            <td>Z-test 5% · Top-5 views (≥ 30 điểm) · 3 crops · 50/50</td>
+            <td>Splat bán kính 1–12 px bằng Summed-Area Table; gộp 50% masked + 50% context (10%, 40%).</td>
+          </tr>
+          <tr>
+            <td><strong>Structured Captioning</strong></td>
+            <td>Top-3 views · crop 60% · nền 35% · 4 Aspects · 11.619 token</td>
+            <td>xgrammar ép JSON Schema (<code>any_whitespace=False</code>); nhúng 4 vector riêng bất đối xứng.</td>
+          </tr>
+          <tr>
+            <td><strong>Hybrid Ranking</strong></td>
+            <td>Z-score 50/50 · Name filter (<code>s_cap ≥ 0.35</code>) · cắt 0.5</td>
+            <td>Đưa 2 model về cùng thang đo trong cảnh; không dùng top-k cố định.</td>
+          </tr>
+          <tr>
+            <td><strong>Spatial Solver</strong></td>
+            <td>13 relations · falloff <code>0.1·D</code> · Anchor top-5 · Target full</td>
+            <td>Tối đa 4 object → chi phí chỉ ~<code>|target| × 5³</code>, duyệt tối ưu toàn cục.</td>
+          </tr>
+          <tr>
+            <td><strong>Quản lý VRAM GPU</strong></td>
+            <td>DA3 &amp; SAM2 tạm (giải phóng sau stage) · 3 model thường trú</td>
+            <td>SigLIP2, Qwen3-VL, Qwen3-Embedding nằm thường trú (~17 GB) phục vụ Query API tức thì, có lock đa luồng.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="tip-box">
+        <strong>Mẹo nói trước Hội đồng:</strong> Không cần đọc thuộc lòng tất cả con số trong lúc trình bày chính — hãy chỉ nhắc các số đắt giá (8 stage, voxel 2 cm, z-test 5%, 50/50, 4 Aspect, 13 quan hệ, z-score). Các con số chi tiết khác giữ sẵn trong đầu để trả lời phần phản biện sẽ gây ấn tượng rất mạnh!
+      </div>
+    </section>
+
+    <section class="slide-card" id="qa-section">
+      <div class="slide-header">
+        <div>
+          <span class="slide-tag">Phản biện · Bấm vào câu hỏi để tự kiểm tra</span>
+          <h2 class="slide-title">8 câu hỏi Hội đồng dễ hỏi nhất về kiến trúc Core</h2>
+          <p class="slide-goal">Tự nhẩm câu trả lời trong đầu trước khi bấm mở để luyện phản xạ.</p>
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>1. Vì sao cần tới 2 kênh (SigLIP2 + Caption 4 Aspect), không dùng mỗi SigLIP2 cho nhẹ?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ thưa Thầy/Cô, SigLIP2 là mô hình thị giác–ngôn ngữ rất mạnh về hình thức bên ngoài (màu sắc, kiểu dáng), nhưng yếu với các truy vấn trừu tượng về <strong>công dụng</strong> (như <em>"where can I sleep?"</em>), <strong>chất liệu</strong> chi tiết hay <strong>từ đồng nghĩa</strong>. Kênh Caption tách 4 Aspect bù đắp đúng khoảng trống đó. Khi kết hợp bằng chuẩn hóa z-score trong cảnh, hai kênh bổ trợ nhau mà không cần phải huấn luyện lại trọng số.
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>2. Tại sao phải tách Caption thành 4 vector Aspect thay vì nhúng chung 1 câu mô tả dài?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ nếu gộp chung vào một đoạn mô tả dài, vector embedding sẽ bị <strong>pha loãng ngữ nghĩa</strong> giữa tên vật, màu sắc, chất liệu và công dụng. Khi tách riêng 4 vector (<code>identity, appearance, material, use</code>), câu hỏi về chất liệu như <em>"đồ bằng gỗ"</em> sẽ chỉ so khớp với vector <code>material</code>, giảm nhiễu rõ rệt, đồng thời hệ thống trả về được chính xác khía cạnh thắng (<code>caption_aspect</code>) để giải thích kết quả.
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>3. Dùng xgrammar ép JSON (Constrained Decoding) có làm giảm chất lượng câu trả lời của VLM không?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ không làm giảm chất lượng ngữ nghĩa, vì xgrammar chỉ che (gán logit = <code>-∞</code>) những token làm hỏng cú pháp JSON hoặc vượt giới hạn schema. Trong tất cả các token hợp lệ còn lại, Qwen3-VL vẫn chọn theo đúng phân phối xác suất của nó. Đổi lại, hệ thống loại bỏ hoàn toàn lỗi JSON hỏng và không bao giờ phải tốn thời gian gọi model sinh lại.
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>4. Vì sao trong Hybrid Ranking lại không dùng Top-K cố định?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ vì số lượng vật thể trong một căn phòng là không cố định. Nếu dùng Top-3 mà căn phòng có 6 cái ghế, người dùng hỏi "cái ghế" sẽ bị thiếu mất 3 cái; ngược lại nếu phòng chỉ có 1 cái giường thì Top-3 lại trả về thêm 2 vật sai. Do đó tụi em dùng <strong>bộ lọc tên + ngưỡng cắt tỉ lệ 50% so với điểm cao nhất</strong> để số kết quả phản ánh đúng mức độ liên quan.
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>5. Tại sao không để LLM đọc tọa độ bbox rồi tự suy luận quan hệ không gian luôn?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ LLM rất mạnh về hiểu ngôn ngữ tự nhiên nhưng rất kém và không ổn định khi tính toán hình học 3D chính xác (nhất là khoảng cách, độ chồng hình chiếu hay so sánh nhiều vật). Vì vậy tụi em tách trách nhiệm rõ ràng: <strong>LLM chỉ làm Query Parser</strong> dịch ngôn ngữ thành cấu trúc có kiểu, còn toàn bộ việc chấm điểm quan hệ 3D giao cho <strong>Spatial Solver hình học</strong> chạy nhanh, xác định và minh bạch.
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>6. Vì sao các hàm điểm quan hệ không gian lại chia khoảng cách cho đường chéo cảnh D?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ có hai lý do ạ: thứ nhất, khái niệm "gần" mang tính tương đối — cách nhau 1 mét trong phòng ngủ nhỏ khác với trong một hội trường lớn; thứ hai, độ sâu ước lượng từ ảnh thường (DA3) vẫn có thể sai lệch nhẹ về tỉ lệ mét tuyệt đối. Chuẩn hóa theo đường chéo cảnh <code>D</code> giúp hàm điểm bất biến với quy mô không gian.
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>7. Vì sao hệ thống chưa xử lý các quan hệ như "trái", "phải", "trước", "sau"?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ vì 13 quan hệ hiện tại của SceneTIQ là các <strong>quan hệ bất biến theo góc nhìn</strong> (chỉ phụ thuộc trọng lực và vị trí tương đối). Còn "trái/phải/trước/sau" phụ thuộc vào vị trí và hướng nhìn của người nói, trong khi câu query văn bản thuần chưa truyền theo góc camera hiện tại của người dùng. Thay vì đoán sai, Query Parser tách các phần này vào trường <code>unsupported</code> để thông báo rõ ràng, và tụi em đưa việc tích hợp góc camera người dùng vào hướng phát triển.
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <button type="button" class="qa-q">
+          <span>8. Gravity Align đã có GeoCalib rồi sao còn phải chạy thêm RANSAC tìm mặt sàn?</span>
+          <span class="qa-icon">+</span>
+        </button>
+        <div class="qa-a">
+          <strong>Trả lời gọn:</strong> Dạ đây là sự kết hợp giữa <strong>tín hiệu ngữ nghĩa từ ảnh</strong> và <strong>tín hiệu hình học 3D</strong>. GeoCalib ước lượng hướng trọng lực từ ảnh 2D rất bền vững (không nhầm tường với sàn), nhưng độ chính xác góc vẫn có sai số nhỏ. Ngược lại, mặt phẳng RANSAC trên đám mây điểm 3D có pháp tuyến cực kỳ chính xác nhưng không tự biết mặt nào là sàn, mặt nào là tường. Tụi em dùng hướng đồng thuận của GeoCalib để chọn đúng mặt sàn lớn nhất từ RANSAC, rồi lấy pháp tuyến của mặt sàn đó làm hướng lên cuối cùng.
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const body = document.body;
+  const modeBtn = document.getElementById('modeBtn');
+  const cueBtn = document.getElementById('cueBtn');
+  const themeBtn = document.getElementById('themeBtn');
+  const fontUp = document.getElementById('fontUp');
+  const fontDown = document.getElementById('fontDown');
+
+  let fontScale = 1;
+  fontUp.addEventListener('click', () => {
+    fontScale = Math.min(1.3, +(fontScale + 0.08).toFixed(2));
+    document.documentElement.style.setProperty('--font-scale', fontScale);
+  });
+  fontDown.addEventListener('click', () => {
+    fontScale = Math.max(0.84, +(fontScale - 0.08).toFixed(2));
+    document.documentElement.style.setProperty('--font-scale', fontScale);
+  });
+
+  modeBtn.addEventListener('click', () => {
+    const compact = body.classList.toggle('compact-mode');
+    modeBtn.classList.toggle('active', compact);
+    modeBtn.textContent = compact ? 'Hiện văn nói' : 'Chỉ ý chính';
+  });
+
+  cueBtn.addEventListener('click', () => {
+    const hidden = body.classList.toggle('hide-cues');
+    cueBtn.classList.toggle('active', hidden);
+    cueBtn.textContent = hidden ? 'Hiện ghi chú' : 'Ẩn ghi chú';
+  });
+
+  themeBtn.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    themeBtn.textContent = isDark ? 'Chế độ tối' : 'Chế độ sáng';
+  });
+
+  const timerDisplay = document.getElementById('timerDisplay');
+  const timerToggle = document.getElementById('timerToggle');
+  const timerReset = document.getElementById('timerReset');
+  let seconds = 0;
+  let timerId = null;
+
+  function renderTimer() {
+    const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+    const s = String(seconds % 60).padStart(2, '0');
+    timerDisplay.textContent = m + ':' + s;
+  }
+
+  timerToggle.addEventListener('click', () => {
+    if (timerId) {
+      clearInterval(timerId);
+      timerId = null;
+      timerToggle.textContent = 'Tiếp tục';
+    } else {
+      timerId = setInterval(() => {
+        seconds += 1;
+        renderTimer();
+      }, 1000);
+      timerToggle.textContent = 'Tạm dừng';
+    }
+  });
+
+  timerReset.addEventListener('click', () => {
+    if (timerId) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+    seconds = 0;
+    renderTimer();
+    timerToggle.textContent = 'Bắt đầu';
+  });
+
+  const checks = Array.from(document.querySelectorAll('.slide-check'));
+  const progressText = document.getElementById('progressText');
+  const progressFill = document.getElementById('progressFill');
+  const STORAGE_KEY = 'scenetiq_part3_progress';
+
+  function updateProgress() {
+    const done = checks.filter(c => c.checked).length;
+    progressText.textContent = done + ' / ' + checks.length + ' slide';
+    progressFill.style.width = ((done / checks.length) * 100) + '%';
+    const state = {};
+    checks.forEach(c => {
+      state[c.dataset.id] = c.checked;
+      c.parentElement.classList.toggle('checked', c.checked);
+    });
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    checks.forEach(c => {
+      if (saved[c.dataset.id]) c.checked = true;
+    });
+  } catch (e) {}
+  updateProgress();
+  checks.forEach(c => c.addEventListener('change', updateProgress));
+
+  document.querySelectorAll('.qa-q').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = btn.parentElement;
+      const open = item.classList.toggle('open');
+      btn.querySelector('.qa-icon').textContent = open ? '−' : '+';
+    });
+  });
+</script>
+</body>
+</html>

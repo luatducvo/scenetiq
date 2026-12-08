@@ -1,6 +1,6 @@
 # Chạy evaluation ScanNet++ trên Colab
 
-Quy trình gồm ba phần: tạo bundle trên máy, chạy `notebooks/scannetpp_eval.ipynb` trên Colab, rồi chấm điểm trên máy. Chi tiết kỹ thuật của bộ đánh giá nằm ở [docs/agents/evaluation.md](agents/evaluation.md).
+Quy trình gồm ba phần: tạo bundle trên máy, chạy `notebooks/scannetpp_eval.ipynb` trên Colab, rồi chấm điểm trên máy. Chi tiết kỹ thuật của bộ đánh giá nằm ở [docs/agents/evaluation.md](../agents/evaluation.md).
 
 ## Cần có
 

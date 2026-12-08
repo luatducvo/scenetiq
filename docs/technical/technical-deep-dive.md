@@ -19,31 +19,31 @@
 
 ### 1.1 Vòng đời một Scene (từ upload đến truy vấn)
 
-[![Scene lifecycle, part a: upload photos and build the Reconstruction (steps 1–15)](assets/diagrams/1-1a-scene-lifecycle.png)](assets/diagrams/1-1a-scene-lifecycle.html)
+[![Scene lifecycle, part a: upload photos and build the Reconstruction (steps 1–15)](../assets/diagrams/1-1a-scene-lifecycle.png)](../assets/diagrams/1-1a-scene-lifecycle.html)
 
-[![Scene lifecycle, part b: load the Reconstruction and answer a Query (steps 16–21)](assets/diagrams/1-1b-scene-lifecycle.png)](assets/diagrams/1-1b-scene-lifecycle.html)
+[![Scene lifecycle, part b: load the Reconstruction and answer a Query (steps 16–21)](../assets/diagrams/1-1b-scene-lifecycle.png)](../assets/diagrams/1-1b-scene-lifecycle.html)
 
 ### 1.2 Core logic: 8 Stage của `ModelPipeline.run`
 
-[![The 8 stages of ModelPipeline.run in three groups, with the data passed between stages](assets/diagrams/1-2-pipeline-stages.png)](assets/diagrams/1-2-pipeline-stages.html)
+[![The 8 stages of ModelPipeline.run in three groups, with the data passed between stages](../assets/diagrams/1-2-pipeline-stages.png)](../assets/diagrams/1-2-pipeline-stages.html)
 
 **Luồng dữ liệu và bất biến.** Sau Stage ② số điểm $P$ và thứ tự điểm cố định cho tới cuối. Mọi mảng theo điểm (màu, primitive id, instance id) đều dùng cùng chỉ số $j$, nên `points.ply` và `instance_ids.bin` ghép với nhau theo vị trí.
 
 ### 1.3 Chi tiết tuần tự bên trong từng Stage
 
-[![Steps inside Reconstructing and Fusing](assets/diagrams/1-3a-geometry-stages.png)](assets/diagrams/1-3a-geometry-stages.html)
+[![Steps inside Reconstructing and Fusing](../assets/diagrams/1-3a-geometry-stages.png)](../assets/diagrams/1-3a-geometry-stages.html)
 
-[![Aligning: gravity consensus, floor RANSAC and scene rotation](assets/diagrams/1-3b-aligning.png)](assets/diagrams/1-3b-aligning.html)
+[![Aligning: gravity consensus, floor RANSAC and scene rotation](../assets/diagrams/1-3b-aligning.png)](../assets/diagrams/1-3b-aligning.html)
 
-[![Steps inside Superpoints and Masking, both feeding Merging](assets/diagrams/1-3c-instance-stages.png)](assets/diagrams/1-3c-instance-stages.html)
+[![Steps inside Superpoints and Masking, both feeding Merging](../assets/diagrams/1-3c-instance-stages.png)](../assets/diagrams/1-3c-instance-stages.html)
 
-[![Steps inside Merging (MV3DIS)](assets/diagrams/1-3d-merging.png)](assets/diagrams/1-3d-merging.html)
+[![Steps inside Merging (MV3DIS)](../assets/diagrams/1-3d-merging.png)](../assets/diagrams/1-3d-merging.html)
 
 Stage ⑦ và ⑧ được trình bày ở mục 2 và 3.
 
 ### 1.4 Quản lý GPU theo thời gian
 
-[![GPU residency over a job: transient models are freed, resident models stay for the Query API](assets/diagrams/1-4-gpu-residency.png)](assets/diagrams/1-4-gpu-residency.html)
+[![GPU residency over a job: transient models are freed, resident models stay for the Query API](../assets/diagrams/1-4-gpu-residency.png)](../assets/diagrams/1-4-gpu-residency.html)
 
 Model tạm được giải phóng trong `finally` (kể cả khi lỗi). Model thường trú được dùng chung với API Query, có lock khi nạp; lock của Qwen3-VL được giữ trong suốt một lần generate, vì Query và Captioning có thể gọi nó từ hai thread khác nhau.
 
@@ -65,9 +65,9 @@ Ba thách thức và cách giải quyết:
 
 ### 2.2 Sơ đồ thuật toán
 
-[![Instance embedding, part a: visibility test and view selection](assets/diagrams/2-2a-view-selection.png)](assets/diagrams/2-2a-view-selection.html)
+[![Instance embedding, part a: visibility test and view selection](../assets/diagrams/2-2a-view-selection.png)](../assets/diagrams/2-2a-view-selection.html)
 
-[![Instance embedding, part b: splat mask, three crops, SigLIP2 and weighted fusion](assets/diagrams/2-2b-crop-fusion.png)](assets/diagrams/2-2b-crop-fusion.html)
+[![Instance embedding, part b: splat mask, three crops, SigLIP2 and weighted fusion](../assets/diagrams/2-2b-crop-fusion.png)](../assets/diagrams/2-2b-crop-fusion.html)
 
 ### 2.3 Bước 1 — Chiếu điểm và kiểm tra hiển thị (`visible_pixels`)
 
@@ -178,9 +178,9 @@ Embedding ảnh mạnh về hình thức nhưng yếu với những câu hỏi v
 
 ### 3.2 Sơ đồ tổng thể
 
-[![Captioning, part a: visual prompting of the top 3 views](assets/diagrams/3-2a-captioning.png)](assets/diagrams/3-2a-captioning.html)
+[![Captioning, part a: visual prompting of the top 3 views](../assets/diagrams/3-2a-captioning.png)](../assets/diagrams/3-2a-captioning.html)
 
-[![Captioning, part b: schema-forced generation, parsing and per-Aspect embedding](assets/diagrams/3-2b-captioning.png)](assets/diagrams/3-2b-captioning.html)
+[![Captioning, part b: schema-forced generation, parsing and per-Aspect embedding](../assets/diagrams/3-2b-captioning.png)](../assets/diagrams/3-2b-captioning.html)
 
 ### 3.3 Visual prompting (`boxed_crop`)
 
@@ -200,7 +200,7 @@ Mỗi Instance dùng 3 View đầu tiên của kế hoạch, theo thứ hạng �
 
 ### 3.4 Schema đầu ra
 
-[![Caption, EmbeddedCaption and Instance classes with field limits](assets/diagrams/3-4-caption-schema.png)](assets/diagrams/3-4-caption-schema.html)
+[![Caption, EmbeddedCaption and Instance classes with field limits](../assets/diagrams/3-4-caption-schema.png)](../assets/diagrams/3-4-caption-schema.html)
 
 Giới hạn của schema: `name` 1–40 ký tự; `synonyms` tối đa 3 phần tử, mỗi phần tử ≤ 40 ký tự; mỗi Aspect ≤ 200 ký tự (`identity`: vật là gì và còn gọi là gì; `appearance`: màu, hình dạng, kích thước; `material`: chất liệu, các bộ phận; `use`: dùng để làm gì). Mọi khoá đều bắt buộc, không được có khoá thừa (`additionalProperties: false`). Một Aspect được để chuỗi rỗng nếu ảnh không cho thấy khía cạnh đó, ví dụ không nhìn ra chất liệu. Cách này tốt hơn việc ép VLM bịa ra thông tin.
 
@@ -214,7 +214,7 @@ $$
 y_t = \arg\max_v \tilde z_{t,v}\quad(\text{greedy})
 $$
 
-[![Constrained decoding loop with the xgrammar token mask](assets/diagrams/3-5-constrained-decoding.png)](assets/diagrams/3-5-constrained-decoding.html)
+[![Constrained decoding loop with the xgrammar token mask](../assets/diagrams/3-5-constrained-decoding.png)](../assets/diagrams/3-5-constrained-decoding.html)
 
 Hệ quả: **đầu ra luôn đúng cú pháp và đúng cấu trúc** (đủ khoá, đúng kiểu, độ dài trong giới hạn), không cần sinh lại hay sửa JSON bằng regex.
 
@@ -231,6 +231,7 @@ $$
 
   Hệ số 12 token/ký tự là trường hợp xấu nhất: một ký tự ngoài BMP bị escape thành cặp surrogate `\uXXXX\uXXXX`. Với ngân sách này, một reply đúng schema luôn có đủ chỗ để đóng ngoặc. Trong thực tế reply ngắn hơn nhiều và dừng ngay khi JSON đóng.
 - Greedy decoding (`do_sample=False`) cho kết quả **tái lập được**.
+- **Sinh theo lô 8 Instance** (`CAPTION_BATCH_SIZE`): prompt được đệm bên trái để token cuối của mọi hàng thẳng cột; mỗi hàng có một grammar matcher riêng nên mỗi reply vẫn đúng schema. Hết bộ nhớ GPU thì lô được chia đôi và chạy lại. Một `LogitsProcessor` đo thời điểm bước sinh đầu tiên để tách thời gian prefill khỏi thời gian sinh; số liệu được ghi vào ghi chú của Stage.
 
 ### 3.6 Kiểm tra lần hai và chuẩn hoá (`parse_caption`)
 
@@ -238,7 +239,7 @@ Dù decoding đã có ràng buộc, kết quả vẫn được kiểm tra lại:
 
 > name = "sofa", synonyms = ["couch", "settee"] → *"A sofa, also called a couch or settee."*
 
-Nhờ vậy mọi Instance **luôn có ít nhất một Aspect** để nhúng. Reply không dùng được làm job thất bại thay vì lặng lẽ bỏ qua Instance: một Instance không có Caption sẽ làm hỏng bộ lọc tên khi truy vấn.
+Nhờ vậy mọi Instance **luôn có ít nhất một Aspect** để nhúng. Reply không dùng được làm job thất bại thay vì lặng lẽ bỏ qua Instance: một Instance không có Caption sẽ không bao giờ qua được cổng nhãn khi truy vấn.
 
 ### 3.7 Nhúng theo Aspect (`embed_descriptions`)
 
@@ -280,15 +281,15 @@ với $\iota$ = `Instruct: Given a description of an object in a scene, retrieve
 
 ### 4.1 Luồng trả lời một Query (`answer_query`)
 
-[![answer_query: spatial path or fallback to a plain query](assets/diagrams/4-1-answer-query.png)](assets/diagrams/4-1-answer-query.html)
+[![answer_query: spatial path or fallback to a plain query](../assets/diagrams/4-1-answer-query.png)](../assets/diagrams/4-1-answer-query.html)
 
 Ví dụ đầu ra của parser cho “cái đèn gần sofa”:
 
 ```json
 {
   "objects": [
-    {"id": "a", "phrase": "lamp", "aspects": ["identity"]},
-    {"id": "b", "phrase": "sofa", "aspects": ["identity"]}
+    {"id": "a", "phrase": "lamp", "aspects": ["identity"], "categories": ["lamp"]},
+    {"id": "b", "phrase": "sofa", "aspects": ["identity"], "categories": ["sofa"]}
   ],
   "target": "a",
   "constraints": [{"relation": "near", "subject": "a", "anchors": ["b"]}],
@@ -298,11 +299,13 @@ Ví dụ đầu ra của parser cho “cái đèn gần sofa”:
 
 Câu tiếng Việt được chuyển thành phrase tiếng Anh, là ngôn ngữ của Caption và của SigLIP2. Parser dùng cùng cơ chế schema-forced generation như ở mục 3.5, sau đó kiểm tra ngữ nghĩa (target phải tồn tại, đúng số anchor theo Relation, không tự làm anchor của mình…).
 
+`categories` là loại vật mà câu nêu ra, dùng cho cổng nhãn ở mục 4.2; “thứ gì đó màu đỏ” có `categories` rỗng. Request mang theo camera của viewer (`viewer`: vị trí và hướng nhìn); nếu không có camera, các ràng buộc trái/phải/trước/sau bị bỏ và được ghi vào `unsupported`.
+
 ### 4.2 Hybrid Ranking (`run_query`)
 
 Đầu vào: phrase $p$, tập Aspect được hỏi $A_p\subseteq\mathcal{A}$, các Instance $i=1..n$ của Scene.
 
-[![run_query: two channels, per-Scene z-score, fusion, name filter and relative score cut](assets/diagrams/4-2-hybrid-ranking.png)](assets/diagrams/4-2-hybrid-ranking.html)
+[![run_query: two channels, per-Scene z-score, fusion, label gate and relative score](../assets/diagrams/4-2-hybrid-ranking.png)](../assets/diagrams/4-2-hybrid-ranking.html)
 
 **(1) Điểm kênh ảnh.** Văn bản ngắn được bọc template giống cách SigLIP2 được huấn luyện:
 
@@ -339,38 +342,48 @@ $$
 
 Thứ tự xếp hạng: $f_i$ giảm dần, hoà thì theo $s^{\text{img}}_i$ giảm dần, rồi theo id. Ý nghĩa của z-score: điều quan trọng không phải cosine tuyệt đối mà là **Instance này nổi bật đến mức nào so với phần còn lại của cảnh** theo từng kênh. Hai kênh có trọng số bằng nhau.
 
-**(4) Bộ lọc tên (`is_semantic_match`).** Gọi $W(\cdot)$ là tập từ sau khi tách token `[a-z0-9]+`, bỏ stopword (a, the, of, object, thing…), bỏ từ một ký tự, và thêm dạng stem số nhiều (bỏ “-es” nếu từ dài hơn 3 ký tự, bỏ “-s” nếu dài hơn 2). Instance $i$ được giữ nếu:
+**(4) Cổng nhãn (`gate_instances`).** Mỗi object có thể mang `categories` $C$, là loại vật parser đọc được trong câu. Gọi $T(\cdot)$ là dãy từ `[a-z0-9]+` sau khi đưa về số ít (`singular`: chairs→chair, shelves→shelf, boxes→box…) và $L_i=\{\text{name}_i\}\cup\text{synonyms}_i$ là nhãn của Instance $i$:
 
 $$
-W(p)=\varnothing
-\;\vee\; W(p)\cap W\bigl(\text{name}_i\cup\text{synonyms}_i\bigr)\neq\varnothing
-\;\vee\; \exists a\in A_p\,(\text{hoặc }\mathcal{A}\text{ nếu }A_p=\varnothing):\ W(p)\cap W(d_{i,a})\ne\varnothing
-\;\vee\; s^{\text{cap}}_i \ge 0.35
-$$
-
-Bộ lọc này chặn trường hợp “giống về hình ảnh nhưng sai loại vật” (ví dụ một cái ghế đôn bị SigLIP2 cho điểm cao khi tìm “bàn nhỏ”). Điều kiện cuối là lối thoát ngữ nghĩa cho từ đồng nghĩa không trùng chữ (“couch” với “sofa”).
-
-**(5) Điểm tương đối và cắt.** Trên các Instance qua bộ lọc $\mathcal{K}$:
-
-$$
-\text{score}_i = \begin{cases} f_i / \max_{k\in\mathcal{K}} f_k & \max f > 10^{-12}\\ 1 & \text{ngược lại}\end{cases},
+\text{exact}(c,\ell) \iff \operatorname{join}T(c) = \operatorname{join}T(\ell),
 \qquad
-\text{Plain Query giữ } \{i\in\mathcal{K} : \text{score}_i \ge 0.5\}
+\text{fits}(c,\ell) \iff \text{exact}(c,\ell)\ \vee\ \bigl(\operatorname{last}T(c)=\operatorname{last}T(\ell)\ \wedge\ T(c)\subseteq T(\ell)\bigr)
 $$
 
-**Không có top-k**: số kết quả do mức liên quan quyết định, không do một hằng số đếm. Với 10 cái ghế, cả 10 đều có thể được trả về.
+$$
+\lambda_i = \begin{cases}
+1 & \exists\, c\in C,\ \ell\in L_i:\ \text{exact}(c,\ell)\\
+0.9 & \exists\, c\in C,\ \ell\in L_i:\ \text{fits}(c,\ell)\\
+\text{bị loại} & \text{ngược lại}
+\end{cases}
+$$
+
+“book shelf” khớp đúng “bookshelf” (ghép liền), “chair” khớp lỏng “office chair” (cùng danh từ chính), còn “chair” không khớp “chair cushion” (danh từ chính khác). Nếu **không Instance nào** khớp, Qwen3-VL được hỏi một lần: chọn trong danh sách tên của cảnh những tên chỉ cùng loại vật (schema `enum` chỉ cho phép tên có thật, cache LRU 512). Tên được chọn nhận $\lambda=0.9$; nhờ vậy “couch” vẫn tìm được Instance tên “sofa”. Vẫn không có thì câu trả lời rỗng: vật không có trong cảnh. Object không có categories giữ mọi Instance trừ tường, sàn, trần (trừ khi Query gọi tên chúng).
+
+Lý do không dùng ngưỡng trên điểm thô: đo trên dữ liệu thật, khoảng điểm ảnh và điểm Caption của vật đúng, vật sai loại và vật không có trong cảnh chồng lấn nhau, nên không ngưỡng cố định nào tách được. Tên trong Caption là tín hiệu rời rạc, ổn định hơn.
+
+**(5) Điểm tương đối và cắt.** Gọi $\mathcal{K}$ là các Instance qua cổng. Mức sàn là điểm hợp nhất thấp nhất **của cả cảnh**, mức trần là Instance tốt nhất trong $\mathcal{K}$:
+
+$$
+\text{score}_i = \frac{f_i - \min_{j} f_j}{\max_{k\in\mathcal{K}} f_k - \min_{j} f_j}\cdot\lambda_i,\qquad i\in\mathcal{K}
+\quad(\text{mẫu}\le 10^{-12}\Rightarrow \text{score}_i=\lambda_i)
+$$
+
+Plain Query có categories trả về **mọi** Instance qua cổng, vì cổng đã quyết định liên quan; không có categories thì giữ $\{i : \text{score}_i \ge 0.5\cdot\max_k \text{score}_k\}$.
+
+**Không có top-k**: số kết quả do mức liên quan quyết định, không do một hằng số đếm. Với 10 cái ghế, cả 10 đều được trả về.
 
 #### Ví dụ số
 
-Query “red chair” (aspects = identity, appearance), Scene có 3 Instance:
+Query “red chair” (categories = chair, aspects = identity, appearance), Scene có 3 Instance:
 
-| Instance | Caption | $s^{\text{img}}$ | $s^{\text{cap}}$ | $z_{\text{img}}$ | $z_{\text{cap}}$ | $f$ | Bộ lọc tên | score |
+| Instance | Caption name | $s^{\text{img}}$ | $s^{\text{cap}}$ | $z_{\text{img}}$ | $z_{\text{cap}}$ | $f$ | $\lambda$ | score |
 |---|---|---|---|---|---|---|---|---|
-| 0 | red chair | 0.18 | 0.72 | 1.373 | 1.177 | **1.275** | ✓ (“chair”) | **1.00** ✓ |
-| 1 | blue chair | 0.12 | 0.60 | −0.392 | 0.091 | −0.151 | ✓ (“chair”) | −0.12 ✗ |
-| 2 | table, appearance “a red wooden table” | 0.10 | 0.45 | −0.981 | −1.268 | −1.124 | ✓ (“red” trong appearance) | −0.88 ✗ |
+| 0 | chair (màu đỏ) | 0.18 | 0.72 | 1.373 | 1.177 | **1.275** | 1 (khớp đúng) | **1.00** ✓ |
+| 1 | office chair (màu xanh) | 0.12 | 0.60 | −0.392 | 0.091 | −0.151 | 0.9 (khớp lỏng) | 0.37 ✓ |
+| 2 | table (gỗ đỏ) | 0.10 | 0.45 | −0.981 | −1.268 | −1.124 | bị loại | — |
 
-Kết quả: chỉ Instance 0. Ví dụ này cho thấy bộ lọc tên khá rộng (Instance 2 lọt qua nhờ chữ “red”); chính ngưỡng tỉ lệ điểm mới loại các ứng viên yếu.
+Với $\min f = -1.124$: score của Instance 1 là $\frac{-0.151+1.124}{1.275+1.124}\times 0.9 = 0.37$. Cả hai ghế được trả về, ghế đỏ đứng đầu và có màu nóng nhất trên heatmap. Cái bàn đỏ bị cổng loại dù có chữ “red” trong mô tả.
 
 ### 4.3 Spatial Reasoning (`run_spatial_query`)
 
@@ -388,7 +401,7 @@ Sau Stage ③, trục **lên là $-Y$** và mặt phẳng ngang là **XZ**. Mỗ
 
 Mọi khoảng cách đều **tương đối với kích thước cảnh $D$**: “gần” trong một căn phòng 5 m khác với trong một hội trường 30 m, và depth của DA3 có thể sai lệch về thang đo. $\varphi$ giảm còn $e^{-1}\approx 0.37$ khi khoảng cách bằng 10% kích thước cảnh.
 
-#### 4.3.2 Hàm điểm của 13 Relation (đều nằm trong $[0,1]$)
+#### 4.3.2 Hàm điểm của 18 Relation (đều nằm trong $[0,1]$)
 
 **Nhóm metric** (subject $s$, anchor $a$):
 
@@ -419,22 +432,39 @@ $$
 
 | Relation | $g$ | Thứ tự |
 |---|---|---|
-| nearest_to($a$) | $\operatorname{gap}(c,a)$ | tăng dần |
-| farthest_from($a$) | $\operatorname{gap}(c,a)$ | giảm dần |
-| largest / smallest | thể tích bbox | giảm / tăng |
+| nearest_to($a$) | $\bigl(\operatorname{gap}(c,a),\ \lVert\mathbf{m}_c-\mathbf{m}_a\rVert\bigr)$, hoà gap thì xét khoảng cách tâm | tăng dần |
+| farthest_from($a$) | như trên | giảm dần |
+| largest / smallest | số điểm của Instance (Scene cũ chưa lưu số điểm: thể tích bbox) | giảm / tăng |
 | tallest | chiều cao bbox $b^{\max}_y-b^{\min}_y$ | giảm dần |
 | lowest | $-b^{\max}_y$ (độ cao của đáy) | tăng dần |
 
 Nhóm này cho điểm theo **thứ hạng**, không theo khoảng cách tuyệt đối: “cái ghế gần cửa nhất” luôn có đúng một đáp án điểm 1, kể cả khi mọi ghế đều xa cửa.
 
+**Nhóm theo góc nhìn người xem** (cần `viewer`: vị trí và hướng nhìn $\mathbf{v}$ của camera trong hệ Reconstruction). Hướng nhìn được chiếu lên mặt ngang và chuẩn hoá thành $\hat{\mathbf{f}}$; trục phải là $\hat{\mathbf{r}}=\hat{\mathbf{f}}\times\mathbf{u}$ với $\mathbf{u}=(0,-1,0)$. Với $\boldsymbol\delta=\mathbf{m}_s-\mathbf{m}_a$, $x=\boldsymbol\delta\cdot\hat{\mathbf{r}}$, $z=\boldsymbol\delta\cdot\hat{\mathbf{f}}$:
+
+$$
+\begin{aligned}
+\text{right\_of}(s,a) &= \mathbb{1}[x>0]\cdot\frac{|x|}{|x|+|z|}\cdot\varphi\bigl(\operatorname{gap}(s,a),D\bigr), & \text{left\_of}&:\ \mathbb{1}[x<0]\ \text{thay cho}\ \mathbb{1}[x>0]\\
+\text{behind}(s,a) &= \mathbb{1}[z>0]\cdot\frac{|z|}{|x|+|z|}\cdot\varphi\bigl(\operatorname{gap}(s,a),D\bigr), & \text{in\_front\_of}&:\ \mathbb{1}[z<0]\ \text{thay cho}\ \mathbb{1}[z>0]
+\end{aligned}
+$$
+
+Phân số $|x|/(|x|+|z|)$ thưởng cho vật nằm rõ về một phía hơn vật lệch chéo. Camera nhìn thẳng lên hoặc xuống (không có hướng ngang) cho điểm 0.
+
+**Chứa:**
+
+$$
+\text{inside}(s,a) = \frac{\operatorname{vol}(\text{box}_s\cap\text{box}_a)}{\operatorname{vol}(\text{box}_s)}
+$$
+
 #### 4.3.3 Thuật toán và bộ giải ràng buộc
 
-[![run_spatial_query: asymmetric candidate sets, exhaustive solve and fallback](assets/diagrams/4-3-spatial-solver.png)](assets/diagrams/4-3-spatial-solver.html)
+[![run_spatial_query: asymmetric candidate sets, exhaustive solve and fallback](../assets/diagrams/4-3-spatial-solver.png)](../assets/diagrams/4-3-spatial-solver.html)
 
 Hình thức hoá: với các object $o\in O$ ($|O|\le 4$), tập ứng viên $\mathcal{S}_o$, ràng buộc $\{(\rho_c, s_c, \mathbf{a}_c)\}_{c=1}^{m}$ ($m\le4$). Một **phép gán** là ánh xạ đơn ánh $\pi: O\to$ Instance với $\pi(o)\in\mathcal{S}_o$.
 
 $$
-\operatorname{Score}(\pi) = \prod_{c=1}^{m} \rho_c\bigl(\pi(s_c),\ \pi(\mathbf{a}_c)\bigr)
+\operatorname{Score}(\pi) = \prod_{c=1}^{m} \rho_c\bigl(\pi(s_c),\ \pi(\mathbf{a}_c)\bigr)\cdot \text{score}_{t}\bigl(\pi(t)\bigr)^{\alpha}\cdot\prod_{o\ne t}\text{score}_{o}\bigl(\pi(o)\bigr)^{\beta},\qquad \alpha=1,\ \beta=0.5
 $$
 
 $$
@@ -443,24 +473,26 @@ $$
 \text{kết quả} = \Bigl\{t : \operatorname{Score}^*(t) \ge 0.5\cdot\max_{t'}\operatorname{Score}^*(t')\Bigr\}
 $$
 
-Lý do chọn **tích**: đây là phép AND mềm. Một ràng buộc bằng 0 sẽ loại cả tổ hợp, và mọi ràng buộc đều phải được thoả cùng lúc.
+Lý do chọn **tích**: đây là phép AND mềm. Một ràng buộc bằng 0 sẽ loại cả tổ hợp, và mọi ràng buộc đều phải được thoả cùng lúc. Điểm phrase (mục 4.2) cũng vào tích: khi nhiều anchor cùng thoả quan hệ, anchor khớp tên hơn được chọn; số mũ $\beta=0.5$ làm ảnh hưởng của anchor nhẹ hơn target.
 
 **Bất đối xứng giữa target và anchor**, là quyết định thiết kế chính:
-- **Target không giới hạn:** cái đèn đúng quan hệ “gần sofa” có thể có điểm phrase thấp hơn những cái đèn khác. Nếu chỉ lấy top-5 theo phrase thì nó bị bỏ trước khi được chấm quan hệ.
+- **Target không giới hạn:** cái đèn đúng quan hệ “gần sofa” có thể có điểm phrase thấp hơn những cái đèn khác. Nếu chỉ lấy top-5 theo phrase thì nó bị bỏ trước khi được chấm quan hệ. Vì vậy mọi Instance qua cổng nhãn đều là ứng viên; riêng target không có categories mới bị cắt ở $0.5\times$ điểm phrase tốt nhất.
 - **Anchor có giới hạn (top 5 + biên):** anchor chỉ là mốc. Biên $0.05$ / $0.1$ loại các ứng viên yếu rõ rệt (một cái gối bị nhận nhầm là “sofa”), và luôn giữ lại ít nhất ứng viên tốt nhất.
 
 **Độ phức tạp:** $O\bigl(|\mathcal{S}_{\text{target}}|\cdot 5^{|O|-1}\cdot m\bigr)$, với $|O|\le4$ thì tối đa $125\,|\mathcal{S}_{\text{target}}|$ tổ hợp. Duyệt vét cạn cho lời giải **tối ưu toàn cục** mà vẫn chạy nhanh vì không gian nhỏ.
 
-**Suy biến an toàn:** nếu không tổ hợp nào có điểm dương (ví dụ trong cảnh không có sofa nào gần đèn), hệ thống trả lời như Plain Query với phrase của target và đặt `relations_applied=false` để giao diện báo cho người dùng.
+**Không có ứng viên:** nếu một object không còn ứng viên nào sau cổng nhãn (ví dụ trong cảnh không có sofa), câu trả lời rỗng.
+
+**Suy biến an toàn:** nếu không tổ hợp nào có điểm dương (ví dụ trong cảnh có sofa nhưng không đèn nào thoả quan hệ), hệ thống trả lời như Plain Query với phrase của target và đặt `relations_applied=false` để giao diện báo cho người dùng.
 
 #### Ví dụ số
 
-“the lamp near the sofa”, kích thước cảnh $D=8$ m, $\gamma D = 0.8$ m. Một sofa (anchor duy nhất qua biên), hai đèn:
+“the lamp near the sofa”, kích thước cảnh $D=8$ m, $\gamma D = 0.8$ m. Một sofa (anchor duy nhất, khớp đúng nhãn, điểm phrase 1), hai đèn có điểm phrase 1.0 và 0.8:
 
-| Đèn | $\operatorname{gap}(\text{đèn},\text{sofa})$ | $\text{near}=e^{-\text{gap}/0.8}$ | Ngưỡng $0.5\times0.779=0.389$ |
-|---|---|---|---|
-| A | 0.2 m | **0.779** | ✓ |
-| B | 2.5 m | 0.044 | ✗ |
+| Đèn | $\operatorname{gap}(\text{đèn},\text{sofa})$ | $\text{near}=e^{-\text{gap}/0.8}$ | phrase(đèn) | Score | Ngưỡng $0.5\times0.779=0.389$ |
+|---|---|---|---|---|---|
+| A | 0.2 m | 0.779 | 1.0 | **0.779** | ✓ |
+| B | 2.5 m | 0.044 | 0.8 | 0.035 | ✗ |
 
 Chỉ đèn A được trả về, kèm anchor là sofa để viewer tô cùng.
 
@@ -468,11 +500,11 @@ Chỉ đèn A được trả về, kèm anchor là sofa để viewer tô cùng.
 
 | Trường | Ý nghĩa |
 |---|---|
-| `score` | Plain: $f_i/\max f$; Spatial: $\operatorname{Score}^*(t)$. Dùng làm vị trí trên thang màu heatmap |
+| `score` | Plain: $\text{score}_i$ ở bước (5); Spatial: $\operatorname{Score}^*(t)$. Dùng làm vị trí trên thang màu heatmap |
 | `image_score`, `caption_score`, `caption_aspect` | $s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$: giải thích vì sao khớp |
 | `anchors` | Các Instance làm mốc trong phép gán tốt nhất |
 | `relations_stated` / `relations_applied` | Query có nêu quan hệ không / quan hệ có được áp dụng không |
-| `unsupported` | Phần câu không biểu diễn được (trái/phải, phủ định, đếm…) |
+| `unsupported` | Phần câu không biểu diễn được (phủ định, đếm…; trái/phải khi request không kèm camera) |
 | `parse_failed` | Parser thất bại, hệ thống đã dùng toàn bộ câu như một phrase |
 
 ---
@@ -482,9 +514,10 @@ Chỉ đèn A được trả về, kèm anchor là sofa để viewer tô cùng.
 | Câu hỏi | Ý trả lời |
 |---|---|
 | Vì sao cần hai kênh, không dùng mỗi SigLIP2? | SigLIP2 mạnh về hình thức nhưng yếu với công dụng, chất liệu, tên gọi khác; Caption theo Aspect bù phần đó. z-score cho phép hợp nhất hai thang khác nhau mà không cần tinh chỉnh. |
-| Vì sao không dùng top-k? | Số lượng không nói lên mức liên quan: 10 cái ghế thì phải trả về 10. Thay bằng bộ lọc tên + tỉ lệ điểm. |
+| Vì sao không dùng top-k? | Số lượng không nói lên mức liên quan: 10 cái ghế thì phải trả về 10. Thay bằng cổng nhãn (loại vật trong Caption) và tỉ lệ điểm. |
+| Vì sao lọc bằng tên trong Caption mà không dùng ngưỡng điểm? | Điểm thô của vật đúng, vật sai và vật không có trong cảnh chồng lấn nhau, còn tên là tín hiệu rời rạc. Khi tên không khớp chữ, Qwen3-VL chọn trong danh sách tên của cảnh, nên từ đồng nghĩa (“couch”/“sofa”) vẫn được nhận. |
 | Constrained decoding có làm giảm chất lượng không? | Grammar chỉ loại các token làm JSON sai; trong những token còn lại, model vẫn chọn theo phân phối của nó. Đổi lại không bao giờ phải sinh lại vì JSON hỏng. |
 | Spatial phụ thuộc vào gì? | Bbox và hướng trọng lực. Nếu các View không đồng thuận về hướng lên, cảnh không được xoay và hệ thống báo cho người dùng. Bbox căn theo trục là một xấp xỉ. |
 | Vì sao khoảng cách tương đối với kích thước cảnh? | Thang đo của depth ước lượng có thể lệch, và “gần” phụ thuộc kích thước không gian. |
-| Các hằng số (0.5, 0.35, 0.1…) lấy từ đâu? | Chọn theo kinh nghiệm, chưa được đo trên benchmark. Đây là hạn chế và là hướng phát triển (đánh giá trên ScanNet / ScanRefer). |
-| Vì sao không xử lý trái/phải? | Trái/phải phụ thuộc góc nhìn của người nói, mà Query không cho biết góc nhìn. Hệ thống tách các phần này vào `unsupported` thay vì đoán. |
+| Các hằng số (0.5, 0.9, 0.1…) lấy từ đâu? | Chọn theo kinh nghiệm. Bộ đánh giá ScanNet++ ghi lại mọi lần parse, khớp nhãn và embedding trên GPU; `replay.py` chạy lại phần xếp hạng trên CPU để đo từng hằng số mà không cần GPU. |
+| Trái/phải phụ thuộc góc nhìn, xử lý thế nào? | Frontend gửi kèm vị trí và hướng của camera đang xem; trái/phải/trước/sau được tính theo trục của camera đó trên mặt phẳng ngang. Gọi API không kèm camera thì các quan hệ này bị bỏ và báo trong `unsupported` thay vì đoán. |

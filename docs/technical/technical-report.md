@@ -101,9 +101,10 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 
 1. **Instance Embedding đa góc nhìn**: lập kế hoạch View theo độ hiển thị, splat mask, crop đa tỉ lệ
 2. **Captioning có cấu trúc theo Aspect**: visual prompting + schema-forced generation
-3. **Query Parser**: chuyển câu tự nhiên thành ParsedQuery có kiểu với 13 Relation
-4. **Hybrid Ranking** hai kênh ảnh + Caption, bộ lọc tên
-5. **Spatial Reasoning**: hàm điểm cho 13 Relation và bộ giải ràng buộc
+3. **Query Parser**: chuyển câu tự nhiên thành ParsedQuery có kiểu với 18 Relation và loại vật (`categories`) của từng đối tượng
+4. **Hybrid Ranking** hai kênh ảnh + Caption, với cổng nhãn (label gate) quyết định Instance nào liên quan
+5. **Spatial Reasoning**: hàm điểm cho 18 Relation (gồm trái/phải/trước/sau theo camera người xem) và bộ giải ràng buộc
+6. **Bộ đánh giá trên ScanNet++**: AP phân đoạn Instance và độ chính xác Query, có chế độ replay chạy lại phần xếp hạng trên CPU
 
 ---
 
@@ -235,13 +236,14 @@ Bốn **Aspect** (identity, appearance, material, use) là trục chính của h
   `max_new_tokens = len(JSON khung rỗng) + 12 × (40 × (1 + 3) + 200 × 4)`
   (12 token/ký tự là trường hợp xấu nhất: một cặp surrogate bị escape).
 - Greedy decoding (`do_sample=False`) để kết quả tái lập được.
+- **Sinh theo lô:** các Instance được caption theo lô 8 (`CAPTION_BATCH_SIZE`). Tokenizer đệm bên trái; mỗi hàng của lô có một grammar matcher riêng. Nếu hết bộ nhớ GPU, lô được chia đôi rồi chạy lại. Mỗi job ghi số lô, số token prompt và token sinh ra, thời gian prefill và tổng thời gian vào ghi chú của Stage.
 - Vẫn kiểm tra lại bằng `parse_caption` (phòng reply bị cắt). Nếu `identity` rỗng thì tự sinh câu từ name + synonyms (“A chair, also called a seat or stool.”). Mọi Instance **bắt buộc** có Caption; reply không dùng được là lỗi và làm job thất bại, không lặng lẽ bỏ qua.
 
 **Nhúng Caption:** mỗi Aspect không rỗng được Qwen3-Embedding mã hoá riêng (pooling token cuối, chuẩn hoá L2) → mỗi Instance có tối đa 4 vector Caption.
 
 ### 4.10 Kết quả của Pipeline
 
-Mỗi `Instance` gồm: id, centroid, bbox (min/max) trong hệ đã căn trọng lực, embedding SigLIP2, Caption, và dict `Aspect → embedding`.
+Mỗi `Instance` gồm: id, số điểm, centroid, bbox (min/max) trong hệ đã căn trọng lực, embedding SigLIP2, Caption, và dict `Aspect → embedding`.
 
 ---
 
@@ -249,26 +251,27 @@ Mỗi `Instance` gồm: id, centroid, bbox (min/max) trong hệ đã căn trọn
 
 ```mermaid
 flowchart TD
-  T[Query text] --> PA[Query Parser: Qwen3-VL + JSON Schema]
+  T[Query text + camera người xem] --> PA[Query Parser: Qwen3-VL + JSON Schema]
   PA -->|lỗi parse| PL[Plain Query với toàn bộ câu]
   PA -->|không có constraint| PL2[Plain Query với phrase của target]
   PA -->|có constraint| SP[Spatial Query]
-  SP -->|điểm Relation tốt nhất = 0| PL2
-  PL --> R[Hybrid Ranking]
-  PL2 --> R
-  SP --> R2[Rank từng phrase] --> SO[Solver ràng buộc] --> OUT
+  SP -->|điểm tốt nhất = 0| PL2
+  PL --> G[Cổng nhãn theo categories]
+  PL2 --> G
+  G --> R[Hybrid Ranking]
+  SP --> G2[Cổng nhãn + rank từng phrase] --> SO[Solver ràng buộc] --> OUT
   R --> OUT[Matches + score + anchors]
 ```
 
 ### 5.1 Query Parser
 
 **Biểu diễn có kiểu (`ParsedQuery`):**
-- `objects`: tối đa 4 đối tượng, id `a..d`, mỗi đối tượng có `phrase` (cụm danh từ **tiếng Anh**, chỉ thuộc tính của riêng nó) và `aspects` (các Aspect mà phrase nói tới).
+- `objects`: tối đa 4 đối tượng, id `a..d`, mỗi đối tượng có `phrase` (cụm danh từ **tiếng Anh**, chỉ thuộc tính của riêng nó) và `aspects` (các Aspect mà phrase nói tới), cùng `categories` (tối đa 3 tên loại vật tiếng Anh, ví dụ `chair`; để trống khi câu không nêu loại vật, như “thứ gì đó màu đỏ”).
 - `target`: id của đối tượng người dùng muốn tìm.
 - `constraints`: tối đa 4 ràng buộc `(relation, subject, anchors)`.
-- `unsupported`: các phần câu không biểu diễn được (trái/phải, trước/sau, phủ định, đếm, thứ tự), trích nguyên văn để báo cho người dùng thay vì ép sai.
+- `unsupported`: các phần câu không biểu diễn được (phủ định, đếm, thứ tự…), trích nguyên văn để báo cho người dùng thay vì ép sai. `clean_unsupported` bỏ khỏi danh sách này cả câu Query, phrase của một object và từ của một Relation đã được biểu diễn, vì model đôi khi chép lại chúng.
 
-**Từ vựng 13 Relation:**
+**Từ vựng 18 Relation:**
 
 | Nhóm | Relation | Số anchor |
 |---|---|---|
@@ -277,15 +280,20 @@ flowchart TD
 | Ba ngôi | between | 2 |
 | So sánh trong tập ứng viên | nearest_to, farthest_from | 1 |
 | Cực trị | largest, smallest, tallest, lowest | 0 |
+| Theo góc nhìn người xem | left_of, right_of, in_front_of, behind | 1 |
+| Chứa | inside | 1 |
 
 **Cách hoạt động:**
 - Prompt mô tả nghĩa từng Relation và Aspect; câu Query được nhúng dưới dạng **chuỗi JSON** ở dòng cuối và được ghi rõ là dữ liệu để phân tích, không phải lệnh (chống prompt injection).
 - Ví dụ: “cái đèn gần sofa” →
-  `objects=[{a,"lamp",[identity]},{b,"sofa",[identity]}], target=a, constraints=[{near, a, [b]}]`.
+  `objects=[{a,"lamp",[identity],[lamp]},{b,"sofa",[identity],[sofa]}], target=a, constraints=[{near, a, [b]}]`.
 - Hỗ trợ đa ngôn ngữ một cách tự nhiên: Query tiếng Việt được LLM dịch sang phrase tiếng Anh, vốn là ngôn ngữ của Caption và SigLIP2.
 - Dùng chung cơ chế schema-forced generation như Captioning (schema có enum cho id, relation, aspect; số anchor tối đa theo Relation).
 - **Kiểm tra ngữ nghĩa** sau khi parse (`ParsedQuery.__post_init__`): target phải là một object, id không trùng, đúng số anchor theo Relation, không tự làm anchor của mình, anchor không lặp. Vi phạm → `QueryParseError` → hệ thống **suy biến an toàn** về Plain Query (lỗi model/CUDA thì vẫn báo lỗi request).
 - Nguyên tắc: **định tuyến dựa trên Query đã parse, không bao giờ dựa trên từ khoá**.
+- Prompt có 7 ví dụ mẫu tiếng Anh và tiếng Việt; một unit test đọc lại các ví dụ để chắc chúng vẫn là reply hợp lệ.
+- Kết quả parse được cache LRU 256 câu trong bộ nhớ, nên đổi prompt cần khởi động lại backend.
+- Trái/phải/trước/sau cần camera người xem. Query không kèm camera thì các ràng buộc này bị bỏ và được ghi vào `unsupported` (ví dụ “left of (no viewer camera)”).
 
 ### 5.2 Hybrid Ranking (`run_query`)
 
@@ -296,8 +304,12 @@ Cho một phrase `p` với Aspect `A`:
 3. **Chuẩn hoá z-score trong cảnh** cho từng kênh rồi lấy trung bình:
    `fused(i) = (z(s_img)(i) + z(s_cap)(i)) / 2`.
    Hai kênh đến từ hai model khác nhau nên thang cosine khác nhau; z-score trong phạm vi cảnh đưa chúng về cùng thang mà không cần hiệu chỉnh bằng tay.
-4. **Bộ lọc tên (`is_semantic_match`):** giữ Instance khi (a) phrase và name/synonyms của Caption có chung từ, sau khi tách token, bỏ stopword và stem số nhiều đơn giản; hoặc (b) chung từ với mô tả của các Aspect được hỏi; hoặc (c) `s_cap ≥ 0.35`. Bộ lọc này chặn các Instance chỉ “giống về hình ảnh” nhưng sai loại vật.
-5. **Cắt theo tỉ lệ điểm:** `score(i) = fused(i) / max fused`; Plain Query chỉ giữ `score ≥ 0.5`.
+4. **Cổng nhãn (`gate_instances`):** quyết định Instance nào liên quan, trước khi xét điểm.
+   - Object có `categories`: giữ Instance có name hoặc synonym của Caption khớp một category. Các từ được đưa về số ít. **Khớp đúng** (cùng các từ khi ghép liền: “book shelf” = “bookshelf”) nhận hệ số 1. **Khớp lỏng** (cùng danh từ chính và mọi từ của category đều có trong nhãn: “chair” với “office chair”) nhận hệ số 0.9.
+   - Không nhãn nào khớp: Qwen3-VL chọn trong danh sách tên của cảnh những tên chỉ cùng loại vật (schema `enum` chỉ cho phép tên có thật; cache LRU 512). Tên được chọn nhận hệ số 0.9. Vẫn không có thì câu trả lời rỗng: vật không có trong cảnh.
+   - Object không có `categories`: giữ mọi Instance trừ tường, sàn, trần (trừ khi Query gọi tên chúng).
+   - Lý do: đo trên dữ liệu thật, điểm ảnh và điểm Caption thô của vật đúng, vật sai loại và vật không có trong cảnh chồng lấn nhau, nên không ngưỡng cố định nào trên điểm thô tách được chúng. Tên trong Caption là tín hiệu rời rạc, ổn định hơn.
+5. **Điểm phrase:** `score(i) = (fused(i) − min fused của cả cảnh) / (max fused trong các Instance được giữ − min fused của cả cảnh) × hệ số nhãn`. Plain Query có `categories` trả về mọi Instance qua cổng; không có `categories` thì chỉ giữ `score ≥ 0.5 × score tốt nhất`. Không có top-k.
 
 ### 5.3 Spatial Reasoning (`run_spatial_query`)
 
@@ -317,21 +329,27 @@ Cho một phrase `p` với Aspect `A`:
 | on(s, a) | `above(s,a) × tỉ lệ chồng hình chiếu XZ (so với vật nhỏ hơn) × f(|đáy s − đỉnh a|, D)` |
 | under(s, a) | `on(a, s)` |
 | between(s, a, b) | `f(khoảng cách từ tâm s đến đoạn tâm a–tâm b, độ dài đoạn)` |
-| nearest_to / farthest_from | xếp hạng `box_gap` tới anchor trong các ứng viên của subject, điểm `1 − hạng/(n−1)` |
-| largest / smallest | xếp hạng thể tích bbox |
+| nearest_to / farthest_from | xếp hạng `box_gap` tới anchor (hoà thì theo khoảng cách tâm) trong các ứng viên của subject, điểm `1 − hạng/(n−1)` |
+| largest / smallest | xếp hạng số điểm của Instance (Scene lưu trước khi có số điểm thì dùng thể tích bbox) |
 | tallest | xếp hạng chiều cao bbox |
 | lowest | xếp hạng độ cao của đáy |
+| left_of / right_of(s, a) | camera người xem cho hướng tới `f` (chiếu lên mặt ngang) và trục phải `r = f × lên`; với `δ = tâm s − tâm a`: 0 nếu s nằm sai phía, ngược lại `|δ·r| / (|δ·r| + |δ·f|) × f(box_gap(s,a), D)` |
+| in_front_of / behind(s, a) | như trên nhưng theo trục `f`; “trước” là gần người xem hơn anchor |
+| inside(s, a) | thể tích phần bbox của s nằm trong bbox của a / thể tích bbox của s |
 
 **Thuật toán:**
-1. Mỗi phrase khác nhau được rank một lần bằng Hybrid Ranking (không cắt theo tỉ lệ điểm).
-2. **Ứng viên target:** mọi Instance qua bộ lọc tên, **không giới hạn số lượng** (để không bỏ sót target đúng quan hệ nhưng điểm phrase thấp).
+1. Mỗi object qua cổng nhãn theo `categories` của nó, rồi được rank bằng Hybrid Ranking (không cắt theo tỉ lệ điểm). Mỗi tổ hợp (phrase, Aspect, categories) chỉ rank một lần.
+2. **Ứng viên target:** mọi Instance qua cổng nhãn, **không giới hạn số lượng** (để không bỏ sót target đúng quan hệ nhưng điểm phrase thấp). Riêng target không có `categories` thì chỉ giữ điểm phrase ≥ 0.5 × tốt nhất.
 3. **Ứng viên anchor:** top 5, sau đó lọc theo biên (giữ nếu `s_img ≥ max − 0.05` **hoặc** `s_cap ≥ max − 0.1`; luôn còn ít nhất một ứng viên).
-4. **Solver (`solve`):** duyệt **tích Descartes** các ứng viên của mọi object, bỏ tổ hợp dùng một Instance hai lần; điểm tổ hợp = **tích** điểm mọi ràng buộc. Với mỗi Instance target giữ tổ hợp tốt nhất (đồng thời biết anchor nào đã thoả, trả về để viewer tô cùng). Sắp theo điểm, hoà thì theo thứ hạng phrase.
-5. Giữ đáp án có điểm Relation ≥ 0.5 × điểm tốt nhất. Nếu điểm tốt nhất = 0 (không tổ hợp nào thoả) → trả lời như Plain Query, và cờ `relations_applied=false` báo cho người dùng.
+4. Một object không còn ứng viên nào (ví dụ không có sofa trong cảnh) → câu trả lời rỗng.
+5. **Solver (`solve`):** duyệt **tích Descartes** các ứng viên của mọi object, bỏ tổ hợp dùng một Instance hai lần. Điểm tổ hợp = **tích** điểm mọi ràng buộc × `phrase(target)^1` × `Π phrase(anchor)^0.5`, nên khi nhiều anchor cùng thoả quan hệ, anchor khớp tên hơn được chọn. Với mỗi Instance target giữ tổ hợp tốt nhất (đồng thời biết anchor nào đã thoả, trả về để viewer tô cùng). Sắp theo điểm, hoà thì theo thứ hạng phrase.
+6. Giữ đáp án có điểm ≥ 0.5 × điểm tốt nhất. Nếu điểm tốt nhất = 0 (không tổ hợp nào thoả) → trả lời như Plain Query, và cờ `relations_applied=false` báo cho người dùng.
 
 Không gian tìm kiếm có giới hạn: tối đa 4 object, anchor ≤ 5 ứng viên; chỉ target là không giới hạn, nên chi phí xấp xỉ `|target| × 5³`.
 
 ### 5.4 Kết quả trả về
+
+`QueryIn`: `text` và `viewer` tuỳ chọn (vị trí và hướng nhìn của camera viewer 3D, trong hệ toạ độ Reconstruction); frontend luôn gửi camera hiện tại.
 
 `QueryOut`: danh sách match (instance_id, score, image_score, caption_score, caption_aspect, anchors) cùng các cờ `relations_stated`, `relations_applied`, `unsupported`, `parse_failed` để giao diện giải thích hệ thống đã hiểu Query đến đâu.
 
@@ -359,7 +377,7 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 |---|---|
 | `points.ply` | PLY nhị phân little-endian: x,y,z float32 + r,g,b uint8 (tự encode/decode) |
 | `instance_ids.bin` | int32 LE, **một giá trị cho mỗi điểm, cùng thứ tự với PLY** (−1 = không thuộc Instance) |
-| `instances.json` | id, centroid, bbox, Caption |
+| `instances.json` | id, số điểm, centroid, bbox, Caption |
 | `embeddings.npy` | (N, D) embedding SigLIP2 |
 | `caption_embeddings.npy` | (N, 4, D'): mỗi Instance một hàng cho mỗi Aspect **theo đúng thứ tự enum**, hàng toàn 0 nghĩa là Aspect trống |
 
@@ -371,7 +389,7 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 | `POST /scenes`, `GET /scenes`, `DELETE /scenes/{id}` | Tạo, liệt kê, xoá Scene |
 | `GET /scenes/{id}/points`, `GET /scenes/{id}/instance-ids`, `GET /scenes/{id}/instances` | Tải PLY, instance id theo điểm, danh sách Instance + Caption |
 | `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | Trạng thái, Stage, sự kiện; huỷ job |
-| `POST /scenes/{id}/query` | Query |
+| `POST /scenes/{id}/query` | Query (kèm camera người xem tuỳ chọn) |
 | `GET /health`, `GET /options` | Trạng thái backend; tham số cho frontend (giới hạn số ảnh, kích thước và chất lượng ảnh upload) |
 
 ---
@@ -381,21 +399,40 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 - Tải `points.ply` + `instance_ids.bin`, render bằng `THREE.Points`; kích thước điểm tỉ lệ với bán kính bounding sphere; camera đặt hướng `up = (0,−1,0)` khớp với Stage Aligning.
 - **Chế độ tô theo Instance:** màu của Instance thứ i có hue `(i · 0.618034) mod 1` (bước tỉ lệ vàng, để các id liền nhau có màu khác hẳn nhau), luân phiên 3 mức sáng; điểm không thuộc Instance tô xám. Rê chuột (hoặc chạm trên thiết bị cảm ứng) để xem tên vật (raycast điểm → instance_id → Caption.name).
 - **Heatmap kết quả Query:** mỗi match được tô theo `score ∈ [0,1]` trên thang màu HSL từ xanh dương (0.66) đến đỏ (0); kèm thông tin anchor của Spatial Query.
+- Mỗi Query gửi kèm vị trí và hướng của camera đang xem, để trái/phải/trước/sau được hiểu theo góc nhìn của người dùng.
 
 ---
 
 ## 8. Chất lượng mã và kiểm thử
 
 - Unit test chỉ chứa logic thuần (không filesystem, SQLite, thread, torch, open3d); model được thay bằng fake tuân theo Protocol, nên test chạy trên CI không cần GPU.
-- Các phần được test: domain, đổi camera, căn trọng lực (đồng thuận, chọn mặt phẳng, phép xoay), chọn mask, gộp nhãn, lập kế hoạch View, crop/mask, parse Caption, parser Query, ranking, spatial, answer.
+- Các phần được test: domain, đổi camera, căn trọng lực (đồng thuận, chọn mặt phẳng, phép xoay), chọn mask, gộp nhãn, lập kế hoạch View, crop/mask, parse Caption, Captioning theo lô, parser Query, cổng nhãn, LRU cache, ranking, spatial, answer, và các module đánh giá (căn hệ toạ độ, AP, sinh Query, replay).
 - Kiểm tra tĩnh: ruff, ty (type checker), ESLint, typecheck TypeScript; mọi warning khi test đều là lỗi.
 
 ---
 
-## 9. Hạn chế
+## 9. Đánh giá trên ScanNet++
 
-- Chưa hỗ trợ quan hệ phụ thuộc góc nhìn (trái/phải, trước/sau), phủ định, đếm: những phần này được tách vào `unsupported` và báo cho người dùng.
+Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/scannetpp-evaluation-colab.md). Quy tắc chi tiết: [docs/agents/evaluation.md](../agents/evaluation.md).
+
+- **Dữ liệu:** ScanNet++ val theo bố cục của Open3DIS; mỗi cảnh lấy 80 khung hình. Chỉ chấm các điểm ground truth mà các khung đã chọn nhìn thấy, và chỉ các instance có ít nhất 30% điểm được thấy.
+- **Quy trình:** `prepare.py` (CPU) đóng gói ảnh và ground truth → notebook `scannetpp_eval.ipynb` chạy SceneTIQ trên GPU → `score.py` (CPU) tính chỉ số.
+- **Căn hệ toạ độ:** Reconstruction được đưa về hệ của ground truth bằng Umeyama Sim(3) trên tâm camera, tinh chỉnh bằng ICP; nhãn được gán cho điểm ground truth bằng láng giềng gần nhất trong 5 cm.
+- **Phân đoạn:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic và theo lớp trên 84 lớp benchmark (chia head/common/tail).
+- **Query:** bốn nhóm: A ngữ nghĩa, B thuộc tính, C không gian (14 quan hệ trong 6 họ), D kết hợp. Query được sinh tự động từ bbox ground truth, cộng thêm 100 Query viết tay cho cảnh `0d2ee665be`. Query trái/phải/trước/sau lấy khung hình nhìn thấy anchor gần tâm ảnh nhất làm camera người xem.
+- **Replay:** lần chạy GPU ghi lại mọi lần parse, khớp nhãn và embedding; `replay.py` trả lời lại cùng các Query bằng code xếp hạng hiện tại trên CPU, để đo tác động của từng hằng số mà không cần GPU.
+- **Cận trên hình học:** `--geometry gt` thay DA3 bằng depth và pose thật, tách lỗi hình học khỏi lỗi phân đoạn.
+
+---
+
+## 10. Hạn chế
+
+- Chưa hỗ trợ phủ định, đếm, thứ tự: những phần này được tách vào `unsupported` và báo cho người dùng.
+- Trái/phải/trước/sau cần camera người xem; gọi API không kèm camera thì các quan hệ này bị bỏ.
+- Cổng nhãn dựa vào tên trong Caption: Caption gọi sai tên vật thì Instance đó bị loại dù hình ảnh khớp.
+- Bbox căn theo trục là một xấp xỉ hình dạng của vật.
 - Nếu các View không đồng thuận về hướng lên, cảnh không được căn trọng lực và các Relation theo phương đứng có thể sai (hệ thống có báo cho người dùng).
+- Các hằng số ranking và spatial được chọn theo kinh nghiệm; bộ replay ScanNet++ là công cụ để đo chúng.
 
 ---
 
@@ -411,6 +448,8 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 | Masking | lưới điểm / pred IoU / stability / diện tích tối thiểu / số mask tối đa | 32² / 0.8 / 0.9 / 0.1% / 255 |
 | Merging | sai số hiển thị / gộp vùng nhỏ / Instance tối thiểu | 5% / 200 điểm / 50 điểm |
 | Embedding | View/Instance / pixel tối thiểu / nới crop / trọng số crop có mask / bán kính splat tối đa | 5 / 30 / 10%, 40% / 0.5 / 12 px |
-| Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh | 3 / 60% / 35% / 448² |
-| Ranking | tỉ lệ điểm / ngưỡng Caption của bộ lọc tên | 0.5 / 0.35 |
-| Spatial | falloff / ứng viên anchor / biên Caption / biên ảnh / tỉ lệ Relation | 0.1·D / 5 / 0.1 / 0.05 / 0.5 |
+| Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô | 3 / 60% / 35% / 448² / 8 |
+| Query Parser | cache parse / cache khớp nhãn | 256 / 512 câu |
+| Ranking | tỉ lệ điểm (Query không nêu loại vật) / hệ số nhãn khớp lỏng | 0.5 / 0.9 |
+| Spatial | falloff / ứng viên anchor / biên Caption / biên ảnh / tỉ lệ Relation / tỉ lệ cắt target không có loại vật | 0.1·D / 5 / 0.1 / 0.05 / 0.5 / 0.5 |
+| Spatial | số mũ điểm phrase của target / anchor | 1 / 0.5 |
