@@ -25,5 +25,5 @@ Open `notebooks/gpu_server.ipynb` on a GPU runtime:
 
 - [Technical report](docs/technical/technical-report.md) and [deep dive](docs/technical/technical-deep-dive.md) (Vietnamese): architecture, algorithms, diagrams.
 - [ScanNet++ evaluation on Colab](docs/guides/scannetpp-evaluation-colab.md) (Vietnamese).
-- [Agent rules](docs/agents/): per-area rules for working on the code, listed in [CLAUDE.md](CLAUDE.md).
+- [Agent rules](docs/agents/): per-area rules for working on the code.
 - [Thesis](docs/thesis/README.md): SCRUM documents and defense material.

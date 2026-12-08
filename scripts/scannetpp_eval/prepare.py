@@ -311,7 +311,7 @@ def main() -> None:
         summary = prepare_scene(scene, args, classes)
         summaries.append(summary)
         print(json.dumps(summary))
-    manifest = {"scenes": scenes, "views": args.views}
+    manifest = {"benchmark": "scannetpp", "scenes": scenes, "views": args.views}
     (args.out / "bundle" / "manifest.json").write_text(json.dumps(manifest, indent=1))
     (args.out / "truth" / "summary.json").write_text(json.dumps(summaries, indent=1))
 

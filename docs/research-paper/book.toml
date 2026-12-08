@@ -1,0 +1,14 @@
+[book]
+title = "3D Scene Understanding & Multimodal AI — Research Library"
+description = "Thư viện 38 công trình nghiên cứu tiêu biểu (2015–2026) thuộc 4 chuyên đề 3D Vision, Open-Vocabulary 3D, Multimodal Grounding và 3D Benchmarks"
+language = "vi"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"
+additional-css = ["theme/custom.css"]
+no-section-label = true

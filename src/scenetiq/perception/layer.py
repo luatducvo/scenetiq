@@ -8,18 +8,15 @@ import numpy as np
 from scenetiq.domain.jobs import JobReporter
 from scenetiq.domain.scene import Stage
 from scenetiq.models.gpu_memory import free_gpu_memory
+from scenetiq.perception.cloud_superpoints import cloud_superpoints
 from scenetiq.perception.confidence import instance_confidence
+from scenetiq.perception.instance_map import InstanceMap
+from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
 from scenetiq.perception.masking import ViewMasks
 from scenetiq.perception.merging import MergeSettings, merge_instances
 from scenetiq.perception.superpoints import K_THRESH, MIN_VERTS, mesh_superpoints
-from scenetiq.reconstruction.layer import SceneGeometry
+from scenetiq.reconstruction.scene_geometry import SceneGeometry
 from scenetiq.reconstruction.view_data import ViewData
-
-
-@dataclass
-class InstanceMap:
-    instance_ids: np.ndarray
-    confidences: dict[int, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -35,7 +32,16 @@ class Masker(Protocol):
     ) -> list[ViewMasks]: ...
 
 
+class PerceptionMethod(Protocol):
+    def run(
+        self, scene: SceneGeometry, image_paths: Sequence[Path], reporter: JobReporter
+    ) -> InstanceMap: ...
+
+
 def superpoints(scene: SceneGeometry, settings: PerceptionSettings) -> np.ndarray:
+    if len(scene.triangles) == 0:
+        centres = np.stack([camera.cam_to_world[:3, 3] for camera in scene.views.cameras])
+        return cloud_superpoints(scene.points, centres, settings.k_thresh, settings.min_verts)
     return mesh_superpoints(scene.points, scene.triangles, settings.k_thresh, settings.min_verts)
 
 
@@ -49,7 +55,7 @@ def merge(
     return InstanceMap(ids, instance_confidence(scene.points, ids, scene.views, view_masks))
 
 
-class PerceptionLayer:
+class SuperpointPerception:
     def __init__(self, masker: Masker, settings: PerceptionSettings | None = None) -> None:
         self.masker = masker
         self.settings = settings or PerceptionSettings()
@@ -67,5 +73,24 @@ class PerceptionLayer:
 
         reporter.stage(Stage.MERGING)
         instance_map = merge(scene, primitives, view_masks, self.settings)
+        free_gpu_memory()
+        return instance_map
+
+
+class MaskClusteringPerception:
+    def __init__(self, masker: Masker, settings: ClusterSettings | None = None) -> None:
+        self.masker = masker
+        self.settings = settings or ClusterSettings()
+
+    def run(
+        self, scene: SceneGeometry, image_paths: Sequence[Path], reporter: JobReporter
+    ) -> InstanceMap:
+        reporter.stage(Stage.MASKING)
+        view_masks = self.masker.masks_for(
+            scene.views, image_paths, reporter.progress(len(scene.views))
+        )
+
+        reporter.stage(Stage.MERGING)
+        instance_map = cluster_masks(scene.points, scene.views, view_masks, self.settings)
         free_gpu_memory()
         return instance_map

@@ -6,14 +6,14 @@ from typing import Any
 
 from loguru import logger
 
-from scenetiq.models.resident_model import ResidentModel
-from scenetiq.understanding.captioning import (
+from scenetiq.grounding.captioning import (
     CAPTION_MAX_NEW_TOKENS,
     CAPTION_PROMPT,
     CAPTION_SCHEMA,
     Described,
     GenerationStats,
 )
+from scenetiq.models.resident_model import ResidentModel
 
 _MODEL_ID = "Qwen/Qwen3-VL-8B-Instruct"
 _MAX_PIXELS = 448 * 448

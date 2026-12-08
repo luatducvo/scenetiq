@@ -10,6 +10,8 @@ def test_from_overrides_uses_defaults() -> None:
     assert settings.token == "secret"
     assert settings.storage_root == DEFAULT_STORAGE_ROOT
     assert settings.view_stride == 1
+    assert settings.reconstruction == "fused"
+    assert settings.perception == "superpoint"
 
 
 def test_from_overrides_converts_paths_and_lists() -> None:
@@ -52,9 +54,11 @@ def test_from_overrides_refuses_wrong_types(key: str, value: object) -> None:
         ({"min_views": 0}, "min_views must be at least 1"),
         ({"min_views": 5, "max_views": 4}, "must not exceed max_views"),
         ({"view_stride": 0}, "view_stride must be at least 1"),
+        ({"reconstruction": "mesh"}, "reconstruction must be one of"),
+        ({"perception": "sam"}, "perception must be one of"),
     ],
 )
-def test_settings_checks_its_limits(values: dict[str, int], message: str) -> None:
+def test_settings_checks_its_limits(values: dict[str, int | str], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         Settings.from_overrides("t", values)
 

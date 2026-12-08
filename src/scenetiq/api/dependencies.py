@@ -7,10 +7,10 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from scenetiq.config import Settings
 from scenetiq.domain.jobs import JobStatus
+from scenetiq.grounding.query.answer import QueryEncoder, QueryParser, TextEncoder
+from scenetiq.grounding.query.labels import LabelMatcher
 from scenetiq.jobs import JobRunner, Pipeline
 from scenetiq.storage.scene_store import SceneStore
-from scenetiq.understanding.query.answer import QueryEncoder, QueryParser, TextEncoder
-from scenetiq.understanding.query.labels import LabelMatcher
 
 
 class Models(NamedTuple):

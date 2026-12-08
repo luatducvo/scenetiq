@@ -13,27 +13,25 @@ from scenetiq.log import configure_logging
 from scenetiq.storage.scene_store import SceneStore
 
 
-def build_models() -> Models:
+def build_models(reconstruction: str = "fused", perception: str = "superpoint") -> Models:
+    from scenetiq.grounding.layer import GroundingLayer
+    from scenetiq.grounding.query.labels import VLMLabelMatcher
+    from scenetiq.grounding.query.parser import VLMQueryParser
     from scenetiq.models.qwen3_embedding import Qwen3Embedder
     from scenetiq.models.qwen3_vl import Qwen3VL
     from scenetiq.models.siglip2 import SigLIP2
-    from scenetiq.perception.layer import PerceptionLayer
     from scenetiq.perception.masking import SAM2Masker
-    from scenetiq.pipeline import ModelPipeline
+    from scenetiq.pipeline import ModelPipeline, choose_perception, choose_reconstruction
     from scenetiq.reconstruction.alignment import GeoCalibUpEstimator
-    from scenetiq.reconstruction.layer import ReconstructionLayer
     from scenetiq.reconstruction.reconstructing import DA3Reconstructor
-    from scenetiq.understanding.layer import UnderstandingLayer
-    from scenetiq.understanding.query.labels import VLMLabelMatcher
-    from scenetiq.understanding.query.parser import VLMQueryParser
 
     siglip = SigLIP2()
     embedder = Qwen3Embedder()
     qwen_vl = Qwen3VL()
     pipeline = ModelPipeline(
-        ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator()),
-        PerceptionLayer(SAM2Masker()),
-        UnderstandingLayer(siglip, qwen_vl, embedder),
+        choose_reconstruction(reconstruction, DA3Reconstructor(), GeoCalibUpEstimator()),
+        choose_perception(perception, SAM2Masker()),
+        GroundingLayer(siglip, qwen_vl, embedder),
     )
     return Models(pipeline, siglip, embedder, VLMQueryParser(qwen_vl), VLMLabelMatcher(qwen_vl))
 
@@ -69,4 +67,5 @@ def create_app(settings: Settings, models: Models) -> FastAPI:
 
 def build_app() -> FastAPI:
     configure_logging()
-    return create_app(Settings.from_env(), build_models())
+    settings = Settings.from_env()
+    return create_app(settings, build_models(settings.reconstruction, settings.perception))

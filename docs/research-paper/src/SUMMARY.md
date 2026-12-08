@@ -1,0 +1,56 @@
+# Summary
+
+[Library Home](README.md)
+
+# Catalog & Indexes
+
+- [Chronological Index (2015–2026)](catalog/timeline.md)
+- [Index by Venue & Rank](catalog/venues.md)
+
+# Collections
+
+- [C1. 3D Reconstruction, Depth Estimation & Camera Calibration](collections/3d-reconstruction/README.md)
+  - [COLMAP (2016)](collections/3d-reconstruction/2016-colmap.md)
+  - [MVSNet (2018)](collections/3d-reconstruction/2018-mvsnet.md)
+  - [NeRF (2020)](collections/3d-reconstruction/2020-nerf.md)
+  - [MiDaS (2022)](collections/3d-reconstruction/2022-midas.md)
+  - [3D Gaussian Splatting (2023)](collections/3d-reconstruction/2023-3dgs.md)
+  - [Depth Anything (2024)](collections/3d-reconstruction/2024-depth-anything.md)
+  - [DUSt3R (2024)](collections/3d-reconstruction/2024-dust3r.md)
+  - [GeoCalib (2024)](collections/3d-reconstruction/2024-geocalib.md)
+  - [VGGT (2025)](collections/3d-reconstruction/2025-vggt.md)
+- [C2. 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](collections/3d-instance-segmentation/README.md)
+  - [PointNet (2017)](collections/3d-instance-segmentation/2017-pointnet.md)
+  - [PointNet++ (2017)](collections/3d-instance-segmentation/2017-pointnet-plusplus.md)
+  - [PointGroup (2020)](collections/3d-instance-segmentation/2020-pointgroup.md)
+  - [Mask3D (2023)](collections/3d-instance-segmentation/2023-mask3d.md)
+  - [SAM (2023)](collections/3d-instance-segmentation/2023-sam.md)
+  - [OpenScene (2023)](collections/3d-instance-segmentation/2023-openscene.md)
+  - [OpenMask3D (2023)](collections/3d-instance-segmentation/2023-openmask3d.md)
+  - [Open3DIS (2024)](collections/3d-instance-segmentation/2024-open3dis.md)
+  - [SAI3D (2024)](collections/3d-instance-segmentation/2024-sai3d.md)
+  - [Lowis3D (2024)](collections/3d-instance-segmentation/2024-lowis3d.md)
+  - [SAM 2 (2025)](collections/3d-instance-segmentation/2025-sam2.md)
+  - [MV3DIS (2026)](collections/3d-instance-segmentation/2026-mv3dis.md)
+- [C3. Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](collections/multimodal-3d-grounding/README.md)
+  - [CLIP (2021)](collections/multimodal-3d-grounding/2021-clip.md)
+  - [Scan2Cap (2021)](collections/multimodal-3d-grounding/2021-scan2cap.md)
+  - [SigLIP (2023)](collections/multimodal-3d-grounding/2023-siglip.md)
+  - [ConceptGraphs (2024)](collections/multimodal-3d-grounding/2024-conceptgraphs.md)
+  - [LLM-Grounder (2024)](collections/multimodal-3d-grounding/2024-llm-grounder.md)
+  - [ZSVG3D (2024)](collections/multimodal-3d-grounding/2024-zsvg3d.md)
+  - [XGrammar (2025)](collections/multimodal-3d-grounding/2025-xgrammar.md)
+  - [Hyperbolic 3D SGG (2026)](collections/multimodal-3d-grounding/2026-hyperbolic-3d-sgg.md)
+- [C4. 3D Indoor Scene Datasets & Benchmarks](collections/3d-datasets-benchmarks/README.md)
+  - [SUN RGB-D (2015)](collections/3d-datasets-benchmarks/2015-sun-rgbd.md)
+  - [S3DIS (2016)](collections/3d-datasets-benchmarks/2016-s3dis.md)
+  - [ScanNet (2017)](collections/3d-datasets-benchmarks/2017-scannet.md)
+  - [3DSSG (2020)](collections/3d-datasets-benchmarks/2020-3dssg.md)
+  - [ScanRefer (2020)](collections/3d-datasets-benchmarks/2020-scanrefer.md)
+  - [Nr3D / ReferIt3D (2020)](collections/3d-datasets-benchmarks/2020-nr3d-referit3d.md)
+  - [ScanNet200 (2022)](collections/3d-datasets-benchmarks/2022-scannet200.md)
+  - [Multi3DRefer (2023)](collections/3d-datasets-benchmarks/2023-multi3drefer.md)
+  - [ScanNet++ (2023)](collections/3d-datasets-benchmarks/2023-scannetpp.md)
+# Bibliography
+
+- [Complete References (IEEE Style)](references.md)

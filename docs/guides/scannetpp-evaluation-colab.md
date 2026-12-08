@@ -11,14 +11,13 @@ Quy trình gồm ba phần: tạo bundle trên máy, chạy `notebooks/scannetpp
 
 ```powershell
 cd D:\repos\scenetiq
-uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset D:\repos\dataset3d\Scannetpp --out datasets/scannetpp/eval --views 80 --manual datasets/scannetpp/manual_queries.0d2ee665be.json --scenes 0d2ee665be 25f3b7a318 3db0a1c8f3 5748ce6f01 6115eddb86 9071e139d9 acd95847c5 c4c04e6d6c e7af285f7d fb5a96b1a2
+uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset D:\repos\dataset3d\Scannetpp --out datasets/scannetpp/eval --views 80 --scenes 0d2ee665be 25f3b7a318 3db0a1c8f3 5748ce6f01 6115eddb86 9071e139d9 acd95847c5 c4c04e6d6c e7af285f7d fb5a96b1a2
 Compress-Archive -Path datasets/scannetpp/eval/bundle -DestinationPath datasets/scannetpp/eval/bundle.zip
 ```
 
-- 10 scene cho 2073 Query. Scene `0d2ee665be` có 342 Query, gồm 100 Query viết tay (A 25, B 20, C 35, D 20); các scene còn lại chỉ có Query sinh tự động từ ground truth.
+- 10 scene cho 638 Query, tất cả sinh tự động từ ground truth theo cùng một cách (mỗi loại tối đa 3 Query mỗi scene).
 - Depth trong bundle chỉ giữ các pixel khớp mesh ground truth (sai lệch ≤ 5%), để chế độ `gt` không fuse vùng nhìn xuyên qua cửa ra ngoài phòng.
-- `--views 80` là mức tối thiểu để mọi đáp án của 100 Query viết tay được giữ lại.
-- Chỉ chạy thử một scene: `--scenes 0d2ee665be`. File `--manual` chỉ áp dụng cho scene `0d2ee665be`.
+- Chỉ chạy thử một scene: `--scenes 0d2ee665be`.
 - `datasets/scannetpp/eval/truth` ở lại trên máy để chấm điểm; chỉ `bundle.zip` được upload.
 
 Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive/scenetiq/bundle.zip`. Notebook tự tìm file `bundle*.zip` (hoặc thư mục có `manifest.json`) trong Drive, `/content` và `/kaggle/input`, sâu tối đa 3 cấp thư mục, rồi tự giải nén.
@@ -36,11 +35,11 @@ Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive
    ```
 
    - `BUNDLE = None` tự tìm bundle; đặt đường dẫn tới thư mục bundle hoặc file `.zip` nếu có nhiều bundle.
-   - `RESULTS = None` ghi kết quả vào `MyDrive/scenetiq/scannetpp-results` khi có Drive (còn lại khi runtime bị ngắt; chạy lại sẽ bỏ qua scene đã xong, tức có `timings.json`), ngược lại vào thư mục làm việc.
+   - `RESULTS = None` ghi kết quả vào `MyDrive/scenetiq/<benchmark>-results` (với bundle ScanNet++ là `scannetpp-results`) khi có Drive (còn lại khi runtime bị ngắt; chạy lại sẽ bỏ qua scene đã xong, tức có `timings.json`), ngược lại vào thư mục làm việc.
    - Mỗi run cấp cho từng tầng một loại đầu vào, để chấm riêng từng tầng:
      - `da3`: toàn bộ hệ thống từ ảnh. Dùng để chấm Reconstruction và đo end-to-end.
-     - `gt-mesh`: dùng mesh, depth và pose thật của ScanNet++, rồi chạy Perception và Understanding. Dùng để chấm Perception theo đúng giao thức của Open3DIS.
-     - `gt-instances`: dùng mesh và Instance thật, chỉ chạy Understanding. Dùng để chấm Understanding mà không bị lỗi phân đoạn kéo xuống.
+     - `gt-mesh`: dùng mesh, depth và pose thật của ScanNet++, rồi chạy Perception và Grounding. Dùng để chấm Perception theo đúng giao thức của Open3DIS.
+     - `gt-instances`: dùng mesh và Instance thật, chỉ chạy Grounding. Dùng để chấm Grounding mà không bị lỗi phân đoạn kéo xuống.
      - `gt` (tuỳ chọn): TSDF từ depth thật, là mốc cận trên cũ.
    - Các run chạy chung một process theo từng scene, nên model chỉ tải một lần và các run sau dùng lại kết quả parse của run đầu. Nếu muốn tiết kiệm thời gian, có thể chỉ để `["da3"]`.
    - Dòng `parameters ok: ...` in ra đường dẫn bundle và kết quả đã chọn.
@@ -69,14 +68,14 @@ Tải thư mục `scannetpp-results` từ Drive, đặt sao cho có `datasets/sc
 uv run --with sentence-transformers python scripts/scannetpp_eval/score.py --truth datasets/scannetpp/eval/truth --bundle datasets/scannetpp/eval/bundle --results da3=datasets/scannetpp/eval/results/da3 gt-mesh=datasets/scannetpp/eval/results/gt-mesh gt-instances=datasets/scannetpp/eval/results/gt-instances --out datasets/scannetpp/eval/report
 ```
 
-Bỏ những run chưa chạy. Muốn chấm riêng một tầng thì dùng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_understanding.py` với cùng tham số. Kết quả:
+Bỏ những run chưa chạy. Muốn chấm riêng một tầng thì dùng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_grounding.py` với cùng tham số. Kết quả:
 
 - `report/report.md` có một phần cho mỗi tầng:
   - **Reconstruction:** ATE, AbsRel và δ<1.25 của depth, Chamfer, F@5cm.
   - **Perception:** AP class-agnostic so với ISBNet, tỉ lệ vật tìm được ở IoU 0.25 và 0.5.
-  - **Understanding:** bảng nhóm A–D, từng kind, từng họ Relation, vật vắng mặt, ablation không parser, và AP gọi tên tự do theo giao thức OE-3DIS (thêm `--no-open-ended` để bỏ qua bảng này).
+  - **Grounding:** bảng nhóm A–D, từng kind, từng họ Relation, vật vắng mặt, ablation không parser, và AP gọi tên tự do theo giao thức OE-3DIS (thêm `--no-open-ended` để bỏ qua bảng này).
   - Cuối báo cáo là thời gian chạy.
-- `report/reconstruction.csv`, `perception.csv`, `understanding.csv`: số liệu theo scene và theo từng Query.
+- `report/reconstruction.csv`, `perception.csv`, `grounding.csv`: số liệu theo scene và theo từng Query.
 
 ## 4. Chỉnh hằng số không cần GPU
 
@@ -84,7 +83,7 @@ Sau khi sửa phần xếp hạng Query (gate nhãn, công thức điểm, các 
 
 ```powershell
 uv run python scripts/scannetpp_eval/replay.py --results datasets/scannetpp/eval/results/gt-instances --out datasets/scannetpp/eval/replayed/gt-instances
-uv run python scripts/scannetpp_eval/eval_understanding.py --truth datasets/scannetpp/eval/truth --results gt-instances=datasets/scannetpp/eval/replayed/gt-instances --out datasets/scannetpp/eval/report-replayed
+uv run python scripts/scannetpp_eval/eval_grounding.py --truth datasets/scannetpp/eval/truth --results gt-instances=datasets/scannetpp/eval/replayed/gt-instances --out datasets/scannetpp/eval/report-replayed
 ```
 
 Phải chạy lại trên Colab khi:
@@ -92,6 +91,50 @@ Phải chạy lại trên Colab khi:
 - đổi prompt parser, bộ khớp nhãn hoặc encoder (replay dùng parse đã ghi);
 - `replay_misses.json` của một scene có mục nào (code mới hỏi một chuỗi chưa được ghi);
 - đổi Reconstruction, hoặc đổi Masking của Perception. Đổi superpoint hay merging thì dùng `resegment.py` trên `masks.npz` đã ghi, không cần GPU.
+
+## ScanRefer và Nr3D
+
+Đánh giá Grounding Layer trên hai benchmark chuẩn, dùng lại đúng `run_gpu.py` và notebook ở trên. ScanRefer và Nr3D là hai bộ câu hỏi trên cùng các scene ScanNet v2, nên chúng nằm chung **một bundle ScanNet** (20 scene dùng chung). Tổng cộng chỉ có hai bundle: `bundle.zip` (ScanNet++) và `bundle-scannet.zip` (ScanRefer + Nr3D).
+
+### Dữ liệu nằm ở đâu
+
+| Dữ liệu | Vị trí | Upload? |
+|---|---|---|
+| ScanNet v2 gốc (`scans/<scene>/`, `scannetv2-labels.combined.tsv`) | trên máy, ví dụ `D:\repos\dataset3d\scannet-dataset\data` | không |
+| `ScanRefer_filtered_val.json`, `nr3d.csv`, `scannetv2_val.txt` | trên máy, cùng thư mục trên | không |
+| Bundle ScanNet (ảnh, depth, pose, mesh, Query) | `datasets/scannet/eval/bundle` | có, dạng zip |
+| Ground truth để chấm | `datasets/scannet/eval/truth` | không, ở lại trên máy |
+| Kết quả chạy GPU | Drive: `MyDrive/scenetiq/scannet-results` | notebook tự ghi |
+
+Mỗi scene cần trong `scans/<scene>/`: `<scene>.sens`, `<scene>_vh_clean_2.ply`, `<scene>.aggregation.json`, `<scene>_vh_clean_2.0.010000.segs.json`, `<scene>.txt`. Nếu đã có frame giải nén ở `extracted/<scene>/{color,depth,pose,intrinsic}` thì `.sens` không cần. Tải ba file chú thích trước, rồi chọn 20 scene có trong cả ScanRefer val và Nr3D test, và chỉ tải ScanNet cho 20 scene đó.
+
+### 1. Tạo bundle trên máy
+
+```powershell
+$SCANNET = "D:\repos\dataset3d\scannet-dataset\data"
+uv run python scripts/scannetpp_eval/prepare_referit.py --scannet $SCANNET --scanrefer $SCANNET\ScanRefer_filtered_val.json --nr3d $SCANNET\nr3d.csv --val-list $SCANNET\scannetv2_val.txt --scenes <20 scene> --max-per-scene 25 --out datasets/scannet/eval
+Compress-Archive -Path datasets/scannet/eval/bundle -DestinationPath datasets/scannet/eval/bundle-scannet.zip
+```
+
+`--max-per-scene 25` lấy tối đa 25 câu ScanRefer và 25 câu Nr3D mỗi scene (khoảng 500 câu mỗi benchmark).
+
+### 2. Upload và chạy
+
+1. Upload `bundle-scannet.zip` lên Drive, ví dụ `MyDrive/scenetiq/`.
+2. Khi Drive có cả hai bundle, notebook dừng với lỗi `several bundles` thay vì tự đoán, nên đặt trong cell tham số `BUNDLE = "/content/drive/MyDrive/scenetiq/bundle-scannet.zip"` (bundle ScanNet++: `.../bundle.zip`), giữ `RUNS = ["da3", "gt-mesh", "gt-instances"]`.
+3. **Runtime → Run all.** Kết quả vào `MyDrive/scenetiq/scannet-results/<run>/<scene>/`, tách khỏi `scannetpp-results`. Câu Nr3D chỉ được trả lời ở run `gt-instances`, vì Nr3D cho sẵn vật thể thật và chỉ chấm ở run đó.
+
+### 3. Chấm điểm trên máy
+
+Tải `scannet-results` từ Drive về `datasets/scannet/eval/results`, rồi:
+
+```powershell
+uv run python scripts/scannetpp_eval/score.py --truth datasets/scannet/eval/truth --bundle datasets/scannet/eval/bundle --results da3=datasets/scannet/eval/results/da3 gt-mesh=datasets/scannet/eval/results/gt-mesh gt-instances=datasets/scannet/eval/results/gt-instances --out datasets/scannet/eval/report
+```
+
+`report/report.md` có mục "Grounding benchmarks (ScanRefer, Nr3D)": số của SceneTIQ cạnh các số zero-shot đã công bố. ScanRefer: `da3` so với các phương pháp chỉ dùng ảnh, `gt-mesh` với các phương pháp có proposal dự đoán, `gt-instances` với proposal GT. Nr3D: `gt-instances`.
+
+Thời gian GPU ước tính: khoảng 1,5 giây mỗi Query cộng vài phút mỗi scene, tức khoảng 1,5 giờ cho `da3` và `gt-mesh` mỗi run, khoảng 2 giờ cho `gt-instances` (cả ScanRefer lẫn Nr3D). Toàn bộ ScanRefer val (141 scene, 9508 câu) chỉ nên chạy sau khi tập 20 scene cho số hợp lý.
 
 ## Cập nhật code trên runtime đang kết nối
 

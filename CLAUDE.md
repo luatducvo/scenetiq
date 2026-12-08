@@ -27,8 +27,8 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - [Pipeline](docs/agents/pipeline.md): the three layers, their contracts and `scenetiq.pipeline`; read it before any layer's file.
 - [Reconstruction](docs/agents/reconstruction.md): `scenetiq.reconstruction`: DA3, fusion, gravity alignment, `SceneGeometry`.
 - [Perception](docs/agents/perception.md): `scenetiq.perception`: superpoints, SAM2 masks, MV3DIS merging, Instance confidence.
-- [Understanding](docs/agents/understanding.md): `scenetiq.understanding`: Instance embeddings and Captioning.
-- [Queries](docs/agents/queries.md): `scenetiq.understanding.query`: ranking, the Query parser, Relations, stored embeddings.
+- [Grounding](docs/agents/grounding.md): `scenetiq.grounding`: Instance embeddings and Captioning.
+- [Queries](docs/agents/queries.md): `scenetiq.grounding.query`: ranking, the Query parser, Relations, stored embeddings.
 - [API](docs/agents/api.md): routes or their request and response models.
 - [Frontend](docs/agents/frontend.md): `frontend/` tooling and dependencies.
 - [Deployment](docs/agents/deployment.md): `notebooks/`, the GPU runtime, the tunnel.

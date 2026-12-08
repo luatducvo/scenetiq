@@ -6,7 +6,7 @@ from scipy import sparse
 
 from scenetiq.domain.scene import FloatArray
 from scenetiq.perception.confidence import instance_confidence
-from scenetiq.perception.layer import InstanceMap
+from scenetiq.perception.instance_map import InstanceMap
 from scenetiq.perception.masking import ViewMasks
 from scenetiq.perception.merging import labels_to_instance_ids
 from scenetiq.reconstruction.cameras import project_visible

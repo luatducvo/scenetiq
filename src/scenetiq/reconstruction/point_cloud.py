@@ -3,7 +3,7 @@ import numpy.typing as npt
 from scipy.spatial import KDTree
 
 from scenetiq.domain.scene import FloatArray
-from scenetiq.reconstruction.layer import SceneGeometry
+from scenetiq.reconstruction.scene_geometry import SceneGeometry
 from scenetiq.reconstruction.view_data import ViewData
 
 NORMAL_NEIGHBORS = 16

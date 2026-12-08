@@ -1,8 +1,9 @@
 import json
 
+import eval_grounding
 import eval_perception
 import eval_reconstruction
-import eval_understanding
+import eval_referit
 import numpy as np
 from common import (
     CLASSES_FILE,
@@ -15,6 +16,7 @@ from common import (
 )
 
 from scenetiq.evaluation.query_metrics import mean
+from scenetiq.evaluation.query_set import QueryGroup
 
 
 def runtime_section(runs) -> str:
@@ -46,29 +48,47 @@ def main() -> None:
     ]
     truths = load_truths(args.truth)
     runs = load_runs(args, truths)
-    encoder = eval_understanding.load_encoder() if args.open_ended else None
+    scene_only = {
+        s: t
+        for s, t in truths.items()
+        if any(q.group is not QueryGroup.REFERRING for q in t.queries)
+    }
+    if not scene_only:
+        referit = {label: eval_referit.evaluate(label, rs, truths) for label, rs in runs.items()}
+        write_report(
+            args.out / "report.md",
+            "SceneTIQ on ScanRefer and Nr3D",
+            [eval_referit.section(referit), runtime_section(runs)],
+        )
+        write_csv(args.out / "referit.csv", [r for v in referit.values() for r in v["rows"]])
+        return
+    encoder = eval_grounding.load_encoder() if args.open_ended else None
     geometry = eval_reconstruction.evaluate_runs(runs, truths, args.bundle)
     perception = eval_perception.evaluate_runs(runs, truths)
     baseline = eval_perception.baseline_for(args.truth, truths, perception)
-    understanding = {
-        label: eval_understanding.evaluate(label, results, truths, benchmark, encoder)
+    grounding = {
+        label: eval_grounding.evaluate(label, results, truths, benchmark, encoder)
         for label, results in runs.items()
     }
+    sections = [
+        eval_reconstruction.section(geometry),
+        eval_perception.section(perception, baseline),
+        eval_grounding.section(grounding, benchmark),
+    ]
+    referit = {label: eval_referit.evaluate(label, rs, truths) for label, rs in runs.items()}
+    if eval_referit.has_referring(truths):
+        sections.append(eval_referit.section(referit))
+        write_csv(args.out / "referit.csv", [r for v in referit.values() for r in v["rows"]])
     write_report(
         args.out / "report.md",
         "SceneTIQ on ScanNet++ (val)",
-        [
-            eval_reconstruction.section(geometry),
-            eval_perception.section(perception, baseline),
-            eval_understanding.section(understanding, benchmark),
-            runtime_section(runs),
-        ],
+        [*sections, runtime_section(runs)],
     )
     write_csv(args.out / "reconstruction.csv", [r for rows in geometry.values() for r in rows])
     write_csv(args.out / "perception.csv", [r for v in perception.values() for r in v["rows"]])
     write_csv(
-        args.out / "understanding.csv",
-        [r for v in understanding.values() for r in v["query_rows"]],
+        args.out / "grounding.csv",
+        [r for v in grounding.values() for r in v["query_rows"]],
     )
 
 

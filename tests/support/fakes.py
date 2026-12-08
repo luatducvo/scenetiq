@@ -5,8 +5,8 @@ import numpy as np
 import numpy.typing as npt
 
 from scenetiq.domain.query import ParsedQuery, QueryParseError
-from scenetiq.domain.scene import FloatArray
-from scenetiq.understanding.captioning import Described, GenerationStats
+from scenetiq.domain.scene import FloatArray, Stage
+from scenetiq.grounding.captioning import Described, GenerationStats
 
 
 class FakeTextEncoder:
@@ -103,3 +103,21 @@ class FakeUpEstimator:
     ) -> npt.NDArray[np.float32]:
         self.calls.append((images, focals))
         return self.ups
+
+
+class FakeReporter:
+    def __init__(self) -> None:
+        self.stages: list[Stage] = []
+        self.notes: list[str] = []
+
+    def stage(self, stage: Stage) -> None:
+        self.stages.append(stage)
+
+    def checkpoint(self) -> None:
+        return None
+
+    def progress(self, total: int) -> Callable[[], None]:
+        return lambda: None
+
+    def note(self, message: str) -> None:
+        self.notes.append(message)

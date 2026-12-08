@@ -18,8 +18,8 @@ from scenetiq.domain.query import (
 from scenetiq.domain.scene import Aspect, FloatArray
 from scenetiq.evaluation.alignment import Similarity
 from scenetiq.evaluation.query_set import ViewerPose
-from scenetiq.understanding.query.answer import Answer, QueryEncoder, QueryParser, TextEncoder
-from scenetiq.understanding.query.labels import LabelMatcher
+from scenetiq.grounding.query.answer import Answer, QueryEncoder, QueryParser, TextEncoder
+from scenetiq.grounding.query.labels import LabelMatcher
 
 
 class ReplayMissError(LookupError): ...

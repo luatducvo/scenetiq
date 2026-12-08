@@ -13,8 +13,8 @@ from scenetiq.evaluation.replay import (
     answer_json,
     viewer_from_json,
 )
+from scenetiq.grounding.query.answer import answer_query
 from scenetiq.storage.artifacts import load_instances
-from scenetiq.understanding.query.answer import answer_query
 
 COPIED = (
     "cameras.npz",

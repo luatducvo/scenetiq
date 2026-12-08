@@ -1,9 +1,9 @@
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.perception.layer import InstanceMap
+from scenetiq.perception.instance_map import InstanceMap
 from scenetiq.reconstruction.alignment import CONVENTIONAL_UP, apply_rotation, rotation_between
-from scenetiq.reconstruction.layer import SceneGeometry
+from scenetiq.reconstruction.scene_geometry import SceneGeometry
 from scenetiq.reconstruction.view_data import FusedGeometry, ViewData
 
 TRUTH_UP = (0.0, 0.0, 1.0)

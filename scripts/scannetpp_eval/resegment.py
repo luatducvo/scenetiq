@@ -16,8 +16,8 @@ from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
 from scenetiq.perception.mask_snapshot import unpack_masks
 from scenetiq.perception.merging import MergeSettings
 from scenetiq.reconstruction.fusion import VOXEL_SIZE, fuse
-from scenetiq.reconstruction.layer import SceneGeometry
 from scenetiq.reconstruction.point_cloud import depth_point_cloud
+from scenetiq.reconstruction.scene_geometry import SceneGeometry
 from scenetiq.reconstruction.snapshot import unpack_views
 
 

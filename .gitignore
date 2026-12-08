@@ -34,6 +34,7 @@ coverage.xml
 
 # ScanNet++ evaluation data and results
 /datasets/scannetpp/eval/
+/datasets/scannet/eval/
 
 # Log files
 /logs/
@@ -58,3 +59,7 @@ coverage.xml
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# mdBook output and Cargo build cache of docs/research-paper
+/docs/research-paper/book/
+/docs/research-paper/target/

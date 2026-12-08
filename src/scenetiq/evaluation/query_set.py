@@ -16,6 +16,7 @@ class QueryGroup(StrEnum):
     ATTRIBUTE = "attribute"
     SPATIAL = "spatial"
     COMPOSITIONAL = "compositional"
+    REFERRING = "referring"
 
 
 GROUP_TITLES: dict[QueryGroup, str] = {
@@ -23,6 +24,7 @@ GROUP_TITLES: dict[QueryGroup, str] = {
     QueryGroup.ATTRIBUTE: "B. Attribute-based Grounding",
     QueryGroup.SPATIAL: "C. Spatial Relationship Grounding",
     QueryGroup.COMPOSITIONAL: "D. Compositional Grounding",
+    QueryGroup.REFERRING: "E. Referring expressions (ScanRefer, Nr3D)",
 }
 
 KINDS: dict[QueryGroup, tuple[str, ...]] = {
@@ -45,7 +47,10 @@ KINDS: dict[QueryGroup, tuple[str, ...]] = {
         "between",
     ),
     QueryGroup.COMPOSITIONAL: ("attribute+spatial", "spatial+spatial", "attribute_anchor"),
+    QueryGroup.REFERRING: ("scanrefer", "nr3d"),
 }
+
+SCENE_GROUPS: tuple[QueryGroup, ...] = tuple(g for g in QueryGroup if g is not QueryGroup.REFERRING)
 
 RELATION_FAMILIES: dict[str, str] = {
     "above": "vertical",
@@ -236,7 +241,7 @@ TALL_MARGIN = 0.15
 LONG_ASPECT = 2.5
 FLAT_RATIO = 0.2
 ANCHOR_MIN_VOLUME = 0.02
-MAX_PER_KIND = 10
+MAX_PER_KIND = 3
 
 
 @dataclass(frozen=True)
@@ -310,6 +315,7 @@ class EvalQuery:
     anchors: tuple[int, ...] = ()
     manual: bool = False
     viewer: ViewerPose | None = None
+    tags: tuple[str, ...] = ()
 
     @property
     def multiplicity(self) -> str:
@@ -331,6 +337,7 @@ class EvalQuery:
             "class_names": list(self.class_names),
             "anchors": list(self.anchors),
             "manual": self.manual,
+            "tags": list(self.tags),
             "viewer": None
             if self.viewer is None
             else {"position": list(self.viewer[0]), "forward": list(self.viewer[1])},
@@ -350,6 +357,7 @@ class EvalQuery:
             class_names=tuple(raw.get("class_names", ())),
             anchors=tuple(int(a) for a in raw.get("anchors", ())),
             manual=bool(raw.get("manual", False)),
+            tags=tuple(str(t) for t in raw.get("tags", ())),
             viewer=_viewer_from_json(raw.get("viewer")),
         )
 
@@ -664,12 +672,13 @@ def _semantic(
     rng: np.random.Generator,
 ) -> list[EvalQuery]:
     group = QueryGroup.SEMANTIC
-    queries = []
+    by_kind: dict[str, list[EvalQuery]] = {"name": [], "long_tail": [], "synonym": []}
     for cls in classes:
         kind = "name" if cls.name in benchmark else "long_tail"
-        queries.append(_query(group, kind, cls.name, cls.ids, (cls.name,)))
+        by_kind[kind].append(_query(group, kind, cls.name, cls.ids, (cls.name,)))
         for synonym in SYNONYMS.get(cls.name, ()):
-            queries.append(_query(group, "synonym", synonym, cls.ids, (cls.name,)))
+            by_kind["synonym"].append(_query(group, "synonym", synonym, cls.ids, (cls.name,)))
+    queries = [q for kind, found in by_kind.items() for q in _pick(found, MAX_PER_KIND, rng)]
     present = {normalize_name(label) for label in present_labels}
     present_words = {w for label in present_labels for w in _words(label)}
     absent = [

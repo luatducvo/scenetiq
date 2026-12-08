@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any, get_args, get_origin, get_type_hints
 
 DEFAULT_STORAGE_ROOT = Path("./database")
+RECONSTRUCTION_METHODS = ("fused", "cloud")
+PERCEPTION_METHODS = ("superpoint", "maskclustering")
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,8 @@ class Settings:
     cors_origins: list[str] = field(
         default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
     )
+    reconstruction: str = "fused"
+    perception: str = "superpoint"
 
     def __post_init__(self) -> None:
         if self.min_views < 1:
@@ -30,6 +34,15 @@ class Settings:
             )
         if self.view_stride < 1:
             raise ValueError(f"view_stride must be at least 1, got {self.view_stride}")
+        if self.reconstruction not in RECONSTRUCTION_METHODS:
+            raise ValueError(
+                f"reconstruction must be one of {RECONSTRUCTION_METHODS}, "
+                f"got {self.reconstruction!r}"
+            )
+        if self.perception not in PERCEPTION_METHODS:
+            raise ValueError(
+                f"perception must be one of {PERCEPTION_METHODS}, got {self.perception!r}"
+            )
 
     @classmethod
     def from_overrides(cls, token: str, overrides: Mapping[str, Any]) -> Settings:
