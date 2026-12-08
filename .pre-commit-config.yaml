@@ -23,7 +23,7 @@ repos:
     rev: v2.4.3
     hooks:
       - id: codespell
-        exclude: (\.lock|\.svg)$ # hashes and path data, not words
+        exclude: (\.lock|\.svg|^datasets/scannetpp/open3dis_classes\.json)$ # hashes, path data and dataset labels as published
 
   - repo: https://github.com/kynan/nbstripout
     rev: 0.9.2

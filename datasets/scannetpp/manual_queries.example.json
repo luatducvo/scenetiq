@@ -1,0 +1,55 @@
+{
+ "09c1414f1b": [
+  {
+   "text": "the wooden bookshelf",
+   "group": "attribute",
+   "kind": "material",
+   "targets": [
+    0
+   ],
+   "class_names": [
+    "bookshelf"
+   ]
+  },
+  {
+   "text": "the shiny metal kettle",
+   "group": "attribute",
+   "kind": "appearance",
+   "targets": [
+    0
+   ],
+   "class_names": [
+    "kettle"
+   ]
+  },
+  {
+   "text": "the book inside the bookshelf",
+   "group": "spatial",
+   "kind": "inside",
+   "targets": [
+    0
+   ],
+   "class_names": [
+    "book"
+   ],
+   "anchors": [
+    0
+   ]
+  },
+  {
+   "text": "the red book on the wooden table near the window",
+   "group": "compositional",
+   "kind": "attribute+spatial",
+   "targets": [
+    0
+   ],
+   "class_names": [
+    "book"
+   ],
+   "anchors": [
+    0,
+    0
+   ]
+  }
+ ]
+}

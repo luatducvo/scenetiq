@@ -32,6 +32,9 @@ coverage.xml
 # Local storage root (Scenes, job database)
 /database/
 
+# ScanNet++ evaluation data and results
+/datasets/scannetpp/eval/
+
 # Log files
 /logs/
 

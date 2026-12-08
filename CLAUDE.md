@@ -29,4 +29,5 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - [Frontend](docs/agents/frontend.md): `frontend/` tooling and dependencies.
 - [Deployment](docs/agents/deployment.md): `notebooks/`, the GPU runtime, the tunnel.
 - [Settings](docs/agents/settings.md): `scenetiq.config`, `main.py`, logging.
+- [Evaluation](docs/agents/evaluation.md): `src/scenetiq/evaluation/`, `scripts/scannetpp_eval/`, the ScanNet++ data and its metrics.
 - [Tests](docs/agents/testing.md): `tests/`, the fakes, what a unit test may touch.
