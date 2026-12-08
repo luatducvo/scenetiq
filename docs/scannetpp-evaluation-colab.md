@@ -20,33 +20,26 @@ Compress-Archive -Path datasets/scannetpp/eval/bundle -DestinationPath datasets/
 - Đo thêm scene: `--scenes 0d2ee665be <scene khác> ...`, hoặc bỏ `--scenes` và dùng `--count 10` để lấy đều 10 scene. File `--manual` chỉ áp dụng cho scene `0d2ee665be`.
 - `datasets/scannetpp/eval/truth` ở lại trên máy để chấm điểm; chỉ `bundle.zip` được upload.
 
-Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive/scenetiq/bundle.zip`.
+Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive/scenetiq/bundle.zip`. Notebook tự tìm file `bundle*.zip` (hoặc thư mục có `manifest.json`) trong Drive, `/content` và `/kaggle/input`, sâu tối đa 3 cấp thư mục, rồi tự giải nén.
 
 ## 2. Chạy notebook trên Colab
 
 1. Colab: **File → Open notebook → GitHub**, nhập `luatducvo/scenetiq`, chọn `notebooks/scannetpp_eval.ipynb`.
 2. **Runtime → Change runtime type**: chọn GPU A100 hoặc L4. Notebook cần Python 3.13, giống `notebooks/gpu_server.ipynb`.
-3. Thêm một cell ở đầu notebook để mount Drive và giải nén bundle:
+3. Cell tham số (cell code đầu tiên) tự mount Google Drive trên Colab (Colab sẽ hỏi quyền truy cập) và mặc định không cần sửa gì:
 
    ```python
-   from google.colab import drive
-   drive.mount("/content/drive")
-   !unzip -q -o /content/drive/MyDrive/scenetiq/bundle.zip -d /content/scannetpp
-   ```
-
-4. Trong cell tham số (cell code đầu tiên của notebook), sửa:
-
-   ```python
-   BUNDLE = Path("/content/scannetpp/bundle")
-   RESULTS = Path("/content/drive/MyDrive/scenetiq/scannetpp-results")
+   BUNDLE = None
+   RESULTS = None
    GEOMETRIES = ["da3", "gt"]
    ```
 
-   - `BUNDLE` mặc định là đường dẫn Kaggle, phải đổi sang thư mục vừa giải nén.
-   - `RESULTS` đặt trên Drive để kết quả còn khi runtime bị ngắt; chạy lại sẽ bỏ qua scene đã xong (có `timings.json`).
+   - `BUNDLE = None` tự tìm bundle; đặt đường dẫn tới thư mục bundle hoặc file `.zip` nếu có nhiều bundle.
+   - `RESULTS = None` ghi kết quả vào `MyDrive/scenetiq/scannetpp-results` khi có Drive (còn lại khi runtime bị ngắt; chạy lại sẽ bỏ qua scene đã xong, tức có `timings.json`), ngược lại vào thư mục làm việc.
    - `gt` chạy lại pipeline với depth và pose thật của ScanNet++, làm mốc cận trên. Chỉ để `["da3"]` nếu muốn tiết kiệm thời gian.
+   - Dòng `parameters ok: ...` in ra đường dẫn bundle và kết quả đã chọn.
 
-5. **Runtime → Run all**. Mỗi cell in một dòng `... ok`; mỗi scene in `<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi.
+4. **Runtime → Run all**. Mỗi cell in một dòng `... ok`; mỗi scene in `<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi.
 
 Mỗi scene trong `RESULTS/<da3|gt>/<scene>/` gồm:
 
@@ -97,7 +90,7 @@ Chạy lại mọi cell: cell clone reset về `origin/main`, cell cài đặt b
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| `no prepared bundle at ...` | `BUNDLE` chưa trỏ đúng thư mục chứa `manifest.json` |
+| `no prepared bundle ...` | Chưa upload `bundle.zip`, hoặc nó nằm sâu hơn 3 cấp thư mục; đặt `BUNDLE` là đường dẫn tới file zip hoặc thư mục bundle |
 | `SceneTIQ needs Python 3.13` | Đổi runtime sang bản có Python 3.13 |
 | `no NVIDIA GPU is visible` | Chọn runtime có GPU |
 | CUDA out of memory | Dùng GPU lớn hơn (A100) |
