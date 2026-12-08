@@ -45,6 +45,7 @@ class _LoadedModel:
 class Qwen3VL:
     def __init__(self) -> None:
         self._resident = ResidentModel(self._load)
+        self._batch_limits: dict[str, int] = {}
 
     def _load(self) -> _LoadedModel:
         import torch
@@ -64,6 +65,44 @@ class Qwen3VL:
     ) -> str:
         replies, _ = self._generate([content], schema, max_new_tokens)
         return replies[0]
+
+    def generate_many(
+        self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
+    ) -> list[str]:
+        return self._generate_fitting(contents, schema, max_new_tokens).replies
+
+    def _generate_fitting(
+        self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
+    ) -> Described:
+        import torch
+
+        if not contents:
+            return Described([], GenerationStats())
+        key = json.dumps(schema, sort_keys=True)
+        limit = self._batch_limits.get(key, len(contents))
+        if len(contents) > limit:
+            parts = [
+                self._generate_fitting(contents[i : i + limit], schema, max_new_tokens)
+                for i in range(0, len(contents), limit)
+            ]
+            return Described(
+                [r for p in parts for r in p.replies],
+                sum((p.stats for p in parts), GenerationStats()),
+            )
+        try:
+            replies, stats = self._generate(contents, schema, max_new_tokens)
+        except torch.OutOfMemoryError:
+            if len(contents) == 1:
+                raise
+            torch.cuda.empty_cache()
+            self._batch_limits[key] = len(contents) // 2
+            logger.warning(
+                "Generating {} replies at once ran out of GPU memory; batches of {} from now on",
+                len(contents),
+                len(contents) // 2,
+            )
+            return self._generate_fitting(contents, schema, max_new_tokens)
+        return Described(replies, stats)
 
     def _generate(
         self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
@@ -101,8 +140,6 @@ class Qwen3VL:
         )
 
     def describe_many(self, image_sets: list[list[Any]]) -> Described:
-        import torch
-
         if not image_sets:
             return Described([], GenerationStats())
         contents: list[list[dict[str, Any]]] = [
@@ -115,20 +152,7 @@ class Qwen3VL:
             ]
             for images in image_sets
         ]
-        try:
-            replies, stats = self._generate(contents, CAPTION_SCHEMA, CAPTION_MAX_NEW_TOKENS)
-        except torch.OutOfMemoryError:
-            if len(image_sets) == 1:
-                raise
-            torch.cuda.empty_cache()
-            half = len(image_sets) // 2
-            logger.warning(
-                "Captioning {} Instances at once ran out of GPU memory; halving", len(image_sets)
-            )
-            first = self.describe_many(image_sets[:half])
-            second = self.describe_many(image_sets[half:])
-            return Described(first.replies + second.replies, first.stats + second.stats)
-        return Described(replies, stats)
+        return self._generate_fitting(contents, CAPTION_SCHEMA, CAPTION_MAX_NEW_TOKENS)
 
 
 def _first_step_clock() -> Any:

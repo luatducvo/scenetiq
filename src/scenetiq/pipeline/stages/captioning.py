@@ -14,7 +14,7 @@ from scenetiq.pipeline.stages.embedding import ViewPlans, crop_box, photo_pixels
 
 MAX_SYNONYMS = 3
 
-CAPTION_BATCH_SIZE = 8
+CAPTION_BATCH_SIZE = 32
 
 BOX_COLOR = (255, 0, 0)
 

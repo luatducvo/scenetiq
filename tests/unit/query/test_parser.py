@@ -215,3 +215,18 @@ def test_vlm_parser_does_not_cache_failures() -> None:
         with pytest.raises(QueryParseError):
             parser.parse("chair")
     assert len(generator.calls) == 2
+
+
+def test_parse_many_fills_the_cache_and_skips_unusable_replies() -> None:
+    def answer(text: str, schema: dict) -> str:
+        return "cut off" if "broken" in text else reply()
+
+    generator = FakeGenerator(answer)
+    parser = VLMQueryParser(generator)
+    assert parser.parse_many(["chair near window", "broken", "chair near window"]) == 1
+    assert len(generator.calls) == 2
+    assert parser.parse("chair near window").target == "a"
+    assert len(generator.calls) == 2
+    assert parser.parse_many(["chair near window"]) == 0
+    with pytest.raises(QueryParseError):
+        parser.parse("broken")

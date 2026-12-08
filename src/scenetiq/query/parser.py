@@ -29,6 +29,8 @@ MAX_CATEGORY_LENGTH = 40
 
 _CACHE_SIZE = 256
 
+_PARSE_BATCH_SIZE = 32
+
 _MAX_NEW_TOKENS = 1024
 
 _ID = {"enum": list(OBJECT_IDS)}
@@ -341,6 +343,10 @@ class SchemaGenerator(Protocol):
         self, content: list[dict[str, Any]], schema: dict[str, Any], max_new_tokens: int
     ) -> str: ...
 
+    def generate_many(
+        self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
+    ) -> list[str]: ...
+
 
 _RELATION_WORDS: dict[Relation, frozenset[str]] = {
     Relation.ABOVE: frozenset({"above", "over"}),
@@ -387,14 +393,33 @@ def clean_unsupported(text: str, parsed: ParsedQuery) -> ParsedQuery:
 
 
 class VLMQueryParser:
-    def __init__(self, model: SchemaGenerator) -> None:
+    def __init__(self, model: SchemaGenerator, cache_size: int = _CACHE_SIZE) -> None:
         self.model = model
-        self._cache: LruCache[str, ParsedQuery] = LruCache(_CACHE_SIZE)
+        self._cache: LruCache[str, ParsedQuery] = LruCache(cache_size)
 
     def parse(self, text: str) -> ParsedQuery:
         return self._cache.get_or_make(text, lambda: self._parse(text))
 
+    def parse_many(self, texts: Sequence[str]) -> int:
+        missing = [t for t in dict.fromkeys(texts) if t not in self._cache]
+        parsed = 0
+        for start in range(0, len(missing), _PARSE_BATCH_SIZE):
+            chunk = missing[start : start + _PARSE_BATCH_SIZE]
+            replies = self.model.generate_many(
+                [_parse_content(t) for t in chunk], PARSE_SCHEMA, _MAX_NEW_TOKENS
+            )
+            for text, reply in zip(chunk, replies, strict=True):
+                try:
+                    self._cache.put(text, clean_unsupported(text, read_parsed_query(reply)))
+                except QueryParseError:
+                    continue
+                parsed += 1
+        return parsed
+
     def _parse(self, text: str) -> ParsedQuery:
-        content = [{"type": "text", "text": parse_prompt(text)}]
-        reply = self.model.generate(content, PARSE_SCHEMA, _MAX_NEW_TOKENS)
+        reply = self.model.generate(_parse_content(text), PARSE_SCHEMA, _MAX_NEW_TOKENS)
         return clean_unsupported(text, read_parsed_query(reply))
+
+
+def _parse_content(text: str) -> list[dict[str, Any]]:
+    return [{"type": "text", "text": parse_prompt(text)}]

@@ -30,3 +30,13 @@ def test_lru_cache_keeps_nothing_when_making_fails() -> None:
         with pytest.raises(ValueError, match="no"):
             cache.get_or_make("a", fail)
     assert cache.get_or_make("a", lambda: "A") == "A"
+
+
+def test_lru_cache_put_stores_and_contains_reports() -> None:
+    cache: LruCache[str, str] = LruCache(1)
+    cache.put("a", "A")
+    assert "a" in cache
+    assert cache.get_or_make("a", lambda: "other") == "A"
+    cache.put("b", "B")
+    assert "a" not in cache
+    assert "b" in cache

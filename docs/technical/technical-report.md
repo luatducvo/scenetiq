@@ -236,7 +236,7 @@ Bốn **Aspect** (identity, appearance, material, use) là trục chính của h
   `max_new_tokens = len(JSON khung rỗng) + 12 × (40 × (1 + 3) + 200 × 4)`
   (12 token/ký tự là trường hợp xấu nhất: một cặp surrogate bị escape).
 - Greedy decoding (`do_sample=False`) để kết quả tái lập được.
-- **Sinh theo lô:** các Instance được caption theo lô 8 (`CAPTION_BATCH_SIZE`). Tokenizer đệm bên trái; mỗi hàng của lô có một grammar matcher riêng. Nếu hết bộ nhớ GPU, lô được chia đôi rồi chạy lại. Mỗi job ghi số lô, số token prompt và token sinh ra, thời gian prefill và tổng thời gian vào ghi chú của Stage.
+- **Sinh theo lô:** các Instance được caption theo lô 32 (`CAPTION_BATCH_SIZE`). Tokenizer đệm bên trái; mỗi hàng của lô có một grammar matcher riêng. Nếu hết bộ nhớ GPU, lô được chia đôi rồi chạy lại, và kích thước nhỏ hơn được giữ cho các lô sau. Mỗi job ghi số lô, số token prompt và token sinh ra, thời gian prefill và tổng thời gian vào ghi chú của Stage.
 - Vẫn kiểm tra lại bằng `parse_caption` (phòng reply bị cắt). Nếu `identity` rỗng thì tự sinh câu từ name + synonyms (“A chair, also called a seat or stool.”). Mọi Instance **bắt buộc** có Caption; reply không dùng được là lỗi và làm job thất bại, không lặng lẽ bỏ qua.
 
 **Nhúng Caption:** mỗi Aspect không rỗng được Qwen3-Embedding mã hoá riêng (pooling token cuối, chuẩn hoá L2) → mỗi Instance có tối đa 4 vector Caption.
@@ -306,7 +306,7 @@ Cho một phrase `p` với Aspect `A`:
    Hai kênh đến từ hai model khác nhau nên thang cosine khác nhau; z-score trong phạm vi cảnh đưa chúng về cùng thang mà không cần hiệu chỉnh bằng tay.
 4. **Cổng nhãn (`gate_instances`):** quyết định Instance nào liên quan, trước khi xét điểm.
    - Object có `categories`: giữ Instance có name hoặc synonym của Caption khớp một category. Các từ được đưa về số ít. **Khớp đúng** (cùng các từ khi ghép liền: “book shelf” = “bookshelf”) nhận hệ số 1. **Khớp lỏng** (cùng danh từ chính và mọi từ của category đều có trong nhãn: “chair” với “office chair”) nhận hệ số 0.9.
-   - Không nhãn nào khớp: Qwen3-VL chọn trong danh sách tên của cảnh những tên chỉ cùng loại vật (schema `enum` chỉ cho phép tên có thật; cache LRU 512). Tên được chọn nhận hệ số 0.9. Vẫn không có thì câu trả lời rỗng: vật không có trong cảnh.
+   - Không nhãn nào khớp: Qwen3-VL chọn trong danh sách tên của cảnh những tên chỉ cùng loại vật (schema `enum` chỉ cho phép tên có thật; cache LRU 512). Mỗi tên được chọn còn phải qua một câu hỏi xác nhận yes/no (“tên này có phải loại vật đó không?”), vì ở lần đánh giá đầu, model một mình hay chọn bừa một tên không liên quan; tên được xác nhận nhận hệ số 0.9. Vẫn không có thì câu trả lời rỗng: vật không có trong cảnh.
    - Object không có `categories`: giữ mọi Instance trừ tường, sàn, trần (trừ khi Query gọi tên chúng).
    - Lý do: đo trên dữ liệu thật, điểm ảnh và điểm Caption thô của vật đúng, vật sai loại và vật không có trong cảnh chồng lấn nhau, nên không ngưỡng cố định nào trên điểm thô tách được chúng. Tên trong Caption là tín hiệu rời rạc, ổn định hơn.
 5. **Điểm phrase:** `score(i) = (fused(i) − min fused của cả cảnh) / (max fused trong các Instance được giữ − min fused của cả cảnh) × hệ số nhãn`. Plain Query có `categories` trả về mọi Instance qua cổng; không có `categories` thì chỉ giữ `score ≥ 0.5 × score tốt nhất`. Không có top-k.
@@ -421,7 +421,8 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 - **Phân đoạn:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic và theo lớp trên 84 lớp benchmark (chia head/common/tail).
 - **Query:** bốn nhóm: A ngữ nghĩa, B thuộc tính, C không gian (14 quan hệ trong 6 họ), D kết hợp. Query được sinh tự động từ bbox ground truth, cộng thêm 100 Query viết tay cho cảnh `0d2ee665be`. Query trái/phải/trước/sau lấy khung hình nhìn thấy anchor gần tâm ảnh nhất làm camera người xem.
 - **Replay:** lần chạy GPU ghi lại mọi lần parse, khớp nhãn và embedding; `replay.py` trả lời lại cùng các Query bằng code xếp hạng hiện tại trên CPU, để đo tác động của từng hằng số mà không cần GPU.
-- **Cận trên hình học:** `--geometry gt` thay DA3 bằng depth và pose thật, tách lỗi hình học khỏi lỗi phân đoạn.
+- **Cận trên hình học:** `--geometry gt` thay DA3 bằng depth và pose thật, tách lỗi hình học khỏi lỗi phân đoạn. Depth thật chỉ giữ các pixel khớp mesh ground truth (sai lệch ≤ 5%), vì depth iPhone nhìn xuyên qua cửa ra vùng mà mesh không có.
+- **Tốc độ:** các geometry chạy chung một process; Query của mỗi cảnh được parse theo lô trước khi trả lời, và lượt `gt` dùng lại kết quả parse của lượt `da3`.
 
 ---
 
@@ -448,7 +449,7 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 | Masking | lưới điểm / pred IoU / stability / diện tích tối thiểu / số mask tối đa | 32² / 0.8 / 0.9 / 0.1% / 255 |
 | Merging | sai số hiển thị / gộp vùng nhỏ / Instance tối thiểu | 5% / 200 điểm / 50 điểm |
 | Embedding | View/Instance / pixel tối thiểu / nới crop / trọng số crop có mask / bán kính splat tối đa | 5 / 30 / 10%, 40% / 0.5 / 12 px |
-| Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô | 3 / 60% / 35% / 448² / 8 |
+| Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô | 3 / 60% / 35% / 448² / 32 |
 | Query Parser | cache parse / cache khớp nhãn | 256 / 512 câu |
 | Ranking | tỉ lệ điểm (Query không nêu loại vật) / hệ số nhãn khớp lỏng | 0.5 / 0.9 |
 | Spatial | falloff / ứng viên anchor / biên Caption / biên ảnh / tỉ lệ Relation / tỉ lệ cắt target không có loại vật | 0.1·D / 5 / 0.1 / 0.05 / 0.5 / 0.5 |

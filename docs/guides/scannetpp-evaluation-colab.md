@@ -11,13 +11,14 @@ Quy trình gồm ba phần: tạo bundle trên máy, chạy `notebooks/scannetpp
 
 ```powershell
 cd D:\repos\scenetiq
-uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset D:\repos\dataset3d\Scannetpp --out datasets/scannetpp/eval --scenes 0d2ee665be --views 80 --manual datasets/scannetpp/manual_queries.0d2ee665be.json
+uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset D:\repos\dataset3d\Scannetpp --out datasets/scannetpp/eval --views 80 --manual datasets/scannetpp/manual_queries.0d2ee665be.json --scenes 0d2ee665be 25f3b7a318 3db0a1c8f3 5748ce6f01 6115eddb86 9071e139d9 acd95847c5 c4c04e6d6c e7af285f7d fb5a96b1a2
 Compress-Archive -Path datasets/scannetpp/eval/bundle -DestinationPath datasets/scannetpp/eval/bundle.zip
 ```
 
-- Scene `0d2ee665be` cho 342 Query: 100 Query viết tay (A 25, B 20, C 35, D 20) và các Query sinh tự động từ ground truth.
+- 10 scene cho 2073 Query. Scene `0d2ee665be` có 342 Query, gồm 100 Query viết tay (A 25, B 20, C 35, D 20); các scene còn lại chỉ có Query sinh tự động từ ground truth.
+- Depth trong bundle chỉ giữ các pixel khớp mesh ground truth (sai lệch ≤ 5%), để chế độ `gt` không fuse vùng nhìn xuyên qua cửa ra ngoài phòng.
 - `--views 80` là mức tối thiểu để mọi đáp án của 100 Query viết tay được giữ lại.
-- Đo thêm scene: `--scenes 0d2ee665be <scene khác> ...`, hoặc bỏ `--scenes` và dùng `--count 10` để lấy đều 10 scene. File `--manual` chỉ áp dụng cho scene `0d2ee665be`.
+- Chỉ chạy thử một scene: `--scenes 0d2ee665be`. File `--manual` chỉ áp dụng cho scene `0d2ee665be`.
 - `datasets/scannetpp/eval/truth` ở lại trên máy để chấm điểm; chỉ `bundle.zip` được upload.
 
 Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive/scenetiq/bundle.zip`. Notebook tự tìm file `bundle*.zip` (hoặc thư mục có `manifest.json`) trong Drive, `/content` và `/kaggle/input`, sâu tối đa 3 cấp thư mục, rồi tự giải nén.
@@ -36,10 +37,10 @@ Upload `datasets/scannetpp/eval/bundle.zip` lên Google Drive, ví dụ `MyDrive
 
    - `BUNDLE = None` tự tìm bundle; đặt đường dẫn tới thư mục bundle hoặc file `.zip` nếu có nhiều bundle.
    - `RESULTS = None` ghi kết quả vào `MyDrive/scenetiq/scannetpp-results` khi có Drive (còn lại khi runtime bị ngắt; chạy lại sẽ bỏ qua scene đã xong, tức có `timings.json`), ngược lại vào thư mục làm việc.
-   - `gt` chạy lại pipeline với depth và pose thật của ScanNet++, làm mốc cận trên. Chỉ để `["da3"]` nếu muốn tiết kiệm thời gian.
+   - `gt` chạy lại pipeline với depth và pose thật của ScanNet++, làm mốc cận trên. Hai geometry chạy chung một process theo từng scene, nên model chỉ tải một lần và `gt` dùng lại kết quả parse của `da3`. Chỉ để `["da3"]` nếu muốn tiết kiệm thời gian.
    - Dòng `parameters ok: ...` in ra đường dẫn bundle và kết quả đã chọn.
 
-4. **Runtime → Run all**. Mỗi cell in một dòng `... ok`; mỗi scene in `<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi.
+4. **Runtime → Run all**. Mỗi cell in một dòng `... ok`; mỗi scene in `<geometry>/<scene>: ok`, hoặc `failed, see error.txt` nếu lỗi. Trên RTX PRO 6000, một scene mất khoảng 4–5 phút cho pipeline cộng thời gian trả lời Query.
 
 Mỗi scene trong `RESULTS/<da3|gt>/<scene>/` gồm:
 

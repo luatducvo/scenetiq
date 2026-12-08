@@ -231,7 +231,7 @@ $$
 
   Hệ số 12 token/ký tự là trường hợp xấu nhất: một ký tự ngoài BMP bị escape thành cặp surrogate `\uXXXX\uXXXX`. Với ngân sách này, một reply đúng schema luôn có đủ chỗ để đóng ngoặc. Trong thực tế reply ngắn hơn nhiều và dừng ngay khi JSON đóng.
 - Greedy decoding (`do_sample=False`) cho kết quả **tái lập được**.
-- **Sinh theo lô 8 Instance** (`CAPTION_BATCH_SIZE`): prompt được đệm bên trái để token cuối của mọi hàng thẳng cột; mỗi hàng có một grammar matcher riêng nên mỗi reply vẫn đúng schema. Hết bộ nhớ GPU thì lô được chia đôi và chạy lại. Một `LogitsProcessor` đo thời điểm bước sinh đầu tiên để tách thời gian prefill khỏi thời gian sinh; số liệu được ghi vào ghi chú của Stage.
+- **Sinh theo lô 32 Instance** (`CAPTION_BATCH_SIZE`): prompt được đệm bên trái để token cuối của mọi hàng thẳng cột; mỗi hàng có một grammar matcher riêng nên mỗi reply vẫn đúng schema. Hết bộ nhớ GPU thì lô được chia đôi và chạy lại; kích thước nhỏ hơn được giữ cho các lô sau. Một `LogitsProcessor` đo thời điểm bước sinh đầu tiên để tách thời gian prefill khỏi thời gian sinh; số liệu được ghi vào ghi chú của Stage.
 
 ### 3.6 Kiểm tra lần hai và chuẩn hoá (`parse_caption`)
 
@@ -358,7 +358,7 @@ $$
 \end{cases}
 $$
 
-“book shelf” khớp đúng “bookshelf” (ghép liền), “chair” khớp lỏng “office chair” (cùng danh từ chính), còn “chair” không khớp “chair cushion” (danh từ chính khác). Nếu **không Instance nào** khớp, Qwen3-VL được hỏi một lần: chọn trong danh sách tên của cảnh những tên chỉ cùng loại vật (schema `enum` chỉ cho phép tên có thật, cache LRU 512). Tên được chọn nhận $\lambda=0.9$; nhờ vậy “couch” vẫn tìm được Instance tên “sofa”. Vẫn không có thì câu trả lời rỗng: vật không có trong cảnh. Object không có categories giữ mọi Instance trừ tường, sàn, trần (trừ khi Query gọi tên chúng).
+“book shelf” khớp đúng “bookshelf” (ghép liền), “chair” khớp lỏng “office chair” (cùng danh từ chính), còn “chair” không khớp “chair cushion” (danh từ chính khác). Nếu **không Instance nào** khớp, Qwen3-VL được hỏi một lần: chọn trong danh sách tên của cảnh những tên chỉ cùng loại vật (schema `enum` chỉ cho phép tên có thật, cache LRU 512). Mỗi tên được chọn còn phải qua một câu hỏi yes/no (“một vật tên $\ell$ có phải là $c$ không?”); ở lần đánh giá đầu, thiếu bước này model hay chọn bừa “office chair” cho sofa, toilet, bicycle… Tên được xác nhận nhận $\lambda=0.9$; nhờ vậy “couch” vẫn tìm được Instance tên “sofa”. Vẫn không có thì câu trả lời rỗng: vật không có trong cảnh. Object không có categories giữ mọi Instance trừ tường, sàn, trần (trừ khi Query gọi tên chúng).
 
 Lý do không dùng ngưỡng trên điểm thô: đo trên dữ liệu thật, khoảng điểm ảnh và điểm Caption của vật đúng, vật sai loại và vật không có trong cảnh chồng lấn nhau, nên không ngưỡng cố định nào tách được. Tên trong Caption là tín hiệu rời rạc, ổn định hơn.
 

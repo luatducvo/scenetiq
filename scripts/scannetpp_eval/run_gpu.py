@@ -22,17 +22,19 @@ from scenetiq.evaluation.replay import (
 )
 from scenetiq.pipeline.view_data import ViewData
 from scenetiq.query.answer import answer_query
+from scenetiq.query.parser import VLMQueryParser
 from scenetiq.storage.artifacts import save_reconstruction
 
 GT_WIDTH = 640
 GT_HEIGHT = 480
+PARSE_CACHE_SIZE = 100_000
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run SceneTIQ on prepared ScanNet++ scenes")
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--geometry", choices=("da3", "gt"), default="da3")
+    parser.add_argument("--geometry", nargs="+", choices=("da3", "gt"), default=["da3"])
     parser.add_argument("--scenes", nargs="*", default=None)
     parser.add_argument("--force", action="store_true")
     return parser.parse_args()
@@ -124,15 +126,15 @@ def query_viewer(query: EvalQuery, to_truth: Similarity) -> Viewer | None:
     return None if query.viewer is None else scene_viewer(query.viewer, to_truth)
 
 
-def run_scene(scene: str, args: argparse.Namespace, models: Models) -> None:
+def run_scene(scene: str, geometry: str, args: argparse.Namespace, models: Models) -> None:
     from scenetiq.pipeline.model_pipeline import ModelPipeline
 
     source = args.bundle / scene
-    target = args.out / scene
+    target = args.out / geometry / scene
     cameras = json.loads((source / "cameras.json").read_text())
     views = [View(source / "images" / f"{f}.jpg") for f in cameras["frames"]]
     pipeline = models.pipeline
-    if args.geometry == "gt":
+    if geometry == "gt":
         assert isinstance(pipeline, ModelPipeline)
         pipeline = ModelPipeline(
             GroundTruthReconstructor(cameras, source / "depth"),
@@ -156,6 +158,10 @@ def run_scene(scene: str, args: argparse.Namespace, models: Models) -> None:
     )
 
     queries = [EvalQuery.from_json(q) for q in json.loads((source / "queries.json").read_text())]
+    tick = time.monotonic()
+    if isinstance(models.query_parser, VLMQueryParser):
+        models.query_parser.parse_many([q.text for q in queries])
+    parse_seconds = time.monotonic() - tick
     to_truth = scene_to_truth(reconstruction.cameras, cameras["cam_to_world"])
     recording = Recording()
     text_encoder, caption_encoder, parser, matcher = recording.recorders(
@@ -203,13 +209,14 @@ def run_scene(scene: str, args: argparse.Namespace, models: Models) -> None:
 
     timings = {
         "gpu": torch.cuda.get_device_name(),
-        "geometry": args.geometry,
+        "geometry": geometry,
         "views": len(views),
         "points": len(reconstruction.points),
         "instances": len(instances),
         "total_seconds": total,
         "stages": reporter.stages,
         "notes": reporter.notes,
+        "parse_seconds": parse_seconds,
         "query_seconds": query_seconds,
     }
     (target / "timings.json").write_text(json.dumps(timings, indent=1))
@@ -222,20 +229,23 @@ def main() -> None:
     manifest = json.loads((args.bundle / "manifest.json").read_text())
     scenes = args.scenes or manifest["scenes"]
     models = build_models()
-    args.out.mkdir(parents=True, exist_ok=True)
+    if isinstance(models.query_parser, VLMQueryParser):
+        parser = VLMQueryParser(models.query_parser.model, cache_size=PARSE_CACHE_SIZE)
+        models = models._replace(query_parser=parser)
     for scene in scenes:
-        done = args.out / scene / "timings.json"
-        if done.exists() and not args.force:
-            print(f"{scene}: done already", flush=True)
-            continue
-        (args.out / scene).mkdir(parents=True, exist_ok=True)
-        print(f"{scene}: running ({args.geometry})", flush=True)
-        try:
-            run_scene(scene, args, models)
-            print(f"{scene}: ok", flush=True)
-        except Exception:
-            (args.out / scene / "error.txt").write_text(traceback.format_exc())
-            print(f"{scene}: failed, see error.txt", flush=True)
+        for geometry in args.geometry:
+            target = args.out / geometry / scene
+            if (target / "timings.json").exists() and not args.force:
+                print(f"{geometry}/{scene}: done already", flush=True)
+                continue
+            target.mkdir(parents=True, exist_ok=True)
+            print(f"{geometry}/{scene}: running", flush=True)
+            try:
+                run_scene(scene, geometry, args, models)
+                print(f"{geometry}/{scene}: ok", flush=True)
+            except Exception:
+                (target / "error.txt").write_text(traceback.format_exc())
+                print(f"{geometry}/{scene}: failed, see error.txt", flush=True)
 
 
 if __name__ == "__main__":

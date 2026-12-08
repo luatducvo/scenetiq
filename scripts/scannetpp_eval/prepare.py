@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from scenetiq.evaluation.depth import mesh_consistent_depth
 from scenetiq.evaluation.query_set import EvalQuery, TruthObject, build_queries, color_name
 
 REPO = Path(__file__).resolve().parents[2]
@@ -137,9 +138,8 @@ def prepare_scene(scene: str, args: argparse.Namespace, classes: dict) -> dict:
     depths = [frames_root / "depth" / f"{f}.png" for f in chosen]
     for sub in ("images", "depth"):
         (bundle / sub).mkdir(parents=True, exist_ok=True)
-    for f, depth in zip(chosen, depths, strict=True):
+    for f in chosen:
         shutil.copy2(frames_root / "color" / f"{f}.jpg", bundle / "images" / f"{f}.jpg")
-        shutil.copy2(depth, bundle / "depth" / f"{f}.png")
     with Image.open(frames_root / "color" / f"{chosen[0]}.jpg") as image:
         image_size = list(image.size)
     cameras = {
@@ -162,6 +162,9 @@ def prepare_scene(scene: str, args: argparse.Namespace, classes: dict) -> dict:
     benchmark = classes["INSTANCE_BENCHMARK84_SCANNET_PP"]
 
     seen = visibility(points, poses, intrinsics, depths, (image_size[0], image_size[1]))
+    kept_depth = write_mesh_depth(
+        bundle / "depth", chosen, poses, intrinsics, depths, image_size, points
+    )
     valid = (inst >= 0) & (sem >= stuff) & (sem != unlabeled)
     instance = np.full(len(points), -1, dtype=np.int32)
     objects = []
@@ -242,7 +245,29 @@ def prepare_scene(scene: str, args: argparse.Namespace, classes: dict) -> dict:
         "objects": len(truth_objects),
         "queries": len(queries),
         "visible_points": float(seen.mean()),
+        "mesh_depth_kept": kept_depth,
     }
+
+
+def write_mesh_depth(
+    out: Path,
+    frames: list[str],
+    poses: list[np.ndarray],
+    intrinsics: list[np.ndarray],
+    depths: list[Path],
+    image_size: list[int],
+    points: np.ndarray,
+) -> float:
+    kept = []
+    for frame, pose, k, path in zip(frames, poses, intrinsics, depths, strict=True):
+        depth = np.asarray(Image.open(path), dtype=np.float64) / DEPTH_SCALE
+        height, width = depth.shape
+        scale = np.diag([width / image_size[0], height / image_size[1], 1.0])
+        filtered = mesh_consistent_depth(depth, pose, scale @ k, points)
+        kept.append(float((filtered > 0).mean()))
+        raw = np.round(filtered * DEPTH_SCALE).astype(np.uint16)
+        Image.fromarray(raw).save(out / f"{frame}.png")
+    return float(np.mean(kept))
 
 
 def main() -> None:

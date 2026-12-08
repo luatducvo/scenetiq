@@ -4,12 +4,15 @@ import pytest
 
 from scenetiq.domain.scene import Caption
 from scenetiq.query.labels import (
+    CONFIRM_SCHEMA,
     INEXACT_LABEL_FACTOR,
     VLMLabelMatcher,
+    confirm_prompt,
     exact_label,
     gate_instances,
     label_fits,
     match_prompt,
+    read_confirmation,
     read_matching_labels,
     singular,
 )
@@ -107,15 +110,47 @@ def test_read_matching_labels_keeps_known_names() -> None:
     assert read_matching_labels('{"labels": "chair"}', labels) is None
 
 
+def _matcher_replies(picked: list[str], confirmed: set[str]):
+    def reply(text: str, schema: dict) -> str:
+        if schema is CONFIRM_SCHEMA:
+            name = json.loads(text.rsplit("Name: ", 1)[1])
+            return json.dumps({"answer": "yes" if name in confirmed else "no"})
+        return json.dumps({"labels": picked})
+
+    return reply
+
+
 def test_vlm_matcher_sends_names_as_an_enum_and_caches() -> None:
-    generator = FakeGenerator(json.dumps({"labels": ["stool"]}))
+    generator = FakeGenerator(_matcher_replies(["stool"], {"stool"}))
     matcher = VLMLabelMatcher(generator)
     assert matcher.matching_labels("chair", ["desk", "stool"]) == {"stool"}
     assert matcher.matching_labels("chair", ["desk", "stool"]) == {"stool"}
-    ((content, schema, budget),) = generator.calls
+    (content, schema, budget), (confirm, confirm_schema, _) = generator.calls
     assert content == [{"type": "text", "text": match_prompt("chair", ("desk", "stool"))}]
     assert schema["properties"]["labels"]["items"]["enum"] == ["desk", "stool"]
     assert budget > len('{"labels":["desk","stool"]}')
+    assert confirm == [{"type": "text", "text": confirm_prompt("chair", "stool")}]
+    assert confirm_schema is CONFIRM_SCHEMA
+
+
+def test_vlm_matcher_keeps_only_confirmed_names() -> None:
+    generator = FakeGenerator(_matcher_replies(["office chair", "couch"], {"couch"}))
+    matcher = VLMLabelMatcher(generator)
+    assert matcher.matching_labels("sofa", ["couch", "desk", "office chair"]) == {"couch"}
+
+
+def test_vlm_matcher_asks_nothing_more_when_no_name_is_picked() -> None:
+    generator = FakeGenerator(_matcher_replies([], set()))
+    matcher = VLMLabelMatcher(generator)
+    assert matcher.matching_labels("bicycle", ["desk"]) == frozenset()
+    assert len(generator.calls) == 1
+
+
+def test_read_confirmation_needs_a_yes() -> None:
+    assert read_confirmation('{"answer": "yes"}')
+    assert not read_confirmation('{"answer": "no"}')
+    assert not read_confirmation("yes")
+    assert not read_confirmation('{"answer": "yes"')
 
 
 def test_vlm_matcher_without_names_or_with_an_unusable_reply() -> None:

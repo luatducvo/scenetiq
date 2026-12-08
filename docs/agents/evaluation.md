@@ -3,8 +3,8 @@
 ScanNet++ val in the Open3DIS layout (`Scannetpp_2D_5interval`, `Scannetpp_3D`) is scored in three steps (the owner's step-by-step Colab guide: [docs/guides/scannetpp-evaluation-colab.md](../guides/scannetpp-evaluation-colab.md)):
 
 ```bash
-uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset <Scannetpp> --out datasets/scannetpp/eval --count 10 --views 80
-# upload datasets/scannetpp/eval/bundle, run notebooks/scannetpp_eval.ipynb, download its results
+uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset <Scannetpp> --out datasets/scannetpp/eval --views 80 --manual datasets/scannetpp/manual_queries.0d2ee665be.json --scenes 0d2ee665be 25f3b7a318 3db0a1c8f3 5748ce6f01 6115eddb86 9071e139d9 acd95847c5 c4c04e6d6c e7af285f7d fb5a96b1a2
+# zip datasets/scannetpp/eval/bundle, run notebooks/scannetpp_eval.ipynb (run_gpu.py --out <results> --geometry da3 gt), download its results
 uv run python scripts/scannetpp_eval/score.py --truth datasets/scannetpp/eval/truth --results da3=<results>/da3 gt=<results>/gt --out datasets/scannetpp/eval/report
 # after a change to Query ranking, answer again on the CPU and score the copy
 uv run python scripts/scannetpp_eval/replay.py --results <results>/da3 --out <replayed>/da3
@@ -21,4 +21,6 @@ uv run python scripts/scannetpp_eval/replay.py --results <results>/da3 --out <re
 - Anchors must be at least 20 litres and named unambiguously (their class appears once, or their colour is unique within it). on/on top of need a surface class, under a covering class, inside a container (`SURFACES`, `COVERS`, `CONTAINERS`); fixtures such as windows are never targets of those.
 - Hand-written Queries (`prepare.py --manual`, format in `datasets/scannetpp/manual_queries.example.json`, optional `viewer` with `position` and `forward` in the ground-truth frame) use object ids from `truth/<scene>.json`; targets that are not kept are dropped with a note, and a Query left without targets is skipped. `datasets/scannetpp/manual_queries.0d2ee665be.json` holds 100 hand-checked Queries for scene `0d2ee665be` (A 25, B 20, C 35, D 20); it needs `--views 80` or more so every target is kept. Colours, synonyms and the automatic relations are noisy: spot-check a sample before quoting numbers.
 - Semantic AP is computed only over the scenes that hold the class; absent-object Queries measure the rest.
-- `run_gpu.py --geometry gt` swaps DA3 for the ScanNet++ depth and poses, an upper bound that separates geometry error from segmentation error.
+- `run_gpu.py --geometry gt` swaps DA3 for the ScanNet++ depth and poses, an upper bound that separates geometry error from segmentation error. `prepare.py` writes bundle depth that keeps only pixels within 5% of the ground-truth mesh's own rendered depth (grown by one pixel, `mesh_consistent_depth`): raw iPhone depth sees through doors and windows into space the mesh lacks, and fusing it left 18% of the points over 20 cm off the mesh (0.4% after). Visibility still uses the raw depth.
+- `run_gpu.py` runs every `--geometry` in one process, writing `<out>/<geometry>/<scene>`, scene by scene so the second geometry reuses the first one's parses; it parses a Scene's Queries in batches before answering them (`parse_seconds` in `timings.json`). Answering, not the pipeline, was most of the first run's time (342 Queries x 1.5 s against a 4.5 min pipeline).
+- The 10 scenes above are `0d2ee665be` (the hand-written Queries) and nine spread evenly over the 50 val scenes; they hold 2073 Queries.

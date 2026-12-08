@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import numpy as np
@@ -75,7 +75,7 @@ class FakeLabelMatcher:
 
 
 class FakeGenerator:
-    def __init__(self, reply: str) -> None:
+    def __init__(self, reply: str | Callable[[str, dict[str, Any]], str]) -> None:
         self.reply = reply
         self.calls: list[tuple[list[dict[str, Any]], dict[str, Any], int]] = []
 
@@ -83,7 +83,14 @@ class FakeGenerator:
         self, content: list[dict[str, Any]], schema: dict[str, Any], max_new_tokens: int
     ) -> str:
         self.calls.append((content, schema, max_new_tokens))
-        return self.reply
+        if isinstance(self.reply, str):
+            return self.reply
+        return self.reply(content[-1]["text"], schema)
+
+    def generate_many(
+        self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
+    ) -> list[str]:
+        return [self.generate(c, schema, max_new_tokens) for c in contents]
 
 
 class FakeUpEstimator:
