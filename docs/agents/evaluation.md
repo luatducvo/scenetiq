@@ -1,6 +1,6 @@
 # Evaluation
 
-ScanNet++ val in the Open3DIS layout (`Scannetpp_2D_5interval`, `Scannetpp_3D`) scores each layer on its own. The owner's step-by-step Colab guide: [docs/guides/scannetpp-evaluation-colab.md](../guides/scannetpp-evaluation-colab.md). ScanRefer and Nr3D on ScanNet: [Referring benchmarks](evaluation-referit.md).
+ScanNet++ val in the Open3DIS layout (`Scannetpp_2D_5interval`, `Scannetpp_3D`) scores each layer on its own. The owner's step-by-step guide for both benchmarks: [docs/guides/evaluation.md](../guides/evaluation.md); update it when a command, parameter or output file changes. ScanRefer and Nr3D on ScanNet: [Referring benchmarks](evaluation-referit.md).
 
 ```bash
 uv run --with torch python scripts/scannetpp_eval/prepare.py --dataset <Scannetpp> --out datasets/scannetpp/eval --views 80 --scenes 0d2ee665be 25f3b7a318 3db0a1c8f3 5748ce6f01 6115eddb86 9071e139d9 acd95847c5 c4c04e6d6c e7af285f7d fb5a96b1a2
