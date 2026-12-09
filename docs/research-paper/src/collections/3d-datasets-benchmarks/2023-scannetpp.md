@@ -10,6 +10,7 @@
 | **Year** | 2023 |
 | **Venue & Rank** | IEEE/CVF International Conference on Computer Vision (**ICCV 2023**) — CORE A\*, Scopus |
 | **Collection** | [C4 — 3D Indoor Scene Datasets & Benchmarks](README.md) |
+| **Paper Type** | <span class="role-badge role-benchmark">Benchmark</span> — Chuẩn benchmark thế hệ mới độ chính xác sub-millimeter với đa cảm biến và >1,000 lớp long-tail. |
 
 ---
 

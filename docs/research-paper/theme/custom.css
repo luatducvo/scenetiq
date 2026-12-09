@@ -106,3 +106,73 @@
   border: 1px solid var(--table-border-color);
   background-color: var(--quote-bg);
 }
+
+.role-badge {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.16rem 0.55rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.role-foundation {
+  background-color: rgba(124, 58, 237, 0.14);
+  color: #6d28d9;
+  border: 1px solid rgba(124, 58, 237, 0.35);
+}
+
+.role-pioneer {
+  background-color: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
+.role-followup {
+  background-color: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+}
+
+.role-benchmark {
+  background-color: rgba(5, 150, 105, 0.14);
+  color: #047857;
+  border: 1px solid rgba(5, 150, 105, 0.35);
+}
+
+.role-survey {
+  background-color: rgba(100, 116, 139, 0.16);
+  color: #334155;
+  border: 1px solid rgba(100, 116, 139, 0.35);
+}
+
+.navy .role-foundation,
+.coal .role-foundation,
+.ayu .role-foundation {
+  color: #c4b5fd;
+}
+
+.navy .role-pioneer,
+.coal .role-pioneer,
+.ayu .role-pioneer {
+  color: #fcd34d;
+}
+
+.navy .role-followup,
+.coal .role-followup,
+.ayu .role-followup {
+  color: #93c5fd;
+}
+
+.navy .role-benchmark,
+.coal .role-benchmark,
+.ayu .role-benchmark {
+  color: #6ee7b7;
+}
+
+.navy .role-survey,
+.coal .role-survey,
+.ayu .role-survey {
+  color: #cbd5e1;
+}

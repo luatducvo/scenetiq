@@ -10,6 +10,7 @@
 | **Year** | 2015 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2015**) — CORE A\*, Scopus |
 | **Collection** | [C4 — 3D Indoor Scene Datasets & Benchmarks](README.md) |
+| **Paper Type** | <span class="role-badge role-benchmark">Benchmark</span> — Chuẩn hóa benchmark đa cảm biến cho RGB-D scene understanding (3D detection, segmentation, room layout). |
 
 ---
 

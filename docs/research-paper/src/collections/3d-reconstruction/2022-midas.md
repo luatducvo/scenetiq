@@ -10,6 +10,7 @@
 | **Year** | 2022 |
 | **Venue & Rank** | **IEEE Transactions on Pattern Analysis and Machine Intelligence (IEEE TPAMI)**, Vol. 44, No. 3 — **SCIE/Scopus Q1** |
 | **Collection** | [C1 — 3D Reconstruction, Depth Estimation & Camera Calibration](README.md) |
+| **Paper Type** | <span class="role-badge role-foundation">Foundation</span> — Mô hình nền tảng đầu tiên cho Zero-Shot Monocular Depth Estimation đa miền qua trộn dữ liệu quy mô lớn. |
 
 ---
 

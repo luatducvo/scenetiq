@@ -10,6 +10,7 @@
 | **Year** | 2024 |
 | **Venue & Rank** | Conference on Robot Learning (**CoRL 2024**) — Top Robot Learning Conference |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện zero-shot 3D visual grounding bằng VLM Agent trực tiếp trên chuỗi ảnh 2D + multi-view projection. |
 
 ---
 

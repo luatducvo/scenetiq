@@ -10,6 +10,7 @@
 | **Year** | 2023 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2023**) — CORE A\*, Scopus |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện 3D instance segmentation theo hướng cluster-free với IA-FPS và Box-Aware Dynamic Convolution. |
 
 ---
 

@@ -10,6 +10,7 @@
 | **Year** | 2023 |
 | **Venue & Rank** | IEEE/CVF International Conference on Computer Vision (**ICCV 2023**) — CORE A\*, Scopus |
 | **Collection** | [C4 — 3D Indoor Scene Datasets & Benchmarks](README.md) |
+| **Paper Type** | <span class="role-badge role-benchmark">Benchmark</span> — Mở rộng chuẩn đánh giá 3D Visual Grounding sang số lượng đối tượng đích linh hoạt (Zero/Single/Multiple Targets). |
 
 ---
 

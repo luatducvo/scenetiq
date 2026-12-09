@@ -10,6 +10,7 @@
 | **Year** | 2021 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2021**) — CORE A\*, Scopus |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Định nghĩa bài toán 3D Dense Captioning trong RGB-D scans cùng baseline context-aware đầu tiên. |
 
 ---
 

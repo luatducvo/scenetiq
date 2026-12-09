@@ -10,6 +10,7 @@
 | **Year** | 2023 |
 | **Venue & Rank** | Advances in Neural Information Processing Systems (**NeurIPS 2023**) — CORE A\*, Scopus |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Định nghĩa bài toán và baseline đầu tiên cho Zero-Shot Open-Vocabulary 3D Instance Segmentation. |
 
 ---
 

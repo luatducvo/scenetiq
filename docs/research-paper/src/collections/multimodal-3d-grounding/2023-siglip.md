@@ -10,6 +10,7 @@
 | **Year** | 2023 |
 | **Venue & Rank** | IEEE/CVF International Conference on Computer Vision (**ICCV 2023**, Oral) — CORE A\*, Scopus |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-foundation">Foundation</span> — Vision-Language Foundation Model thay softmax contrastive loss bằng pairwise sigmoid loss hiệu quả và bền vững hơn. |
 
 ---
 

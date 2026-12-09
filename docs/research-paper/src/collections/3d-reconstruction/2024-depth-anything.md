@@ -10,6 +10,7 @@
 | **Year** | 2024 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus |
 | **Collection** | [C1 — 3D Reconstruction, Depth Estimation & Camera Calibration](README.md) |
+| **Paper Type** | <span class="role-badge role-foundation">Foundation</span> — Monocular Depth Foundation Model huấn luyện semi-supervised trên 62M ảnh không nhãn. |
 
 ---
 

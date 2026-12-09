@@ -10,6 +10,7 @@
 | **Year** | 2024 |
 | **Venue & Rank** | IEEE International Conference on Robotics and Automation (**ICRA 2024**) — Scopus |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Khởi xướng hướng Open-Vocabulary 3D Scene Graphs tích hợp SAM + CLIP + VLM/LLM không cần huấn luyện 3D. |
 
 ---
 

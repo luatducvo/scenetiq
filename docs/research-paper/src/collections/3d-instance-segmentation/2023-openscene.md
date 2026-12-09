@@ -10,6 +10,7 @@
 | **Year** | 2023 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2023**) — CORE A\*, Scopus |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Định nghĩa hướng Open-Vocabulary 3D Scene Understanding mức điểm không cần nhãn 3D qua chưng cất CLIP. |
 
 ---
 

@@ -10,6 +10,7 @@
 | **Year** | 2020 |
 | **Venue & Rank** | European Conference on Computer Vision (**ECCV 2020**) — CORE A\*, Scopus |
 | **Collection** | [C4 — 3D Indoor Scene Datasets & Benchmarks](README.md) |
+| **Paper Type** | <span class="role-badge role-benchmark">Benchmark</span> — Chuẩn hóa benchmark 3D Visual Grounding trên ScanNet (kiêm Pioneer khai sinh bài toán 3D Visual Grounding). |
 
 ---
 

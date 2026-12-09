@@ -10,6 +10,7 @@
 | **Year** | 2026 *(arXiv 2025, arXiv:2511.10647)* |
 | **Venue & Rank** | International Conference on Learning Representations (**ICLR 2026**) — CORE A\*, Scopus |
 | **Collection** | [C1 — 3D Reconstruction, Depth Estimation & Camera Calibration](README.md) |
+| **Paper Type** | <span class="role-badge role-foundation">Foundation</span> — Universal 3D Visual Geometry Foundation Model từ số lượng góc nhìn bất kỳ bằng plain ViT và depth-ray prediction. |
 
 ---
 

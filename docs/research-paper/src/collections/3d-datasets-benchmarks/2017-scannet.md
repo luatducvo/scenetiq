@@ -10,6 +10,7 @@
 | **Year** | 2017 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2017**) — CORE A\*, Scopus |
 | **Collection** | [C4 — 3D Indoor Scene Datasets & Benchmarks](README.md) |
+| **Paper Type** | <span class="role-badge role-benchmark">Benchmark</span> — Chuẩn vàng cho 3D indoor reconstruction, semantic & instance segmentation và CAD alignment. |
 
 ---
 

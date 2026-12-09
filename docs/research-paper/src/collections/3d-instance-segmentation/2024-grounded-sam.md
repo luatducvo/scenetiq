@@ -10,6 +10,7 @@
 | **Year** | 2024 |
 | **Venue & Rank** | **arXiv Preprint** (`arXiv:2401.14159`, IDEA Research) — High-Impact Open-World Vision Framework |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Mở rộng SAM sang text-prompted open-world segmentation bằng cách ghép Grounding DINO + SAM. |
 
 ---
 

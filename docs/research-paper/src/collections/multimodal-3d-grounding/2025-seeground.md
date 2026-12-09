@@ -10,6 +10,7 @@
 | **Year** | 2025 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2025**) — CORE A\*, Scopus |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện zero-shot 3D visual grounding bằng kết hợp Perspective Adaptation render 2D với 3D spatial text cho 2D VLM. |
 
 ---
 

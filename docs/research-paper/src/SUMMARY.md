@@ -5,6 +5,7 @@
 # Catalog & Indexes
 
 - [Chronological Index (2004–2026)](catalog/timeline.md)
+- [Index by Paper Role](catalog/roles.md)
 - [Index by Venue & Rank](catalog/venues.md)
 
 # Collections

@@ -10,6 +10,7 @@
 | **Year** | 2026 |
 | **Venue & Rank** | **IEEE Transactions on Pattern Analysis and Machine Intelligence (IEEE TPAMI)**, Vol. 48, No. 11, pp. 15365–15381 — **SCIE/Scopus Q1** |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện Open-Vocabulary 3D Scene Graph Generation bằng biểu diễn phân cấp trong không gian Hyperbolic. |
 
 ---
 

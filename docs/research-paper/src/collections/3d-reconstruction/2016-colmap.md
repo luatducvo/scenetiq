@@ -10,6 +10,7 @@
 | **Year** | 2016 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2016**) — CORE A\*, Scopus |
 | **Collection** | [C1 — 3D Reconstruction, Depth Estimation & Camera Calibration](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Chuẩn hóa hệ thống Incremental SfM thực tế và đặt baseline chuẩn vàng cho classical 3D reconstruction. |
 
 ---
 

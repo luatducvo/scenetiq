@@ -10,6 +10,7 @@
 | **Year** | 2018 |
 | **Venue & Rank** | European Conference on Computer Vision (**ECCV 2018**) — CORE A\*, Scopus |
 | **Collection** | [C1 — 3D Reconstruction, Depth Estimation & Camera Calibration](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Khởi xướng nhánh Deep Multi-View Stereo đầu-cuối với 3D cost volume khả vi. |
 
 ---
 

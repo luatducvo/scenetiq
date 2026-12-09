@@ -10,6 +10,7 @@
 | **Year** | 2004 |
 | **Venue & Rank** | **International Journal of Computer Vision (IJCV)**, Vol. 59, No. 2, pp. 167–181 — **SCIE/Scopus Q1** |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Định nghĩa thuật toán phân đoạn đồ thị MST ngưỡng thích ứng O(m log m), nền tảng sinh 3D superpoints. |
 
 ---
 

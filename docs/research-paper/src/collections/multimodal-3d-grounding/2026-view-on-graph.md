@@ -10,6 +10,7 @@
 | **Year** | 2026 *(arXiv 2025)* |
 | **Venue & Rank** | AAAI Conference on Artificial Intelligence (**AAAI 2026**) — CORE A\*, Scopus |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện VLM 3D visual grounding bằng duyệt chủ động trên Multi-Modal Multi-Layered Scene Graph. |
 
 ---
 

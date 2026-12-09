@@ -10,6 +10,7 @@
 | **Year** | 2026 *(arXiv 2025, arXiv:2509.13414)* |
 | **Venue & Rank** | International Conference on 3D Vision (**3DV 2026**) — CORE B / Top 3D Vision Conference, Scopus |
 | **Collection** | [C1 — 3D Reconstruction, Depth Estimation & Camera Calibration](README.md) |
+| **Paper Type** | <span class="role-badge role-foundation">Foundation</span> — Universal Feed-Forward Metric 3D Foundation Model giải quyết >12 tác vụ tái dựng 3D trong một kiến trúc thống nhất. |
 
 ---
 

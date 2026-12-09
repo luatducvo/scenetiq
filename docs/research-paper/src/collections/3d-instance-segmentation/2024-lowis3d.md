@@ -10,6 +10,7 @@
 | **Year** | 2024 |
 | **Venue & Rank** | **IEEE Transactions on Pattern Analysis and Machine Intelligence (IEEE TPAMI)** — **SCIE/Scopus Q1** |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện khả năng tổng quát hóa open-world 3D semantic, instance và panoptic segmentation trên novel classes. |
 
 ---
 

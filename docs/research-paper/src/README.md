@@ -37,8 +37,21 @@ Thư viện tổng hợp có hệ thống **50 công trình nghiên cứu học 
 ## Browse by Index
 
 - **[Chronological Index (2004–2026)](catalog/timeline.md)** — Theo dõi tiến hoá nghiên cứu theo từng năm.
+- **[Index by Paper Role](catalog/roles.md)** — Phân loại toàn bộ 50 công trình theo 5 vai trò: **Foundation** (11), **Pioneer** (13), **Follow-up** (17), **Benchmark** (9) và **Survey** (0).
 - **[Index by Venue & Rank](catalog/venues.md)** — Tra cứu theo tạp chí Q1 (*IEEE TPAMI, IJCV, ACM TOG*), hội nghị (*CVPR, ICCV, ECCV, NeurIPS, ICML, ICLR, AAAI, ACL, CoRL, ICRA, 3DV, WACV, MLSys*) và báo cáo kỹ thuật.
 - **[Complete Bibliography (IEEE Style)](references.md)** — Danh mục đầy đủ 50 trích dẫn chuẩn IEEE.
+
+---
+
+## Phân loại vai trò bài báo (Paper Taxonomy)
+
+Mỗi bài báo trong thư viện đều được gắn nhãn vai trò nghiên cứu ngay trong Metadata Card và các bảng so sánh:
+
+- <span class="role-badge role-foundation">Foundation</span> **Foundation paper:** Mô hình nền tảng / hạ tầng cốt lõi quy mô lớn, đa dụng, dùng chung cho nhiều tác vụ hạ nguồn *(VD: CLIP, SigLIP, SAM, SAM 2, MiDaS, Depth Anything, VGGT, DA3, MapAnything, Qwen3-VL, XGrammar)*.
+- <span class="role-badge role-pioneer">Pioneer</span> **Pioneer paper:** Định nghĩa bài toán, tạo dataset/hướng tiếp cận và baseline đầu tiên *(VD: COLMAP, MVSNet, NeRF, 3DGS, DUSt3R, PointNet, OpenScene, OpenMask3D, ConceptGraphs, LLM-Grounder, ZSVG3D)*.
+- <span class="role-badge role-followup">Follow-up</span> **Follow-up paper:** Cải thiện kiến trúc, độ chính xác, tốc độ hoặc khả năng tổng quát hóa *(VD: PointNet++, PointGroup, ISBNet, Mask3D, Grounded-SAM, MaskClustering, Open3DIS, SAI3D, MV3DIS, VLM-Grounder, SeeGround, View-on-Graph, Z3D, QVR3D)*.
+- <span class="role-badge role-benchmark">Benchmark</span> **Benchmark paper:** Chuẩn hóa bộ dữ liệu, giao thức đánh giá và chỉ số so sánh *(VD: SUN RGB-D, S3DIS, ScanNet, 3DSSG, ScanRefer, Nr3D, ScanNet200, Multi3DRefer, ScanNet++)*.
+- <span class="role-badge role-survey">Survey</span> **Survey paper:** Tổng hợp và phân loại toàn bộ lĩnh vực *(sẵn sàng mở rộng khi bổ sung bài khảo sát)*.
 
 ---
 

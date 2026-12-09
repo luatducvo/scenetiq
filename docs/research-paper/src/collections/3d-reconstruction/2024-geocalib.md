@@ -10,6 +10,7 @@
 | **Year** | 2024 |
 | **Venue & Rank** | European Conference on Computer Vision (**ECCV 2024**) — CORE A\*, Scopus |
 | **Collection** | [C1 — 3D Reconstruction, Depth Estimation & Camera Calibration](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện single-image camera calibration và ước lượng trọng lực bằng Perspective Fields + tối ưu LM khả vi. |
 
 ---
 

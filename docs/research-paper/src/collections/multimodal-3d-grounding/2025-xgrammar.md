@@ -10,6 +10,7 @@
 | **Year** | 2025 |
 | **Venue & Rank** | Conference on Machine Learning and Systems (**MLSys 2025**) — Top ML Systems Conference |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-foundation">Foundation</span> — Hệ thống hạ tầng nền tảng cho Constrained Decoding / Structured Generation đạt tăng tốc đến 100× với overhead gần bằng 0. |
 
 ---
 

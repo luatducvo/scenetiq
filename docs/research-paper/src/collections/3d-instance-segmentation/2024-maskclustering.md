@@ -10,6 +10,7 @@
 | **Year** | 2024 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện open-vocabulary 3D instance segmentation training-free bằng View Consensus Mask Graph Clustering. |
 
 ---
 

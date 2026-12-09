@@ -10,6 +10,7 @@
 | **Year** | 2017 |
 | **Venue & Rank** | Advances in Neural Information Processing Systems (**NeurIPS 2017**) — CORE A\*, Scopus |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-followup">Follow-up</span> — Cải thiện PointNet bằng học đặc trưng hình học phân cấp đa tỉ lệ trong không gian metric. |
 
 ---
 

@@ -10,6 +10,7 @@
 | **Year** | 2025 |
 | **Venue & Rank** | **arXiv Technical Report** (`arXiv:2511.21631`, Alibaba Qwen Team) — Foundation Vision-Language Model |
 | **Collection** | [C3 — Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding](README.md) |
+| **Paper Type** | <span class="role-badge role-foundation">Foundation</span> — Multimodal Foundation VLM thế hệ mới với DeepStack, Interleaved-MRoPE và ngữ cảnh 256K tokens. |
 
 ---
 

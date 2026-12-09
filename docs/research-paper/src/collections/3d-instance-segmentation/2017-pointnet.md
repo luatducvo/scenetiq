@@ -10,6 +10,7 @@
 | **Year** | 2017 |
 | **Venue & Rank** | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2017**) — CORE A\*, Scopus |
 | **Collection** | [C2 — 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation](README.md) |
+| **Paper Type** | <span class="role-badge role-pioneer">Pioneer</span> — Khởi xướng nhánh Point Cloud Deep Learning xử lý trực tiếp tập điểm 3D bất biến hoán vị. |
 
 ---
 
