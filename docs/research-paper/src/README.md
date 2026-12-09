@@ -1,11 +1,11 @@
 # 3D Scene Understanding & Multimodal AI — Research Library
 
-Thư viện tổng hợp có hệ thống **38 công trình nghiên cứu học thuật tiêu biểu (2015–2026)** thuộc 4 chuyên đề cốt lõi của **3D Vision**, **Open-Vocabulary 3D Scene Understanding**, **Multimodal 3D Visual Grounding** và **3D Indoor Benchmarks**.
+Thư viện tổng hợp có hệ thống **50 công trình nghiên cứu học thuật tiêu biểu (2004–2026)** thuộc 4 chuyên đề cốt lõi của **3D Vision**, **Open-Vocabulary 3D Scene Understanding**, **Multimodal 3D Visual Grounding** và **3D Indoor Benchmarks**.
 
 <div class="stat-bar">
-  <div class="stat-item"><span class="stat-num">38</span><span class="stat-label">Verified Papers</span></div>
+  <div class="stat-item"><span class="stat-num">50</span><span class="stat-label">Verified Papers</span></div>
   <div class="stat-item"><span class="stat-num">4</span><span class="stat-label">Collections</span></div>
-  <div class="stat-item"><span class="stat-num">2015–2026</span><span class="stat-label">Time Span</span></div>
+  <div class="stat-item"><span class="stat-num">2004–2026</span><span class="stat-label">Time Span</span></div>
   <div class="stat-item"><span class="stat-num">Q1 / A*</span><span class="stat-label">Venues</span></div>
 </div>
 
@@ -15,16 +15,16 @@ Thư viện tổng hợp có hệ thống **38 công trình nghiên cứu học 
 
 <div class="pillar-grid">
   <div class="pillar-card">
-    <h3><a href="collections/3d-reconstruction/index.html">C1. 3D Reconstruction, Depth Estimation & Camera Calibration (9 papers)</a></h3>
-    <p><strong>2016–2025</strong> — Tập hợp các công trình nền tảng về 3D geometry reconstruction từ ảnh RGB, từ classical SfM/MVS, Zero-Shot Monocular Depth, Neural Radiance Fields / 3D Gaussian Splatting đến Feed-Forward Uncalibrated 3D Reconstruction và Differentiable Camera Calibration.</p>
+    <h3><a href="collections/3d-reconstruction/index.html">C1. 3D Reconstruction, Depth Estimation & Camera Calibration (11 papers)</a></h3>
+    <p><strong>2016–2026</strong> — Tập hợp các công trình nền tảng về 3D geometry reconstruction từ ảnh RGB, từ classical SfM/MVS, Zero-Shot Monocular Depth, Neural Radiance Fields / 3D Gaussian Splatting đến Feed-Forward Uncalibrated 3D Reconstruction (DUSt3R, VGGT, Depth Anything 3, MapAnything) và Differentiable Camera Calibration.</p>
   </div>
   <div class="pillar-card">
-    <h3><a href="collections/3d-instance-segmentation/index.html">C2. 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation (12 papers)</a></h3>
-    <p><strong>2017–2026</strong> — Tập hợp các công trình cốt lõi về nhận diện và phân tách thực thể 3D: từ Point Cloud Deep Learning, Closed-Set 3D Instance Segmentation, 2D Foundation Segmentation (SAM / SAM 2) đến Open-Vocabulary và Zero-Shot 3D Instance Segmentation qua 2D-to-3D mask lifting.</p>
+    <h3><a href="collections/3d-instance-segmentation/index.html">C2. 2D Foundation Segmentation & Open-Vocabulary 3D Instance Segmentation (16 papers)</a></h3>
+    <p><strong>2004–2026</strong> — Tập hợp các công trình cốt lõi về nhận diện và phân tách thực thể 3D: từ Graph-Based Superpoints (Felzenszwalb–Huttenlocher), Point Cloud Deep Learning, Closed-Set 3D Instance Segmentation (PointGroup, Mask3D, ISBNet), 2D Foundation Segmentation (SAM / Grounded-SAM / SAM 2) đến Open-Vocabulary và Zero-Shot 3D Instance Segmentation qua 2D-to-3D mask lifting.</p>
   </div>
   <div class="pillar-card">
-    <h3><a href="collections/multimodal-3d-grounding/index.html">C3. Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding (8 papers)</a></h3>
-    <p><strong>2021–2026</strong> — Tập hợp các nghiên cứu kết nối thị giác 3D với ngôn ngữ tự nhiên: Vision-Language Pre-Training (CLIP, SigLIP), 3D Dense Captioning, Open-Vocabulary 3D Scene Graphs, Zero-Shot LLM Visual Programming & Agents cho 3D Visual Grounding và Constrained Decoding.</p>
+    <h3><a href="collections/multimodal-3d-grounding/index.html">C3. Multimodal Representation, 3D Scene Graphs, Constrained Decoding & 3D Visual Grounding (14 papers)</a></h3>
+    <p><strong>2021–2026</strong> — Tập hợp các nghiên cứu kết nối thị giác 3D với ngôn ngữ tự nhiên: Vision-Language Pre-Training (CLIP, SigLIP, Qwen3-VL), 3D Dense Captioning, Open-Vocabulary 3D Scene Graphs, Zero-Shot LLM/VLM Agents & Visual Reasoning cho 3D Visual Grounding (VLM-Grounder, SeeGround, View-on-Graph, Z3D, QVR3D) và Constrained Decoding.</p>
   </div>
   <div class="pillar-card">
     <h3><a href="collections/3d-datasets-benchmarks/index.html">C4. 3D Indoor Scene Datasets & Benchmarks (9 papers)</a></h3>
@@ -36,9 +36,9 @@ Thư viện tổng hợp có hệ thống **38 công trình nghiên cứu học 
 
 ## Browse by Index
 
-- **[Chronological Index (2015–2026)](catalog/timeline.md)** — Theo dõi tiến hoá nghiên cứu theo từng năm.
-- **[Index by Venue & Rank](catalog/venues.md)** — Tra cứu theo tạp chí Q1 (*IEEE TPAMI, ACM TOG*) và hội nghị (*CVPR, ICCV, ECCV, NeurIPS, ICML, ICLR, ICRA, MLSys*).
-- **[Complete Bibliography (IEEE Style)](references.md)** — Danh mục đầy đủ 38 trích dẫn chuẩn IEEE.
+- **[Chronological Index (2004–2026)](catalog/timeline.md)** — Theo dõi tiến hoá nghiên cứu theo từng năm.
+- **[Index by Venue & Rank](catalog/venues.md)** — Tra cứu theo tạp chí Q1 (*IEEE TPAMI, IJCV, ACM TOG*), hội nghị (*CVPR, ICCV, ECCV, NeurIPS, ICML, ICLR, AAAI, ACL, CoRL, ICRA, 3DV, WACV, MLSys*) và báo cáo kỹ thuật.
+- **[Complete Bibliography (IEEE Style)](references.md)** — Danh mục đầy đủ 50 trích dẫn chuẩn IEEE.
 
 ---
 

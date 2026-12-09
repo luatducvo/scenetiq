@@ -1,6 +1,12 @@
-# Chronological Index (2015–2026)
+# Chronological Index (2004–2026)
 
-Theo dõi tiến trình phát triển của toàn bộ **38 công trình** theo từng năm công bố.
+Theo dõi tiến trình phát triển của toàn bộ **50 công trình** theo từng năm công bố.
+
+## 2004
+
+| Paper | Authors | Venue & Rank | Collection |
+|---|---|---|---|
+| [**Felzenszwalb–Huttenlocher** — Efficient Graph-Based Image Segmentation](../collections/3d-instance-segmentation/2004-felzenszwalb-huttenlocher.md) | Felzenszwalb & Huttenlocher, 2004 | **International Journal of Computer Vision (IJCV)**, Vol. 59, No. 2 — **SCIE/Scopus Q1** | [C2](../collections/3d-instance-segmentation/README.md) |
 
 ## 2015
 
@@ -58,6 +64,7 @@ Theo dõi tiến trình phát triển của toàn bộ **38 công trình** theo 
 | Paper | Authors | Venue & Rank | Collection |
 |---|---|---|---|
 | [**3D Gaussian Splatting** — 3D Gaussian Splatting for Real-Time Radiance Field Rendering](../collections/3d-reconstruction/2023-3dgs.md) | Kerbl et al., 2023 | **ACM Transactions on Graphics (TOG / SIGGRAPH 2023)** — **SCIE/Scopus Q1** | [C1](../collections/3d-reconstruction/README.md) |
+| [**ISBNet** — ISBNet: A 3D Point Cloud Instance Segmentation Network With Instance-Aware Sampling and Box-Aware Dynamic Convolution](../collections/3d-instance-segmentation/2023-isbnet.md) | Ngo et al., 2023 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2023**) — CORE A\*, Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**Mask3D** — Mask3D: Mask Transformer for 3D Semantic Instance Segmentation](../collections/3d-instance-segmentation/2023-mask3d.md) | Schult et al., 2023 | IEEE International Conference on Robotics and Automation (**ICRA 2023**) — Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**SAM** — Segment Anything](../collections/3d-instance-segmentation/2023-sam.md) | Kirillov et al., 2023 | IEEE/CVF International Conference on Computer Vision (**ICCV 2023**, Best Paper Honorable Mention) — CORE A\*, Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**OpenScene** — OpenScene: 3D Scene Understanding with Open Vocabularies](../collections/3d-instance-segmentation/2023-openscene.md) | Peng et al., 2023 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2023**) — CORE A\*, Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
@@ -73,12 +80,15 @@ Theo dõi tiến trình phát triển của toàn bộ **38 công trình** theo 
 | [**Depth Anything** — Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data](../collections/3d-reconstruction/2024-depth-anything.md) | Yang et al., 2024 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus | [C1](../collections/3d-reconstruction/README.md) |
 | [**DUSt3R** — DUSt3R: Geometric 3D Vision Made Easy](../collections/3d-reconstruction/2024-dust3r.md) | Wang et al., 2024 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus | [C1](../collections/3d-reconstruction/README.md) |
 | [**GeoCalib** — GeoCalib: Learning Single-image Calibration with Geometric Optimization](../collections/3d-reconstruction/2024-geocalib.md) | Veicht et al., 2024 | European Conference on Computer Vision (**ECCV 2024**) — CORE A\*, Scopus | [C1](../collections/3d-reconstruction/README.md) |
+| [**Grounded-SAM** — Grounded SAM: Assembling Open-World Models for Diverse Visual Tasks](../collections/3d-instance-segmentation/2024-grounded-sam.md) | Ren et al., 2024 | **arXiv Preprint** (`arXiv:2401.14159`, IDEA Research) — Open-World Vision Framework | [C2](../collections/3d-instance-segmentation/README.md) |
+| [**MaskClustering** — MaskClustering: View Consensus based Mask Graph Clustering for Open-Vocabulary 3D Instance Segmentation](../collections/3d-instance-segmentation/2024-maskclustering.md) | Yan et al., 2024 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**Open3DIS** — Open3DIS: Open-Vocabulary 3D Instance Segmentation with 2D Mask Guidance](../collections/3d-instance-segmentation/2024-open3dis.md) | Nguyen et al., 2024 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**SAI3D** — SAI3D: Segment Any Instance in 3D Scenes](../collections/3d-instance-segmentation/2024-sai3d.md) | Yin et al., 2024 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**Lowis3D** — Lowis3D: Language-Driven Open-World Instance-Level 3D Scene Understanding](../collections/3d-instance-segmentation/2024-lowis3d.md) | Ding et al., 2024 | **IEEE Transactions on Pattern Analysis and Machine Intelligence (IEEE TPAMI)** — **SCIE/Scopus Q1** | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**ConceptGraphs** — ConceptGraphs: Open-Vocabulary 3D Scene Graphs for Perception and Planning](../collections/multimodal-3d-grounding/2024-conceptgraphs.md) | Kuwajerwala / Gu et al., 2024 | IEEE International Conference on Robotics and Automation (**ICRA 2024**) — Scopus | [C3](../collections/multimodal-3d-grounding/README.md) |
 | [**LLM-Grounder** — LLM-Grounder: Open-Vocabulary 3D Visual Grounding with Large Language Model as an Agent](../collections/multimodal-3d-grounding/2024-llm-grounder.md) | Yang et al., 2024 | IEEE International Conference on Robotics and Automation (**ICRA 2024**) — Scopus | [C3](../collections/multimodal-3d-grounding/README.md) |
 | [**ZSVG3D** — Visual Programming for Zero-Shot Open-Vocabulary 3D Visual Grounding](../collections/multimodal-3d-grounding/2024-zsvg3d.md) | Yuan et al., 2024 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2024**) — CORE A\*, Scopus | [C3](../collections/multimodal-3d-grounding/README.md) |
+| [**VLM-Grounder** — VLM-Grounder: A VLM Agent for Zero-Shot 3D Visual Grounding](../collections/multimodal-3d-grounding/2024-vlm-grounder.md) | Xu et al., 2024 | Conference on Robot Learning (**CoRL 2024**) — Top Robot Learning Conference | [C3](../collections/multimodal-3d-grounding/README.md) |
 
 ## 2025
 
@@ -86,11 +96,18 @@ Theo dõi tiến trình phát triển của toàn bộ **38 công trình** theo 
 |---|---|---|---|
 | [**VGGT** — VGGT: Visual Geometry Grounded Transformer](../collections/3d-reconstruction/2025-vggt.md) | Wang et al., 2025 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2025**, Best Paper Award) — CORE A\*, Scopus | [C1](../collections/3d-reconstruction/README.md) |
 | [**SAM 2** — SAM 2: Segment Anything in Images and Videos](../collections/3d-instance-segmentation/2025-sam2.md) | Ravi et al., 2025 | International Conference on Learning Representations (**ICLR 2025**, Outstanding Paper Honorable Mention) — CORE A\* | [C2](../collections/3d-instance-segmentation/README.md) |
+| [**SeeGround** — SeeGround: See and Ground for Zero-Shot Open-Vocabulary 3D Visual Grounding](../collections/multimodal-3d-grounding/2025-seeground.md) | Li et al., 2025 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2025**) — CORE A\*, Scopus | [C3](../collections/multimodal-3d-grounding/README.md) |
 | [**XGrammar** — XGrammar: Flexible and Efficient Structured Generation Engine for Large Language Models](../collections/multimodal-3d-grounding/2025-xgrammar.md) | Dong et al., 2025 | Conference on Machine Learning and Systems (**MLSys 2025**) — Top ML Systems Conference | [C3](../collections/multimodal-3d-grounding/README.md) |
+| [**Qwen3-VL** — Qwen3-VL Technical Report](../collections/multimodal-3d-grounding/2025-qwen3-vl.md) | Bai et al. (Qwen Team), 2025 | **arXiv Technical Report** (`arXiv:2511.21631`, Alibaba Qwen Team) — Foundation VLM | [C3](../collections/multimodal-3d-grounding/README.md) |
 
 ## 2026
 
 | Paper | Authors | Venue & Rank | Collection |
 |---|---|---|---|
+| [**Depth Anything 3** — Depth Anything 3: Recovering the Visual Space from Any Views](../collections/3d-reconstruction/2026-depth-anything-3.md) | Lin et al., 2026 | International Conference on Learning Representations (**ICLR 2026**) — CORE A\*, Scopus | [C1](../collections/3d-reconstruction/README.md) |
+| [**MapAnything** — MapAnything: Universal Feed-Forward Metric 3D Reconstruction](../collections/3d-reconstruction/2026-mapanything.md) | Keetha et al., 2026 | International Conference on 3D Vision (**3DV 2026**) — Scopus | [C1](../collections/3d-reconstruction/README.md) |
 | [**MV3DIS** — MV3DIS: Multi-View Mask Matching via 3D Guides for Zero-Shot 3D Instance Segmentation](../collections/3d-instance-segmentation/2026-mv3dis.md) | Zhao et al., 2026 | IEEE/CVF Conference on Computer Vision and Pattern Recognition (**CVPR 2026**) — CORE A\*, Scopus | [C2](../collections/3d-instance-segmentation/README.md) |
 | [**Hyperbolic 3D SGG** — Hyperbolic Hierarchical 3D Scene Representations for Open-Vocabulary 3D Scene Graph Generation](../collections/multimodal-3d-grounding/2026-hyperbolic-3d-sgg.md) | Hou et al., 2026 | **IEEE Transactions on Pattern Analysis and Machine Intelligence (IEEE TPAMI)**, Vol. 48, No. 11, pp. 15365–15381 — **SCIE/Scopus Q1** | [C3](../collections/multimodal-3d-grounding/README.md) |
+| [**View-on-Graph** — View-on-Graph: Zero-shot 3D Visual Grounding via Vision-Language Reasoning on Scene Graphs](../collections/multimodal-3d-grounding/2026-view-on-graph.md) | Liu et al., 2026 | AAAI Conference on Artificial Intelligence (**AAAI 2026**) — CORE A\*, Scopus | [C3](../collections/multimodal-3d-grounding/README.md) |
+| [**Z3D** — Z3D: Zero-Shot 3D Visual Grounding from Images](../collections/multimodal-3d-grounding/2026-z3d.md) | Drozdov et al., 2026 | Annual Meeting of the Association for Computational Linguistics (**ACL 2026**, Short Papers) — CORE A\*, Scopus | [C3](../collections/multimodal-3d-grounding/README.md) |
+| [**QVR3D** — QVR3D: Query-Guided Visual Reasoning for Training-Free 3D Grounding](../collections/multimodal-3d-grounding/2026-qvr3d.md) | Kao et al., 2026 | IEEE/CVF Winter Conference on Applications of Computer Vision (**WACV 2027** / arXiv 2026) — Scopus | [C3](../collections/multimodal-3d-grounding/README.md) |
