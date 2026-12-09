@@ -2,6 +2,7 @@
 
 Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được quản lý tập trung tại đây, song song với tài liệu kỹ thuật Markdown của mã nguồn:
 
+- [Nguồn chuẩn](canonical.md) — Phương pháp, kiến trúc và kết quả; mọi tài liệu, slide và báo cáo lấy số liệu từ đây
 - [Technical Report](../technical/technical-report.md) — Tổng quan kiến trúc kỹ thuật của SceneTIQ
 - [Technical Deep Dive](../technical/technical-deep-dive.md) — Phân tích chuyên sâu pipeline, công thức và sơ đồ
 - [Đánh giá trên ScanNet++](../guides/scannetpp-evaluation-colab.md) — Hướng dẫn chạy evaluation trên Colab
@@ -26,8 +27,6 @@ Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được qu�
 ## 2. Tài liệu bảo vệ (`defense/`)
 
 - [scenetiq-defense.pptx](defense/scenetiq-defense.pptx) — Slide bảo vệ khoá luận
-- [presentation.md](defense/presentation.md) — Kịch bản trình bày (10 phút)
-- [kich-ban-phan-3.html](defense/kich-ban-phan-3.html) — Kịch bản bảo vệ Phần 3: Phương pháp và kiến trúc core
 - `demo.mp4` — Video demo
 
 ## 3. Biểu mẫu gốc (`templates/`)
