@@ -31,21 +31,17 @@
 
 **Luồng dữ liệu và bất biến.** Sau Stage ② số điểm $P$ và thứ tự điểm cố định cho tới cuối. Mọi mảng theo điểm (màu, instance id) đều dùng cùng chỉ số $j$, nên `points.ply` và `instance_ids.bin` ghép với nhau theo vị trí.
 
-### 1.3 Chi tiết tuần tự bên trong từng Stage
+### 1.3 Đầu vào và đầu ra của từng tầng
 
-[![Steps inside Reconstructing and Fusing: photos to a depth point cloud](../assets/diagrams/1-3a-geometry-stages.png)](../assets/diagrams/1-3a-geometry-stages.html)
+[![Reconstruction Layer: photos in; coloured 3D point cloud, cameras and up direction out](../assets/diagrams/1-3a-reconstruction-layer.png)](../assets/diagrams/1-3a-reconstruction-layer.html)
 
-[![Aligning: gravity consensus, floor RANSAC and scene rotation](../assets/diagrams/1-3b-aligning.png)](../assets/diagrams/1-3b-aligning.html)
+[![Perception Layer: point cloud, photos and cameras in; objects and their confidence out](../assets/diagrams/1-3b-perception-layer.png)](../assets/diagrams/1-3b-perception-layer.html)
 
-[![Steps inside Masking, feeding Merging](../assets/diagrams/1-3c-instance-stages.png)](../assets/diagrams/1-3c-instance-stages.html)
+[![Grounding Layer: objects, photos and cameras in; searchable object descriptions out, then a Query in and ranked objects out](../assets/diagrams/1-3c-grounding-layer.png)](../assets/diagrams/1-3c-grounding-layer.html)
 
-[![Steps inside Merging (MaskClustering)](../assets/diagrams/1-3d-merging.png)](../assets/diagrams/1-3d-merging.html)
-
-Stage ⑥ và ⑦ được trình bày ở mục 2 và 3.
+Chi tiết Stage ①–⑤ (Reconstruction và Perception) ở mục 4.2–4.6 của [technical-report.md](technical-report.md). Stage ⑥ và ⑦ được trình bày ở mục 2 và 3.
 
 ### 1.4 Quản lý GPU theo thời gian
-
-[![GPU residency over a job: transient models are freed, resident models stay for the Query API](../assets/diagrams/1-4-gpu-residency.png)](../assets/diagrams/1-4-gpu-residency.html)
 
 Model tạm được giải phóng trong `finally` (kể cả khi lỗi). Model thường trú được dùng chung với API Query, có lock khi nạp; lock của Qwen3-VL được giữ trong suốt một lần generate, vì Query và Captioning có thể gọi nó từ hai thread khác nhau.
 
@@ -202,8 +198,6 @@ Mỗi Instance dùng 3 View đầu tiên của kế hoạch, theo thứ hạng �
 
 ### 3.4 Schema đầu ra
 
-[![Caption, EmbeddedCaption and Instance classes with field limits](../assets/diagrams/3-4-caption-schema.png)](../assets/diagrams/3-4-caption-schema.html)
-
 Giới hạn của schema: `name` 1–40 ký tự; `synonyms` tối đa 3 phần tử, mỗi phần tử ≤ 40 ký tự; mỗi Aspect ≤ 200 ký tự (`identity`: vật là gì và còn gọi là gì; `appearance`: màu, hình dạng, kích thước; `material`: chất liệu, các bộ phận; `use`: dùng để làm gì). Mọi khoá đều bắt buộc, không được có khoá thừa (`additionalProperties: false`). Một Aspect được để chuỗi rỗng nếu ảnh không cho thấy khía cạnh đó, ví dụ không nhìn ra chất liệu. Cách này tốt hơn việc ép VLM bịa ra thông tin.
 
 ### 3.5 Schema-forced generation (constrained decoding)
@@ -215,8 +209,6 @@ $$
 \qquad
 y_t = \arg\max_v \tilde z_{t,v}\quad(\text{greedy})
 $$
-
-[![Constrained decoding loop with the xgrammar token mask](../assets/diagrams/3-5-constrained-decoding.png)](../assets/diagrams/3-5-constrained-decoding.html)
 
 Hệ quả: **đầu ra luôn đúng cú pháp và đúng cấu trúc** (đủ khoá, đúng kiểu, độ dài trong giới hạn), không cần sinh lại hay sửa JSON bằng regex.
 
