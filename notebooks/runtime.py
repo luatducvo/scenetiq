@@ -381,9 +381,15 @@ def find_bundle(p: Params) -> Path:
             manifests = shallow(p, given, "manifest.json")
     else:
         roots = [root for root in dict.fromkeys(p.SEARCH_ROOTS) if root.exists()]
-        manifests = [m for root in roots for m in shallow(p, root, "manifest.json")]
+        manifests = list(
+            dict.fromkeys(m.resolve() for root in roots for m in shallow(p, root, "manifest.json"))
+        )
         if not manifests:
-            archives = [a for root in roots for a in shallow(p, root, "bundle*.zip")]
+            archives = list(
+                dict.fromkeys(
+                    a.resolve() for root in roots for a in shallow(p, root, "bundle*.zip")
+                )
+            )
             if len(archives) > 1:
                 raise RuntimeError(f"several bundles: {[str(a) for a in archives]}; set BUNDLE")
             manifests = unpacked(p, archives[0]) if archives else []

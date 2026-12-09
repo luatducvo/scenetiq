@@ -22,6 +22,21 @@
 - Mỗi Instance được mô tả theo **hai kênh độc lập**: embedding hình ảnh (SigLIP2) và **Caption có cấu trúc** do VLM sinh ra (Qwen3-VL), Caption được nhúng theo từng khía cạnh (Qwen3-Embedding).
 - Query được LLM phân tích thành một **cấu trúc có kiểu** (các đối tượng, đối tượng đích, các quan hệ không gian), sau đó được xếp hạng bằng kết hợp điểm hai kênh và **chấm điểm quan hệ không gian trên hình học 3D**.
 
+### 1.1 So sánh với các nghiên cứu liên quan
+
+Các phương pháp zero-shot 3D visual grounding và open-vocabulary 3D scene graph tiêu biểu gần đây đều giả định đã có sẵn mô hình 3D (mesh/point cloud) hoặc chuỗi ảnh RGB-D đã biết camera pose và intrinsics chuẩn:
+
+| Phương pháp | Đầu vào bắt buộc | Cần mesh/point cloud 3D có sẵn? | Cần depth + camera pose/intrinsics? | Cơ chế biểu diễn & truy vấn |
+|---|---|---|---|---|
+| **ConceptGraphs** (ICRA 2024) | Chuỗi ảnh RGB-D đã hiệu chỉnh kèm pose | Không (gộp từ depth + pose) | **Có** | SAM + CLIP + VLM caption từng nút, LLM suy luận cạnh trên 3D scene graph |
+| **LLM-Grounder** (ICRA 2024) | 3D scene / open-vocab 3D features (LERF/OpenScene) từ ảnh đã có pose | **Có** | **Có** | LLM Agent phân rã câu hỏi, gọi công cụ visual grounding và kiểm tra hình học 3D |
+| **ZSVG3D** (CVPR 2024) | Point cloud 3D + 3D detector (Mask3D/GT) + ảnh chiếu theo pose | **Có** | **Có** | LLM Visual Programming sinh chuỗi hàm hình học 3D |
+| **VLM-Grounder** (CoRL 2024) | Chuỗi ảnh RGB-D đã hiệu chỉnh kèm pose (ScanNet) | Không (tìm trên 2D rồi chiếu lên 3D) | **Có** | VLM Agent chọn ảnh + Grounded-SAM + chiếu đa góc nhìn ra bbox 3D |
+| **Transcrib3D** (IROS 2024) | Point cloud 3D + 3D detector (Mask3D/GT) | **Có** | Không trực tiếp (đã nằm trong scan 3D) | Chuyển danh sách vật thể 3D sang văn bản, LLM sinh mã giải biểu thức quy chiếu |
+| **SceneTIQ** | **Chỉ cần ảnh RGB chưa hiệu chỉnh** | **Không** (tự dựng bằng DA3 + GeoCalib + TSDF) | **Không** (tự ước lượng bằng DA3) | SAM2 + MV3DIS; SigLIP2 + multi-aspect VLM Caption; Schema-forced Parser + Label Gate + chấm điểm không gian 3D |
+
+Điểm khác biệt chính của SceneTIQ là chạy **end-to-end từ ảnh chụp thường không hiệu chỉnh** (chế độ `da3`), đồng thời vẫn giữ kiến trúc tách lớp để đánh giá công bằng trên cùng điều kiện dữ liệu 3D chuẩn (`gt-mesh`, `gt-instances`) khi đối chiếu với các phương pháp trên.
+
 ---
 
 ## 2. Kiến trúc tổng thể
@@ -110,7 +125,7 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 3. **Query Parser**: chuyển câu tự nhiên thành ParsedQuery có kiểu với 18 Relation và loại vật (`categories`) của từng đối tượng
 4. **Hybrid Ranking** hai kênh ảnh + Caption, với cổng nhãn (label gate) quyết định Instance nào liên quan
 5. **Spatial Reasoning**: hàm điểm cho 18 Relation (gồm trái/phải/trước/sau theo camera người xem) và bộ giải ràng buộc
-6. **Bộ đánh giá trên ScanNet++**: AP phân đoạn Instance và độ chính xác Query, có chế độ replay chạy lại phần xếp hạng trên CPU
+6. **Bộ đánh giá trên ScanNet++ và ScanNet (ScanRefer / Nr3D)**: AP phân đoạn Instance, độ chính xác Query theo từng tầng, đánh giá ScanRefer/Nr3D và chế độ replay chạy lại phần xếp hạng trên CPU
 
 ---
 
@@ -419,9 +434,11 @@ SQLite: bảng `scenes` (trạng thái, Stage, lỗi, thời gian, số Instance
 
 ---
 
-## 9. Đánh giá trên ScanNet++
+## 9. Đánh giá trên ScanNet++ và ScanNet (ScanRefer / Nr3D)
 
 Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/scannetpp-evaluation-colab.md). Quy tắc chi tiết: [docs/agents/evaluation.md](../agents/evaluation.md).
+
+### 9.1 Đánh giá tách lớp trên ScanNet++
 
 - **Dữ liệu:** ScanNet++ val theo bố cục của Open3DIS; mỗi cảnh lấy 80 khung hình. Chỉ chấm các điểm ground truth mà các khung đã chọn nhìn thấy, và chỉ các instance có ít nhất 30% điểm được thấy.
 - **Quy trình:** `prepare.py` (CPU) đóng gói ảnh, depth, mesh và ground truth. Notebook `gpu_server.ipynb` ở chế độ `MODE = "evaluation"` chạy SceneTIQ trên GPU. Cuối cùng `score.py` (CPU) chấm từng tầng; có thể chấm riêng một tầng bằng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_grounding.py`.
@@ -440,6 +457,15 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 - **Replay:** lần chạy GPU ghi lại mọi lần parse, khớp nhãn và embedding. `replay.py` trả lời lại cùng các Query bằng code xếp hạng hiện tại trên CPU, để đo tác động của từng hằng số mà không cần GPU.
 - **Depth thật:** chỉ giữ các pixel khớp mesh ground truth (sai lệch ≤ 5%), vì depth iPhone nhìn xuyên qua cửa ra vùng mà mesh không có.
 - **Tốc độ:** các run chạy chung một process; Query của mỗi cảnh được parse theo lô trước khi trả lời, và các run sau dùng lại kết quả parse của run đầu.
+
+### 9.2 Đánh giá 3D Visual Grounding trên ScanNet (ScanRefer và Nr3D)
+
+- **Dữ liệu:** 5 cảnh thuộc tập `scannetv2_val` (`datasets/scannet/scenes.txt`: `scene0011_00`, `scene0231_00`, `scene0458_00`, `scene0607_00`, `scene0665_00`), mỗi cảnh lấy 50 Query cho ScanRefer và 50 Query cho Nr3D (tổng 250 Query mỗi benchmark, tương đương quy mô mẫu 250 của VLM-Grounder). Đóng gói bằng `prepare_referit.py`, chấm điểm bằng `eval_referit.py` (tích hợp trong `score.py`).
+- **Ba cấu hình chạy để đối chiếu với các nghiên cứu trước:**
+  - `gt-instances`: dùng mesh và đối tượng GT (không cấp nhãn lớp) — chấm **Nr3D** theo đúng thiết lập chuẩn và **ScanRefer** với GT proposals để đo riêng năng lực tầng Grounding.
+  - `gt-mesh`: dùng mesh ScanNet thật + `SAM2 + MV3DIS` — chấm **ScanRefer** trong điều kiện có sẵn dữ liệu 3D chuẩn, tương đương mặt bằng so sánh với các phương pháp dùng mesh/RGB-D có pose.
+  - `da3`: chỉ dùng **ảnh RGB chưa hiệu chỉnh** qua toàn bộ pipeline (`DA3` + `SAM2 + MV3DIS` + `GroundingLayer`), sau đó căn về hệ GT bằng Umeyama Sim(3) + ICP — phản ánh kịch bản thực tế không cần máy quét RGB-D hay pose có sẵn.
+- **Chỉ số & đối chiếu:** dự đoán lấy top-1 của câu trả lời (`system` và ablation `no_parser`). **ScanRefer** chấm Acc@0.25 và Acc@0.5 theo box căn trục (chia nhánh Unique / Multiple); **Nr3D** chấm Overall, Easy, Hard, View-Dependent và View-Independent. Bảng kết quả kèm các mốc zero-shot đã công bố (ZSVG3D, SeeGround, View-on-Graph, Z3D, DUSt3R→Z3D, VLM-Grounder, QVR3D) lưu trong `eval_referit.py` để đối chiếu.
 
 ---
 
