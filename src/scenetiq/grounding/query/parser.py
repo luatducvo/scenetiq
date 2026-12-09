@@ -1,12 +1,13 @@
 import dataclasses
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any, Protocol
 
 from scenetiq.domain.query import (
     MAX_CATEGORIES,
     MAX_CONSTRAINTS,
+    MAX_ORDINAL,
     MAX_QUERY_OBJECTS,
     Constraint,
     ParsedQuery,
@@ -81,8 +82,9 @@ PARSE_SCHEMA: dict[str, Any] = {
                         "maxItems": max(r.anchor_count for r in Relation),
                         "items": _ID,
                     },
+                    "ordinal": {"type": "integer", "minimum": 1, "maximum": MAX_ORDINAL},
                 },
-                "required": ["relation", "subject", "anchors"],
+                "required": ["relation", "subject", "anchors", "ordinal"],
                 "additionalProperties": False,
             },
         },
@@ -119,6 +121,18 @@ _RELATION_MEANINGS = {
     ),
     Relation.BEHIND: "the subject is behind the anchor, farther from the person looking",
     Relation.INSIDE: "the subject is inside the anchor, contained in it",
+    Relation.LEFTMOST: (
+        "of all objects the subject's phrase fits, the one farthest to the left, as the person "
+        "looking sees it"
+    ),
+    Relation.RIGHTMOST: (
+        "of all objects the subject's phrase fits, the one farthest to the right, as the person "
+        "looking sees it"
+    ),
+    Relation.MIDDLE: (
+        "of all objects the subject's phrase fits, the one in the middle, as the person looking "
+        "sees it"
+    ),
 }
 
 
@@ -137,7 +151,7 @@ def _anchor_count_phrase(relation: Relation) -> str:
 
 def _example(
     objects: Sequence[tuple[str, list[str], list[str]]],
-    constraints: Sequence[tuple[str, str, list[str]]] = (),
+    constraints: Sequence[tuple[str, str, list[str]] | tuple[str, str, list[str], int]] = (),
     unsupported: Sequence[str] = (),
 ) -> dict[str, Any]:
     return {
@@ -147,8 +161,13 @@ def _example(
         ],
         "target": "a",
         "constraints": [
-            {"relation": relation, "subject": subject, "anchors": anchors}
-            for relation, subject, anchors in constraints
+            {
+                "relation": c[0],
+                "subject": c[1],
+                "anchors": c[2],
+                "ordinal": c[3] if len(c) > 3 else 1,
+            }
+            for c in constraints
         ],
         "unsupported": list(unsupported),
     }
@@ -194,6 +213,21 @@ _EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
             [("between", "a", ["b", "c"])],
         ),
     ),
+    (
+        "it is the second chair from the right",
+        _example([("chair", ["identity"], ["chair"])], [("rightmost", "a", [], 2)]),
+    ),
+    (
+        "this is a brown chair. it is pulled up to the table, under the window.",
+        _example(
+            [
+                ("brown chair", ["identity", "appearance"], ["chair"]),
+                ("table", ["identity"], ["table", "desk"]),
+                ("window", ["identity"], ["window"]),
+            ],
+            [("near", "a", ["b"]), ("below", "a", ["c"])],
+        ),
+    ),
     ("something to sit on", _example([("something to sit on", ["use"], [])])),
     (
         "how many books are in the bedroom",
@@ -230,14 +264,18 @@ _INSTRUCTIONS = (
     "to locate it.\n"
     f'- "constraints": the spatial relations the query states, at most {MAX_CONSTRAINTS}. '
     'Each has a "relation" from the list below, a "subject" (the id of the object the '
-    'relation is about) and "anchors" (the ids of the objects it is measured against, as '
-    "many as the list says). An object is never its own anchor. If the query states no "
-    "relation, give an empty list.\n"
+    'relation is about), "anchors" (the ids of the objects it is measured against, as '
+    'many as the list says) and an "ordinal": 1, or the position the query names for a '
+    "relation that picks one of a kind, such as 2 for the second from the right or the second "
+    'largest. An object is never its own anchor. Use "on" when the subject rests on or sits '
+    'on top of the anchor, "under" when the anchor covers it from above, and "inside" when it '
+    "is in a container such as a cabinet, box or drawer. If the query states no relation, "
+    "give an empty list.\n"
     '- "unsupported": the parts of the query that no relation below can express and that no '
-    "phrase holds, such as negation, counting, ordinals (first, second, third) or a room "
-    f"name, at most {MAX_UNSUPPORTED}, each quoted exactly from the query. Never put the "
-    "whole query, an object or a relation from the list here. If there is none, give an "
-    "empty list.\n"
+    "phrase holds, such as negation, counting or a room name, at most "
+    f"{MAX_UNSUPPORTED}, each quoted exactly from the query. Never put the whole query, an "
+    "object, a relation from the list or words that only introduce the object, such as "
+    '"this is a" or "there is", here. If there is none, give an empty list.\n'
     "\n"
     "Relations:\n"
     + "".join(
@@ -276,11 +314,18 @@ def _read(reply: str) -> ParsedQuery:
         raise QueryParseError(f"not complete JSON (the reply may be cut off): {exc}") from exc
     if not isinstance(raw, dict):
         raise QueryParseError("no JSON object (the reply may be cut off)")
-    objects = tuple(_object(item) for item in _list(raw, "objects"))
+    objects = _unique_objects(_object(item) for item in _list(raw, "objects"))
+    if not objects:
+        raise QueryParseError("the reply names no object")
+    ids = [o.object_id for o in objects]
     target = raw.get("target")
     if not isinstance(target, str):
         raise QueryParseError(f"the target is not an id: {target!r}")
-    constraints = tuple(_constraint(item) for item in _list(raw, "constraints"))
+    if target not in ids:
+        target = ids[0]
+    constraints = tuple(
+        c for c in (_constraint(item) for item in _list(raw, "constraints")) if _usable(c, ids)
+    )
     unsupported = tuple(
         part.strip() for part in _list(raw, "unsupported") if isinstance(part, str) and part.strip()
     )
@@ -323,6 +368,22 @@ def _object(item: object) -> QueryObject:
     )
 
 
+def _unique_objects(objects: Iterable[QueryObject]) -> tuple[QueryObject, ...]:
+    kept: dict[str, QueryObject] = {}
+    for o in objects:
+        kept.setdefault(o.object_id, o)
+    return tuple(kept.values())
+
+
+def _usable(c: Constraint, ids: Sequence[str]) -> bool:
+    return (
+        all(i in ids for i in (c.subject, *c.anchors))
+        and len(c.anchors) == c.relation.anchor_count
+        and c.subject not in c.anchors
+        and len(set(c.anchors)) == len(c.anchors)
+    )
+
+
 def _constraint(item: object) -> Constraint:
     if not isinstance(item, dict):
         raise QueryParseError(f"a constraint is not an object: {item!r}")
@@ -335,7 +396,10 @@ def _constraint(item: object) -> Constraint:
         raise QueryParseError(f"{relation} has no subject id: {subject!r}")
     if not isinstance(anchors, list) or not all(isinstance(a, str) for a in anchors):
         raise QueryParseError(f"{relation} has no list of Anchor ids: {anchors!r}")
-    return Constraint(relation, subject, tuple(anchors))
+    ordinal = item.get("ordinal", 1)
+    if not isinstance(ordinal, int) or not relation.takes_ordinal:
+        ordinal = 1
+    return Constraint(relation, subject, tuple(anchors), min(max(ordinal, 1), MAX_ORDINAL))
 
 
 class SchemaGenerator(Protocol):
@@ -367,9 +431,33 @@ _RELATION_WORDS: dict[Relation, frozenset[str]] = {
     Relation.IN_FRONT_OF: frozenset({"front"}),
     Relation.BEHIND: frozenset({"behind", "back"}),
     Relation.INSIDE: frozenset({"inside", "in", "within"}),
+    Relation.LEFTMOST: frozenset({"leftmost", "left", "first", "second", "third", "last"}),
+    Relation.RIGHTMOST: frozenset({"rightmost", "right", "first", "second", "third", "last"}),
+    Relation.MIDDLE: frozenset({"middle", "center", "centre"}),
 }
 
-_FILLER_WORDS = frozenset({"the", "a", "an", "of", "to", "from", "one", "is", "side", "hand"})
+_FILLER_WORDS = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "of",
+        "to",
+        "from",
+        "one",
+        "is",
+        "side",
+        "hand",
+        "this",
+        "that",
+        "there",
+        "it",
+        "its",
+        "are",
+        "was",
+        "s",
+    }
+)
 
 
 def _words(text: str) -> list[str]:
@@ -384,7 +472,7 @@ def clean_unsupported(text: str, parsed: ParsedQuery) -> ParsedQuery:
     for part in parsed.unsupported:
         words = _words(part)
         content = [w for w in words if w not in _FILLER_WORDS]
-        if not words or words == whole or tuple(words) in phrases:
+        if not words or not content or words == whole or tuple(words) in phrases:
             continue
         if content and all(w in stated for w in content):
             continue

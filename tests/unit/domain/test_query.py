@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from scenetiq.domain.query import (
@@ -7,6 +8,8 @@ from scenetiq.domain.query import (
     ParsedQuery,
     QueryObject,
     Relation,
+    Viewer,
+    camera_viewer,
 )
 
 CHAIR = QueryObject("a", "chair")
@@ -69,5 +72,22 @@ def test_anchor_count(relation: Relation) -> None:
         Relation.SMALLEST: 0,
         Relation.TALLEST: 0,
         Relation.LOWEST: 0,
+        Relation.LEFTMOST: 0,
+        Relation.RIGHTMOST: 0,
+        Relation.MIDDLE: 0,
     }.get(relation, 1)
     assert relation.anchor_count == expected
+
+
+def test_an_ordinal_needs_a_relation_that_picks_one_of_a_kind() -> None:
+    assert Constraint(Relation.RIGHTMOST, "a", (), 2).ordinal == 2
+    with pytest.raises(ValueError, match="takes no ordinal"):
+        Constraint(Relation.NEAR, "a", ("b",), 2)
+    with pytest.raises(ValueError, match="an ordinal runs from 1"):
+        Constraint(Relation.LARGEST, "a", (), 0)
+
+
+def test_a_camera_pose_gives_a_viewer_looking_along_its_optical_axis() -> None:
+    pose = np.eye(4, dtype=np.float32)
+    pose[:3, 3] = (1.0, 2.0, 3.0)
+    assert camera_viewer(pose) == Viewer((1.0, 2.0, 3.0), (0.0, 0.0, 1.0))

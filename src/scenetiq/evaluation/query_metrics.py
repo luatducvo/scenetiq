@@ -57,7 +57,7 @@ def evaluate_answer(
         correct=sum(1 for hits in hits_per_pred if hits),
         targets=len(targets),
         found=len(found),
-        top1_hit=bool(hits_per_pred[0]) if hits_per_pred and targets else None,
+        top1_hit=(bool(hits_per_pred[0]) if hits_per_pred else False) if targets else None,
     )
 
 

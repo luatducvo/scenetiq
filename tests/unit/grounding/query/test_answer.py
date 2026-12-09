@@ -14,6 +14,7 @@ from tests.support.fakes import (
     FakeLabelMatcher,
     FakeQueryEncoder,
     FakeQueryParser,
+    FakeReranker,
     FakeTextEncoder,
 )
 
@@ -178,11 +179,25 @@ def test_unnamed_kind_leaves_out_walls_floors_and_ceilings() -> None:
     assert WALL.instance_id not in ids
 
 
-def test_spatial_query_with_an_absent_anchor_answers_nothing() -> None:
+def test_spatial_query_with_an_absent_anchor_ranks_the_target_alone() -> None:
     parsed = ParsedQuery(
         objects=(
             QueryObject("a", "cup", categories=("cup",)),
             QueryObject("b", "table", categories=("sofa",)),
+        ),
+        target="a",
+        constraints=(Constraint(Relation.ON, "a", ("b",)),),
+    )
+    answer = ask(parsed)
+    assert not answer.relations_applied
+    assert {m.instance_id for m in answer.matches} == {CUP.instance_id, FLOOR_CUP.instance_id}
+
+
+def test_spatial_query_with_an_absent_target_answers_nothing() -> None:
+    parsed = ParsedQuery(
+        objects=(
+            QueryObject("a", "cup", categories=("sofa",)),
+            QueryObject("b", "table", categories=("table",)),
         ),
         target="a",
         constraints=(Constraint(Relation.ON, "a", ("b",)),),
@@ -217,3 +232,75 @@ def test_viewer_relations_use_the_viewer() -> None:
     answer = ask(left_of_table(), [TABLE, side_cup], viewer=looking_back)
     assert answer.relations_applied
     assert [m.instance_id for m in answer.matches] == [side_cup.instance_id]
+
+
+def test_viewer_relations_use_a_default_camera_when_cameras_are_known() -> None:
+    answer = answer_query(
+        "the cup left of the table",
+        INSTANCES,
+        FakeTextEncoder(vectors()),
+        FakeQueryEncoder(vectors()),
+        FakeQueryParser(left_of_table()),
+        viewers=[Viewer((1.0, -1.5, 10.0), (0.0, 0.0, -1.0))],
+    )
+    assert answer.unsupported == ()
+    assert answer.relations_applied
+    assert answer.matches[0].instance_id == FLOOR_CUP.instance_id
+
+
+def test_colour_words_prefer_instances_of_that_colour() -> None:
+    red = thing(40, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0), "cup", CUP_VECTOR)
+    blue = thing(41, (3.0, 0.0, 0.0), (4.0, 1.0, 1.0), "cup", CUP_VECTOR)
+    red.color, blue.color = (200, 30, 30), (40, 70, 200)
+    known = vectors(**{"blue cup": [1.0, 0.0, 0.0]})
+    parsed = ParsedQuery((QueryObject("a", "blue cup", categories=("cup",)),), "a")
+    answer = answer_query(
+        "the blue cup",
+        [red, blue, TABLE],
+        FakeTextEncoder(known),
+        FakeQueryEncoder(known),
+        FakeQueryParser(parsed),
+    )
+    assert [m.instance_id for m in answer.matches] == [blue.instance_id, red.instance_id]
+
+
+def test_the_reranker_moves_its_choice_first() -> None:
+    known = vectors(**{"a cup please": [1.0, 0.0, 0.0]})
+
+    def ask_with(reranker: FakeReranker | None):
+        return answer_query(
+            "a cup please",
+            INSTANCES,
+            FakeTextEncoder(known),
+            FakeQueryEncoder(known),
+            FakeQueryParser(QueryParseError("cut off")),
+            reranker=reranker,
+            crop=lambda instance_id: f"crop {instance_id}".encode(),
+        )
+
+    plain = ask_with(None)
+    assert len(plain.matches) >= 2
+    reranker = FakeReranker(1)
+    answer = ask_with(reranker)
+    assert answer.reranked
+    assert answer.matches[0] == plain.matches[1]
+    assert sorted(m.instance_id for m in answer.matches) == sorted(
+        m.instance_id for m in plain.matches
+    )
+    ((_, crops),) = reranker.calls
+    assert crops[0] == f"crop {plain.matches[0].instance_id}".encode()
+
+
+def test_queries_that_only_name_a_kind_are_not_reranked() -> None:
+    reranker = FakeReranker(1)
+    answer = answer_query(
+        "cup",
+        INSTANCES,
+        FakeTextEncoder(vectors()),
+        FakeQueryEncoder(vectors()),
+        FakeQueryParser(ParsedQuery((QueryObject("a", "cup", categories=("cup",)),), "a")),
+        reranker=reranker,
+        crop=lambda instance_id: b"crop",
+    )
+    assert not answer.reranked
+    assert reranker.calls == []

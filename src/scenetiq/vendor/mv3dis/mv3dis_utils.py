@@ -223,6 +223,105 @@ def torch_get_similar_confidence_matrix(
 
 
 @torch.inference_mode()
+def neighbor_adjacency(
+    seg_neighbors,
+    seg_ids,
+    seg_seen,
+    points_label,
+    similar_metric,
+    thres_trunc=0,
+):
+    """SceneTIQ: ``torch_get_similar_confidence_matrix`` followed by
+    ``MV3DISBase.get_seg_adjacency_from_similar_confidence``, kept compact.
+
+    The same 200-row batches compare each row with the union of its batch's
+    neighbour columns, but only those (row, column) pairs are accumulated on the
+    device instead of three dense seg_num x seg_num matrices; the similarity is
+    zero off those pairs in the original too. The result is the same symmetric
+    adjacency, as float32 (59324 ScanNet++ superpoints needed 13 GB per dense
+    matrix on the device and 0.6 GB as pairs).
+    """
+    if similar_metric != "2-norm":
+        raise NotImplementedError
+    view_num = seg_seen.shape[1]
+    seg_num = seg_seen.shape[0]
+    gpu_seg_ids_long = torch.as_tensor(np.asarray(seg_ids), device=device, dtype=torch.long)
+    label_ranges = _label_ranges_from_points_label(points_label)
+    gpu_points_label = torch.as_tensor(points_label, device=device, dtype=torch.float32)
+    gpu_seg_seen = torch.as_tensor(seg_seen, device=device, dtype=torch.float32)
+
+    batch_size = 200
+    batches = []
+    for batch_start in range(0, seg_num, batch_size):
+        batch_end = min(batch_start + batch_size, seg_num)
+        columns = np.flatnonzero(np.asarray(seg_neighbors[batch_start:batch_end]).any(axis=0))
+        if columns.size == 0:
+            continue
+        shape = (batch_end - batch_start, columns.size)
+        batches.append(
+            (
+                batch_start,
+                batch_end,
+                columns,
+                torch.as_tensor(columns, device=device, dtype=torch.long),
+                torch.zeros(shape, device=device, dtype=torch.float32),
+                torch.zeros(shape, device=device, dtype=torch.float32),
+            )
+        )
+
+    for view_index in tqdm(range(view_num)):
+        label_range = int(label_ranges[view_index])
+        if label_range < 2:
+            continue
+        seglabels = _seglabels_from_bincount(
+            gpu_points_label[:, view_index], gpu_seg_ids_long, seg_num, label_range
+        )
+        nonzero_seglabels = seglabels[:, 1:]
+        nonzero_seglabels = torch.divide(
+            nonzero_seglabels,
+            torch.clamp(torch.norm(nonzero_seglabels, dim=-1), 1e-8)[:, None],
+        )
+        view_visibility = gpu_seg_seen[:, view_index]
+        for batch_start, batch_end, _, gpu_columns, similar_acc, confidence_acc in batches:
+            similar = torch_calcu_all_similar(
+                nonzero_seglabels[batch_start:batch_end],
+                nonzero_seglabels[gpu_columns],
+                similar_metric=similar_metric,
+                thres_trunc=thres_trunc,
+            )
+            confidence = (
+                view_visibility[batch_start:batch_end, None] * view_visibility[None, gpu_columns]
+            )
+            confidence_acc += confidence
+            similar_acc += similar * confidence
+        del seglabels, nonzero_seglabels
+
+    adjacency = np.zeros((seg_num, seg_num), dtype=np.float32)
+    all_rows, all_cols = [], []
+    any_similar = False
+    for batch_start, _, columns, _, similar_acc, confidence_acc in batches:
+        similar = similar_acc.cpu().numpy()
+        confidence = confidence_acc.cpu().numpy()
+        any_similar = any_similar or bool(np.any(similar))
+        value = np.divide(
+            similar, confidence, out=np.zeros_like(similar), where=confidence != 0
+        )
+        rows, cols = np.nonzero(value)
+        rows = rows + batch_start
+        cols = columns[cols]
+        adjacency[rows, cols] = value[rows - batch_start, np.searchsorted(columns, cols)]
+        all_rows.append(rows)
+        all_cols.append(cols)
+    assert any_similar
+    rows = np.concatenate(all_rows) if all_rows else np.zeros(0, dtype=np.int64)
+    cols = np.concatenate(all_cols) if all_cols else np.zeros(0, dtype=np.int64)
+    adjacency[rows, cols] = adjacency[cols, rows] = np.maximum(
+        adjacency[rows, cols], adjacency[cols, rows]
+    )
+    return adjacency
+
+
+@torch.inference_mode()
 def torch_world2cam_pixel(
     points_world_all: np.array,
     color_intrinsic: np.array,

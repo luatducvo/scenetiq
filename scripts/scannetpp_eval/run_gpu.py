@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from scenetiq.api.dependencies import Models
-from scenetiq.domain.query import Viewer
+from scenetiq.domain.query import Viewer, camera_viewer
 from scenetiq.domain.scene import Camera, Reconstruction, Stage, View
 from scenetiq.evaluation.alignment import Similarity, umeyama
 from scenetiq.evaluation.query_set import EvalQuery
@@ -32,6 +32,7 @@ from scenetiq.perception.layer import (
 from scenetiq.perception.mask_snapshot import pack_masks
 from scenetiq.pipeline import ModelPipeline
 from scenetiq.reconstruction.layer import (
+    CloudReconstruction,
     DepthReconstruction,
     FusedReconstruction,
     ReconstructionMethod,
@@ -43,7 +44,7 @@ from scenetiq.storage.artifacts import save_reconstruction
 GT_WIDTH = 640
 GT_HEIGHT = 480
 PARSE_CACHE_SIZE = 100_000
-RUNS = ("da3", "gt", "gt-mesh", "gt-instances")
+RUNS = ("da3", "da3-cloud", "gt", "gt-mesh", "gt-instances")
 
 
 def parse_args() -> argparse.Namespace:
@@ -53,6 +54,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--runs", nargs="+", choices=RUNS, default=["da3"])
     parser.add_argument("--scenes", nargs="*", default=None)
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--mask-views", type=int, default=None)
+    parser.add_argument("--no-rerank", action="store_true")
     return parser.parse_args()
 
 
@@ -143,13 +146,23 @@ class RecordingMasker:
 
 
 def build_methods(
-    run: str, source: Path, cameras: dict, pipeline: ModelPipeline, recorder: RecordingMasker
+    run: str,
+    source: Path,
+    cameras: dict,
+    pipeline: ModelPipeline,
+    recorder: RecordingMasker,
+    mask_views: int | None = None,
 ) -> tuple[ReconstructionMethod, PerceptionMethod]:
     base = pipeline.reconstruction
     assert isinstance(base, DepthReconstruction)
-    perception = SuperpointPerception(recorder, PerceptionSettings())
+    perception = SuperpointPerception(recorder, PerceptionSettings(mask_views=mask_views))
     if run == "da3":
         return FusedReconstruction(base.reconstructor, base.up_estimator), perception
+    if run == "da3-cloud":
+        return (
+            CloudReconstruction(base.reconstructor, base.up_estimator),
+            MaskClusteringPerception(recorder, mask_views=mask_views),
+        )
     truth_views = GroundTruthReconstructor(cameras, source / "depth")
     if run == "gt":
         return FusedReconstruction(truth_views, base.up_estimator), perception
@@ -183,12 +196,13 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     assert isinstance(pipeline.perception, SuperpointPerception | MaskClusteringPerception)
     recorder = RecordingMasker(pipeline.perception.masker)
     reconstruction_method, perception_method = build_methods(
-        run, source, cameras, pipeline, recorder
+        run, source, cameras, pipeline, recorder, args.mask_views
     )
     reporter = TimingReporter()
     started = time.monotonic()
-    geometry = reconstruction_method.run(views, reporter)
-    instance_map = perception_method.run(geometry, image_paths, reporter)
+    with pipeline.resident_parked():
+        geometry = reconstruction_method.run(views, reporter)
+        instance_map = perception_method.run(geometry, image_paths, reporter)
     grounded = pipeline.grounding.run(geometry, instance_map, image_paths, reporter)
     reporter.finish()
     total = time.monotonic() - started
@@ -198,6 +212,7 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
         instance_ids=grounded.instance_ids,
         cameras=geometry.views.cameras,
         instances=grounded.instances,
+        crops=grounded.crops,
     )
     save_reconstruction(target / "reconstruction", reconstruction)
     np.savez_compressed(target / "views.npz", **pack_views(geometry.views))
@@ -224,6 +239,9 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
         models.text_encoder, models.caption_encoder, models.query_parser, models.label_matcher
     )
     instances = reconstruction.instances
+    viewers = [camera_viewer(c.cam_to_world) for c in reconstruction.cameras]
+    reranker = None if args.no_rerank else models.reranker
+    reranked_count = 0
     answers = []
     replayed = []
     image_vectors, caption_vectors = [], []
@@ -235,9 +253,21 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
             {"query_id": query.query_id, "text": text, "viewer": viewer_to_json(viewer)}
         )
         tick = time.monotonic()
-        full = answer_query(text, instances, text_encoder, caption_encoder, parser, matcher, viewer)
+        full = answer_query(
+            text,
+            instances,
+            text_encoder,
+            caption_encoder,
+            parser,
+            matcher,
+            viewer,
+            viewers,
+            reranker,
+            reconstruction.crops.get,
+        )
         full_seconds = time.monotonic() - tick
         query_seconds.append(full_seconds)
+        reranked_count += full.reranked
         tick = time.monotonic()
         plain = answer_query(text, instances, text_encoder, caption_encoder, NoParser(), matcher)
         plain_seconds = time.monotonic() - tick
@@ -275,6 +305,8 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
         "notes": reporter.notes,
         "parse_seconds": parse_seconds,
         "query_seconds": query_seconds,
+        "mask_views": args.mask_views,
+        "reranked": reranked_count,
     }
     (target / "timings.json").write_text(json.dumps(timings, indent=1))
 

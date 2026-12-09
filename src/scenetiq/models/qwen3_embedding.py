@@ -1,9 +1,12 @@
-import threading
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
 
 from scenetiq.domain.scene import FloatArray
+from scenetiq.models.gpu_memory import free_gpu_memory
+from scenetiq.models.resident_model import ResidentModel
 
 _MODEL_ID = "Qwen/Qwen3-Embedding-0.6B"
 _QUERY_INSTRUCTION = (
@@ -13,27 +16,36 @@ _BATCH_SIZE = 32
 _MAX_LENGTH = 256
 
 
+def _load() -> tuple[Any, Any]:
+    import torch
+    from transformers import AutoModel, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(_MODEL_ID, padding_side="left")
+    model = AutoModel.from_pretrained(_MODEL_ID, dtype=torch.bfloat16)
+    return model.to("cuda").eval(), tokenizer
+
+
+def _move(loaded: tuple[Any, Any], device: str) -> None:
+    loaded[0].to(device)
+    free_gpu_memory()
+
+
 class Qwen3Embedder:
     def __init__(self) -> None:
-        self._model: Any = None
-        self._tokenizer: Any = None
-        self._load_lock = threading.Lock()
+        self._resident = ResidentModel(_load, _move)
 
-    def _load(self) -> tuple[Any, Any]:
-        with self._load_lock:
-            if self._model is None:
-                import torch
-                from transformers import AutoModel, AutoTokenizer
-
-                self._tokenizer = AutoTokenizer.from_pretrained(_MODEL_ID, padding_side="left")
-                model = AutoModel.from_pretrained(_MODEL_ID, dtype=torch.bfloat16)
-                self._model = model.to("cuda").eval()
-            return self._model, self._tokenizer
+    @contextmanager
+    def parked(self) -> Generator[None]:
+        with self._resident.parked():
+            yield
 
     def _encode(self, texts: list[str]) -> FloatArray:
+        with self._resident.use() as (model, tokenizer):
+            return self._encode_with(model, tokenizer, texts)
+
+    def _encode_with(self, model: Any, tokenizer: Any, texts: list[str]) -> FloatArray:
         import torch
 
-        model, tokenizer = self._load()
         out: list[np.ndarray] = []
         for start in range(0, len(texts), _BATCH_SIZE):
             batch = tokenizer(

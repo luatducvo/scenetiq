@@ -301,7 +301,7 @@ Ví dụ đầu ra của parser cho “cái đèn gần sofa”:
 
 Câu tiếng Việt được chuyển thành phrase tiếng Anh, là ngôn ngữ của Caption và của SigLIP2. Parser dùng cùng cơ chế schema-forced generation như ở mục 3.5, sau đó kiểm tra ngữ nghĩa (target phải tồn tại, đúng số anchor theo Relation, không tự làm anchor của mình…).
 
-`categories` là loại vật mà câu nêu ra, dùng cho cổng nhãn ở mục 4.2; “thứ gì đó màu đỏ” có `categories` rỗng. Request mang theo camera của viewer (`viewer`: vị trí và hướng nhìn); nếu không có camera, các ràng buộc trái/phải/trước/sau bị bỏ và được ghi vào `unsupported`.
+`categories` là loại vật mà câu nêu ra, dùng cho cổng nhãn ở mục 4.2; “thứ gì đó màu đỏ” có `categories` rỗng. Request mang theo camera của viewer (`viewer`: vị trí và hướng nhìn); nếu không có, hệ thống chọn **viewer mặc định** trong các camera đã chụp cảnh: camera mà trục nhìn hướng gần nhất về anchor. Chỉ khi cảnh không lưu camera nào, các ràng buộc trái/phải/trước/sau mới bị bỏ và ghi vào `unsupported`.
 
 ### 4.2 Hybrid Ranking (`run_query`)
 
@@ -430,13 +430,14 @@ $$
 \operatorname{rank\_score}(s;\mathcal{S},g) = 1 - \frac{\operatorname{idx}\bigl(g(s)\bigr)}{|U|-1},\qquad U = \operatorname{sort}\bigl(\{g(c):c\in\mathcal{S}\}\cup\{g(s)\}\bigr)
 $$
 
-(giá trị trùng gộp làm một; nếu $|U|=1$ thì điểm là 1).
+(giá trị trùng gộp làm một; nếu $|U|=1$ thì điểm là 1). Với `ordinal` $n>1$ (“thứ hai từ bên phải”), điểm là $1-|\operatorname{idx}(g(s))-(n-1)|/(|U|-1)$; middle cho điểm 1 ở vị trí giữa và giảm tuyến tính ra hai đầu.
 
 | Relation | $g$ | Thứ tự |
 |---|---|---|
 | nearest_to($a$) | $\bigl(\operatorname{gap}(c,a),\ \lVert\mathbf{m}_c-\mathbf{m}_a\rVert\bigr)$, hoà gap thì xét khoảng cách tâm | tăng dần |
 | farthest_from($a$) | như trên | giảm dần |
-| largest / smallest | số điểm của Instance (Scene cũ chưa lưu số điểm: thể tích bbox) | giảm / tăng |
+| largest / smallest | thể tích bbox, hoà thì số điểm | giảm / tăng |
+| leftmost / rightmost | $\mathbf{m}_c\cdot\hat{\mathbf{r}}$ (trục phải của viewer) | tăng / giảm |
 | tallest | chiều cao bbox $b^{\max}_y-b^{\min}_y$ | giảm dần |
 | lowest | $-b^{\max}_y$ (độ cao của đáy) | tăng dần |
 
@@ -483,7 +484,7 @@ Lý do chọn **tích**: đây là phép AND mềm. Một ràng buộc bằng 0 
 
 **Độ phức tạp:** $O\bigl(|\mathcal{S}_{\text{target}}|\cdot 5^{|O|-1}\cdot m\bigr)$, với $|O|\le4$ thì tối đa $125\,|\mathcal{S}_{\text{target}}|$ tổ hợp. Duyệt vét cạn cho lời giải **tối ưu toàn cục** mà vẫn chạy nhanh vì không gian nhỏ.
 
-**Không có ứng viên:** nếu một object không còn ứng viên nào sau cổng nhãn (ví dụ trong cảnh không có sofa), câu trả lời rỗng.
+**Không có ứng viên:** nếu target không còn ứng viên nào sau cổng nhãn, câu trả lời rỗng; nếu một anchor không còn ứng viên (ví dụ trong cảnh không có sofa), quan hệ bị bỏ và target được trả lời như Plain Query.
 
 **Suy biến an toàn:** nếu không tổ hợp nào có điểm dương (ví dụ trong cảnh có sofa nhưng không đèn nào thoả quan hệ), hệ thống trả lời như Plain Query với phrase của target và đặt `relations_applied=false` để giao diện báo cho người dùng.
 
@@ -506,7 +507,8 @@ Chỉ đèn A được trả về, kèm anchor là sofa để viewer tô cùng.
 | `image_score`, `caption_score`, `caption_aspect` | $s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$: giải thích vì sao khớp |
 | `anchors` | Các Instance làm mốc trong phép gán tốt nhất |
 | `relations_stated` / `relations_applied` | Query có nêu quan hệ không / quan hệ có được áp dụng không |
-| `unsupported` | Phần câu không biểu diễn được (phủ định, đếm…; trái/phải khi request không kèm camera) |
+| `unsupported` | Phần câu không biểu diễn được (phủ định, đếm…; trái/phải khi cảnh không có camera nào) |
+| `reranked` | Qwen3-VL đã chọn lại ứng viên đầu trong top 5 (chỉ có trong kết quả đánh giá) |
 | `parse_failed` | Parser thất bại, hệ thống đã dùng toàn bộ câu như một phrase |
 
 ---
@@ -522,4 +524,4 @@ Chỉ đèn A được trả về, kèm anchor là sofa để viewer tô cùng.
 | Spatial phụ thuộc vào gì? | Bbox và hướng trọng lực. Nếu các View không đồng thuận về hướng lên, cảnh không được xoay và hệ thống báo cho người dùng. Bbox căn theo trục là một xấp xỉ. |
 | Vì sao khoảng cách tương đối với kích thước cảnh? | Thang đo của depth ước lượng có thể lệch, và “gần” phụ thuộc kích thước không gian. |
 | Các hằng số (0.5, 0.9, 0.1…) lấy từ đâu? | Chọn theo kinh nghiệm. Bộ đánh giá ScanNet++ ghi lại mọi lần parse, khớp nhãn và embedding trên GPU; `replay.py` chạy lại phần xếp hạng trên CPU để đo từng hằng số mà không cần GPU. |
-| Trái/phải phụ thuộc góc nhìn, xử lý thế nào? | Frontend gửi kèm vị trí và hướng của camera đang xem; trái/phải/trước/sau được tính theo trục của camera đó trên mặt phẳng ngang. Gọi API không kèm camera thì các quan hệ này bị bỏ và báo trong `unsupported` thay vì đoán. |
+| Trái/phải phụ thuộc góc nhìn, xử lý thế nào? | Frontend gửi kèm vị trí và hướng của camera đang xem; trái/phải/trước/sau được tính theo trục của camera đó trên mặt phẳng ngang. Gọi API không kèm camera thì dùng camera chụp nhìn thẳng nhất vào anchor làm viewer mặc định; cảnh không có camera nào thì các quan hệ này bị bỏ và báo trong `unsupported`. |

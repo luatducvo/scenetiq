@@ -15,6 +15,7 @@ from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
 from scenetiq.perception.masking import ViewMasks
 from scenetiq.perception.merging import MergeSettings, merge_instances
 from scenetiq.perception.superpoints import K_THRESH, MIN_VERTS, mesh_superpoints
+from scenetiq.perception.view_choice import masks_for_views
 from scenetiq.reconstruction.scene_geometry import SceneGeometry
 from scenetiq.reconstruction.view_data import ViewData
 
@@ -24,6 +25,7 @@ class PerceptionSettings:
     k_thresh: float = K_THRESH
     min_verts: int = MIN_VERTS
     merge: MergeSettings = field(default_factory=MergeSettings)
+    mask_views: int | None = None
 
 
 class Masker(Protocol):
@@ -67,8 +69,13 @@ class SuperpointPerception:
         primitives = superpoints(scene, self.settings)
 
         reporter.stage(Stage.MASKING)
-        view_masks = self.masker.masks_for(
-            scene.views, image_paths, reporter.progress(len(scene.views))
+        view_masks = masks_for_views(
+            self.masker,
+            scene.points,
+            scene.views,
+            image_paths,
+            reporter.progress(len(scene.views)),
+            self.settings.mask_views,
         )
 
         reporter.stage(Stage.MERGING)
@@ -78,16 +85,27 @@ class SuperpointPerception:
 
 
 class MaskClusteringPerception:
-    def __init__(self, masker: Masker, settings: ClusterSettings | None = None) -> None:
+    def __init__(
+        self,
+        masker: Masker,
+        settings: ClusterSettings | None = None,
+        mask_views: int | None = None,
+    ) -> None:
         self.masker = masker
         self.settings = settings or ClusterSettings()
+        self.mask_views = mask_views
 
     def run(
         self, scene: SceneGeometry, image_paths: Sequence[Path], reporter: JobReporter
     ) -> InstanceMap:
         reporter.stage(Stage.MASKING)
-        view_masks = self.masker.masks_for(
-            scene.views, image_paths, reporter.progress(len(scene.views))
+        view_masks = masks_for_views(
+            self.masker,
+            scene.points,
+            scene.views,
+            image_paths,
+            reporter.progress(len(scene.views)),
+            self.mask_views,
         )
 
         reporter.stage(Stage.MERGING)

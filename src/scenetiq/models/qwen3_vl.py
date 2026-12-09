@@ -1,6 +1,8 @@
 import json
 import math
 import time
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -13,6 +15,7 @@ from scenetiq.grounding.captioning import (
     Described,
     GenerationStats,
 )
+from scenetiq.models.gpu_memory import free_gpu_memory
 from scenetiq.models.resident_model import ResidentModel
 
 _MODEL_ID = "Qwen/Qwen3-VL-8B-Instruct"
@@ -44,8 +47,13 @@ class _LoadedModel:
 
 class Qwen3VL:
     def __init__(self) -> None:
-        self._resident = ResidentModel(self._load)
+        self._resident = ResidentModel(self._load, _move)
         self._batch_limits: dict[str, int] = {}
+
+    @contextmanager
+    def parked(self) -> Generator[None]:
+        with self._resident.parked():
+            yield
 
     def _load(self) -> _LoadedModel:
         import torch
@@ -153,6 +161,11 @@ class Qwen3VL:
             for images in image_sets
         ]
         return self._generate_fitting(contents, CAPTION_SCHEMA, CAPTION_MAX_NEW_TOKENS)
+
+
+def _move(loaded: _LoadedModel, device: str) -> None:
+    loaded.model.to(device)
+    free_gpu_memory()
 
 
 def _first_step_clock() -> Any:

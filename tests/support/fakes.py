@@ -74,6 +74,16 @@ class FakeLabelMatcher:
         return frozenset(self.answers.get(category, set()) & set(labels))
 
 
+class FakeReranker:
+    def __init__(self, choice: int | None) -> None:
+        self.choice = choice
+        self.calls: list[tuple[str, list[bytes]]] = []
+
+    def choose(self, text: str, crops: Sequence[bytes]) -> int | None:
+        self.calls.append((text, list(crops)))
+        return self.choice
+
+
 class FakeGenerator:
     def __init__(self, reply: str | Callable[[str, dict[str, Any]], str]) -> None:
         self.reply = reply

@@ -27,6 +27,8 @@ def instance_confidence(
     totals = np.zeros(len(known))
     views = np.zeros(len(known))
     for camera, depth, masks in zip(view_data.cameras, view_data.depth, view_masks, strict=True):
+        if not len(masks.masks):
+            continue
         index, u, v, _ = project_visible(points, camera, np.asarray(depth, np.float32), rtol)
         labels = ids[index]
         labelled = labels >= 0

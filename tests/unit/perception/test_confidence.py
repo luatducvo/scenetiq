@@ -45,3 +45,18 @@ def test_a_mask_spanning_two_instances_lowers_both() -> None:
     data, view_masks = _view(np.ones((1, 10, 10), bool), [1.0])
     confidence = instance_confidence(points, ids, data, view_masks, min_visible=1)
     assert confidence[0] == confidence[1] == 0.5
+
+
+def test_views_without_masks_do_not_lower_confidence() -> None:
+    points, ids = _plane()
+    masks = np.zeros((1, 10, 10), bool)
+    masks[0, :, :5] = True
+    data, view_masks = _view(masks, [0.9])
+    doubled = ViewData(
+        images=np.concatenate([data.images, data.images]),
+        depth=np.concatenate([data.depth, data.depth]),
+        cameras=[CAMERA, CAMERA],
+    )
+    empty = ViewMasks(np.zeros((0, 10, 10), np.uint8), np.zeros(0, np.float32))
+    confidence = instance_confidence(points, ids, doubled, [*view_masks, empty], min_visible=1)
+    assert confidence[0] == pytest.approx(0.9)

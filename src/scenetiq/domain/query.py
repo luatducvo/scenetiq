@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from scenetiq.domain.scene import Aspect
+import numpy as np
+
+from scenetiq.domain.scene import Aspect, FloatArray
 
 
 class Relation(StrEnum):
@@ -25,27 +27,75 @@ class Relation(StrEnum):
     IN_FRONT_OF = "in_front_of"
     BEHIND = "behind"
     INSIDE = "inside"
+    LEFTMOST = "leftmost"
+    RIGHTMOST = "rightmost"
+    MIDDLE = "middle"
 
     @property
     def needs_viewer(self) -> bool:
-        return self in (Relation.LEFT_OF, Relation.RIGHT_OF, Relation.IN_FRONT_OF, Relation.BEHIND)
+        return self in (
+            Relation.LEFT_OF,
+            Relation.RIGHT_OF,
+            Relation.IN_FRONT_OF,
+            Relation.BEHIND,
+            Relation.LEFTMOST,
+            Relation.RIGHTMOST,
+            Relation.MIDDLE,
+        )
 
     @property
     def anchor_count(self) -> int:
-        if self in (Relation.LARGEST, Relation.SMALLEST, Relation.TALLEST, Relation.LOWEST):
+        if self in _GROUP_RELATIONS:
             return 0
         return 2 if self is Relation.BETWEEN else 1
+
+    @property
+    def takes_ordinal(self) -> bool:
+        return self in _ORDINAL_RELATIONS
+
+
+_GROUP_RELATIONS = frozenset(
+    {
+        Relation.LARGEST,
+        Relation.SMALLEST,
+        Relation.TALLEST,
+        Relation.LOWEST,
+        Relation.LEFTMOST,
+        Relation.RIGHTMOST,
+        Relation.MIDDLE,
+    }
+)
+
+_ORDINAL_RELATIONS = frozenset(
+    {
+        Relation.LARGEST,
+        Relation.SMALLEST,
+        Relation.TALLEST,
+        Relation.LOWEST,
+        Relation.LEFTMOST,
+        Relation.RIGHTMOST,
+        Relation.NEAREST_TO,
+        Relation.FARTHEST_FROM,
+    }
+)
 
 
 MAX_QUERY_OBJECTS = 4
 MAX_CONSTRAINTS = 4
 MAX_CATEGORIES = 3
+MAX_ORDINAL = 9
 
 
 @dataclass(frozen=True)
 class Viewer:
     position: tuple[float, float, float]
     forward: tuple[float, float, float]
+
+
+def camera_viewer(cam_to_world: FloatArray) -> Viewer:
+    pose = np.asarray(cam_to_world, dtype=np.float64)
+    p, f = pose[:3, 3], pose[:3, 2]
+    return Viewer((float(p[0]), float(p[1]), float(p[2])), (float(f[0]), float(f[1]), float(f[2])))
 
 
 @dataclass(frozen=True)
@@ -61,6 +111,13 @@ class Constraint:
     relation: Relation
     subject: str
     anchors: tuple[str, ...] = ()
+    ordinal: int = 1
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.ordinal <= MAX_ORDINAL:
+            raise ValueError(f"an ordinal runs from 1 to {MAX_ORDINAL}, got {self.ordinal}")
+        if self.ordinal > 1 and not self.relation.takes_ordinal:
+            raise ValueError(f"{self.relation} takes no ordinal")
 
 
 @dataclass(frozen=True)

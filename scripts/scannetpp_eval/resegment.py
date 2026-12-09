@@ -14,7 +14,9 @@ from scenetiq.perception.cloud_superpoints import GRAPH_NEIGHBORS, cloud_superpo
 from scenetiq.perception.layer import PerceptionSettings, merge, superpoints
 from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
 from scenetiq.perception.mask_snapshot import unpack_masks
+from scenetiq.perception.masking import ViewMasks
 from scenetiq.perception.merging import MergeSettings
+from scenetiq.perception.view_choice import covering_views
 from scenetiq.reconstruction.fusion import VOXEL_SIZE, fuse
 from scenetiq.reconstruction.point_cloud import depth_point_cloud
 from scenetiq.reconstruction.scene_geometry import SceneGeometry
@@ -30,6 +32,7 @@ class Variant:
     merger: str = "mv3dis"
     knn: int = GRAPH_NEIGHBORS
     cluster: ClusterSettings = dataclasses.field(default_factory=ClusterSettings)
+    mask_views: int | None = None
 
 
 def parse_args() -> argparse.Namespace:
@@ -46,8 +49,9 @@ def parse_args() -> argparse.Namespace:
         default=[],
         help=(
             "name:key=value,... with keys voxel, k_thresh, min_verts, substrate=tsdf|cloud, "
-            "merger=mv3dis|maskclustering, knn, the MergeSettings fields and mc_<field> for "
-            "the ClusterSettings fields"
+            "merger=mv3dis|maskclustering, knn, mask_views (keep only the masks of that many "
+            "covering Views), the MergeSettings fields and mc_<field> for the ClusterSettings "
+            "fields"
         ),
     )
     parser.add_argument("--out", type=Path, default=None)
@@ -65,6 +69,7 @@ def parse_variant(text: str) -> Variant:
     substrate = "tsdf"
     merger = "mv3dis"
     knn = GRAPH_NEIGHBORS
+    mask_views = None
     for assignment in filter(None, assignments.split(",")):
         key, _, value = assignment.partition("=")
         if key == "voxel":
@@ -83,6 +88,8 @@ def parse_variant(text: str) -> Variant:
             merger = value
         elif key == "knn":
             knn = int(value)
+        elif key == "mask_views":
+            mask_views = int(value)
         elif key.startswith("mc_"):
             field = key[3:]
             if field not in cluster_types:
@@ -103,6 +110,7 @@ def parse_variant(text: str) -> Variant:
         merger,
         knn,
         dataclasses.replace(ClusterSettings(), **cluster_fields),
+        mask_views,
     )
 
 
@@ -129,6 +137,10 @@ def segment_scene(result: Path, truth: Truth, bundle: Path | None, variant: Vari
     _, height, width = scene.views.depth.shape
     with np.load(result / "masks.npz") as arrays:
         masks = unpack_masks(dict(arrays), height, width)
+    if variant.mask_views is not None:
+        chosen = set(covering_views(scene.points, scene.views, variant.mask_views))
+        empty = ViewMasks(np.zeros((0, height, width), np.uint8), np.zeros(0, np.float32))
+        masks = [m if i in chosen else empty for i, m in enumerate(masks)]
     if variant.merger == "maskclustering":
         instance_map = cluster_masks(scene.points, scene.views, masks, variant.cluster)
     else:

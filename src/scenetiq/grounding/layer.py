@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +13,7 @@ from scenetiq.grounding.captioning import (
     caption_instances,
     embed_descriptions,
 )
+from scenetiq.grounding.crops import marked_crops
 from scenetiq.grounding.embedding import ImageEncoder, embed_instances, plan_views
 from scenetiq.perception.instance_map import InstanceMap
 from scenetiq.reconstruction.scene_geometry import SceneGeometry
@@ -22,6 +23,7 @@ from scenetiq.reconstruction.scene_geometry import SceneGeometry
 class GroundedScene:
     instance_ids: np.ndarray
     instances: list[Instance]
+    crops: dict[int, bytes] = field(default_factory=dict)
 
 
 class GroundingLayer:
@@ -66,6 +68,13 @@ class GroundingLayer:
         caption_data = embed_descriptions(captions, self.caption_encoder)
         reporter.note(f"Captioned {len(captions)} Instances: {generation.summary()}.")
         instances = build_instances(
-            scene.points, instance_ids, embeddings, caption_data, instance_map.confidences
+            scene.points,
+            instance_ids,
+            embeddings,
+            caption_data,
+            instance_map.confidences,
+            scene.colors,
         )
-        return GroundedScene(instance_ids, instances)
+        kept = {iid: plan for iid, plan in plans.items() if iid in embeddings}
+        crops = marked_crops(kept, image_paths, scene.views.cameras)
+        return GroundedScene(instance_ids, instances, crops)

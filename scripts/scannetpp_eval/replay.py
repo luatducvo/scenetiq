@@ -14,7 +14,7 @@ from scenetiq.evaluation.replay import (
     viewer_from_json,
 )
 from scenetiq.grounding.query.answer import answer_query
-from scenetiq.storage.artifacts import load_instances
+from scenetiq.storage.artifacts import load_instances, load_viewers
 
 COPIED = (
     "cameras.npz",
@@ -42,13 +42,14 @@ def replay_scene(source: Path, target: Path) -> tuple[int, list[str]]:
         recording = Recording.from_parts(raw["recording"], dict(arrays))
     text_encoder, caption_encoder, parser, matcher = recording.players()
     instances = load_instances(source / "reconstruction")
+    viewers = load_viewers(source / "reconstruction")
     answers, missing = [], []
     for query in raw["queries"]:
         text, viewer = query["text"], viewer_from_json(query["viewer"])
         try:
             tick = time.monotonic()
             full = answer_query(
-                text, instances, text_encoder, caption_encoder, parser, matcher, viewer
+                text, instances, text_encoder, caption_encoder, parser, matcher, viewer, viewers
             )
             full_seconds = time.monotonic() - tick
             tick = time.monotonic()

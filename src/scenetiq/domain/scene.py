@@ -81,6 +81,7 @@ class Instance:
     embedding: FloatArray | None = None
     point_count: int = 0
     confidence: float = 1.0
+    color: tuple[int, int, int] | None = None
 
     def __post_init__(self) -> None:
         if not self.caption_embeddings:
@@ -94,6 +95,7 @@ class Reconstruction:
     instance_ids: npt.NDArray[np.int32]
     cameras: list[Camera] = field(default_factory=list)
     instances: list[Instance] = field(default_factory=list)
+    crops: dict[int, bytes] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

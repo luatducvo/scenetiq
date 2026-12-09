@@ -371,7 +371,8 @@ class MV3DISBase:
         point_masks,
         point_weights,
     ):
-        similar, confidence = self.get_neighbor_seg_similar_confidence_matrix(
+        # SceneTIQ: the neighbour-pair version returns the adjacency directly.
+        return self.get_neighbor_seg_similar_confidence_matrix(
             color_y,
             color_x,
             points_seen,
@@ -381,7 +382,6 @@ class MV3DISBase:
             point_masks,
             point_weights,
         )
-        return self.get_seg_adjacency_from_similar_confidence(similar, confidence)
 
     @staticmethod
     def col_nonzero_mean(values):
@@ -442,14 +442,13 @@ class MV3DISBase:
             mean_weight = self.col_nonzero_mean(weighted_visibility[point_indices])
             segment_visibility[seg_id] = mean_weight * visible_ratio
 
-        return utils.torch_get_similar_confidence_matrix(
+        return utils.neighbor_adjacency(
             neighbors,
             self.seg_ids,
             segment_visibility,
             point_masks,
             similar_metric,
             truncation_threshold,
-            point_weights,
         )
 
     def get_seg_adjacency_from_similar_confidence(self, similar, confidence):

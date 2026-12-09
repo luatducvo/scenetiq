@@ -9,6 +9,7 @@ from scenetiq.config import Settings
 from scenetiq.domain.jobs import JobStatus
 from scenetiq.grounding.query.answer import QueryEncoder, QueryParser, TextEncoder
 from scenetiq.grounding.query.labels import LabelMatcher
+from scenetiq.grounding.query.rerank import Reranker
 from scenetiq.jobs import JobRunner, Pipeline
 from scenetiq.storage.scene_store import SceneStore
 
@@ -19,6 +20,7 @@ class Models(NamedTuple):
     caption_encoder: QueryEncoder
     query_parser: QueryParser
     label_matcher: LabelMatcher
+    reranker: Reranker | None = None
 
 
 def get_settings(request: Request) -> Settings:

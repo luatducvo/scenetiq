@@ -12,12 +12,14 @@ def build_instances(
     embeddings: dict[int, FloatArray],
     captions: dict[int, EmbeddedCaption],
     confidences: dict[int, float] | None = None,
+    colors: npt.NDArray[np.uint8] | None = None,
 ) -> list[Instance]:
     instances: list[Instance] = []
     for iid in np.unique(instance_ids):
         if iid < 0:
             continue
-        member = points[instance_ids == iid]
+        inside = instance_ids == iid
+        member = points[inside]
         embedded = captions.get(int(iid))
         if embedded is None:
             raise ValueError(f"Instance {iid} has no Caption")
@@ -32,6 +34,14 @@ def build_instances(
                 caption_embeddings=dict(embedded.embeddings),
                 point_count=len(member),
                 confidence=1.0 if confidences is None else confidences.get(int(iid), 0.0),
+                color=None if colors is None else median_color(colors[inside]),
             )
         )
     return instances
+
+
+def median_color(colors: npt.NDArray[np.uint8]) -> tuple[int, int, int] | None:
+    if not len(colors):
+        return None
+    r, g, b = np.median(np.asarray(colors, dtype=np.float64)[:, :3], axis=0).round().astype(int)
+    return int(r), int(g), int(b)

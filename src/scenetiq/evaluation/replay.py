@@ -61,7 +61,12 @@ def parsed_to_json(parsed: ParsedQuery) -> dict:
         ],
         "target": parsed.target,
         "constraints": [
-            {"relation": c.relation.value, "subject": c.subject, "anchors": list(c.anchors)}
+            {
+                "relation": c.relation.value,
+                "subject": c.subject,
+                "anchors": list(c.anchors),
+                "ordinal": c.ordinal,
+            }
             for c in parsed.constraints
         ],
         "unsupported": list(parsed.unsupported),
@@ -81,7 +86,12 @@ def parsed_from_json(raw: dict) -> ParsedQuery:
         ),
         target=raw["target"],
         constraints=tuple(
-            Constraint(Relation(c["relation"]), c["subject"], tuple(c["anchors"]))
+            Constraint(
+                Relation(c["relation"]),
+                c["subject"],
+                tuple(c["anchors"]),
+                int(c.get("ordinal", 1)),
+            )
             for c in raw["constraints"]
         ),
         unsupported=tuple(raw["unsupported"]),
@@ -259,5 +269,6 @@ def answer_json(answer: Answer, seconds: float) -> dict:
         "relations_stated": answer.relations_stated,
         "unsupported": list(answer.unsupported),
         "parse_failed": answer.parse_failed,
+        "reranked": answer.reranked,
         "seconds": seconds,
     }

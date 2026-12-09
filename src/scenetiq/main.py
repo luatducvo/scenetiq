@@ -17,6 +17,7 @@ def build_models(reconstruction: str = "fused", perception: str = "superpoint") 
     from scenetiq.grounding.layer import GroundingLayer
     from scenetiq.grounding.query.labels import VLMLabelMatcher
     from scenetiq.grounding.query.parser import VLMQueryParser
+    from scenetiq.grounding.query.rerank import VLMReranker
     from scenetiq.models.qwen3_embedding import Qwen3Embedder
     from scenetiq.models.qwen3_vl import Qwen3VL
     from scenetiq.models.siglip2 import SigLIP2
@@ -32,8 +33,16 @@ def build_models(reconstruction: str = "fused", perception: str = "superpoint") 
         choose_reconstruction(reconstruction, DA3Reconstructor(), GeoCalibUpEstimator()),
         choose_perception(perception, SAM2Masker()),
         GroundingLayer(siglip, qwen_vl, embedder),
+        (siglip, embedder, qwen_vl),
     )
-    return Models(pipeline, siglip, embedder, VLMQueryParser(qwen_vl), VLMLabelMatcher(qwen_vl))
+    return Models(
+        pipeline,
+        siglip,
+        embedder,
+        VLMQueryParser(qwen_vl),
+        VLMLabelMatcher(qwen_vl),
+        VLMReranker(qwen_vl),
+    )
 
 
 def create_app(settings: Settings, models: Models) -> FastAPI:

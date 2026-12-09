@@ -114,7 +114,7 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 
 | Thành phần | Nguồn gốc | Phần đã thay đổi |
 |---|---|---|
-| **MV3DIS** (gộp mask 2D đa góc nhìn thành instance 3D) | github.com/zybjn/MV3DIS, MIT | Viết adapter `InMemoryMV3DIS` nhận mảng numpy thay vì đọc file định dạng ScanNet; bỏ nhánh `point_level` bị lỗi ở upstream; tính khoảng cách tâm bằng `cdist` để tránh ma trận tạm (S,S,3); cho phép chạy trên CPU |
+| **MV3DIS** (gộp mask 2D đa góc nhìn thành instance 3D) | github.com/zybjn/MV3DIS, MIT | Viết adapter `InMemoryMV3DIS` nhận mảng numpy thay vì đọc file định dạng ScanNet; bỏ nhánh `point_level` bị lỗi ở upstream; tính khoảng cách tâm bằng `cdist` để tránh ma trận tạm (S,S,3); ma trận tương đồng chỉ cộng dồn các cặp siêu điểm lân cận trên GPU (`neighbor_adjacency`, cho cùng kết quả) thay vì ba ma trận đặc S×S (13 GB mỗi ma trận với 59 324 siêu điểm); cho phép chạy trên CPU |
 | **ScanNet Segmentator** (superpoint trên mesh) | ScanNet, C++ | **Port từng dòng sang Python/numpy** (không cần build C++); vector hoá tính normal; xử lý mặt suy biến; sắp xếp ổn định; đánh lại id liên tục |
 | **Depth Anything 3** | Bản fork riêng | Chỉ sửa packaging (ràng buộc Python/numpy) để cài được cùng stack |
 
@@ -291,10 +291,10 @@ flowchart TD
 **Biểu diễn có kiểu (`ParsedQuery`):**
 - `objects`: tối đa 4 đối tượng, id `a..d`, mỗi đối tượng có `phrase` (cụm danh từ **tiếng Anh**, chỉ thuộc tính của riêng nó) và `aspects` (các Aspect mà phrase nói tới), cùng `categories` (tối đa 3 tên loại vật tiếng Anh, ví dụ `chair`; để trống khi câu không nêu loại vật, như “thứ gì đó màu đỏ”).
 - `target`: id của đối tượng người dùng muốn tìm.
-- `constraints`: tối đa 4 ràng buộc `(relation, subject, anchors)`.
-- `unsupported`: các phần câu không biểu diễn được (phủ định, đếm, thứ tự…), trích nguyên văn để báo cho người dùng thay vì ép sai. `clean_unsupported` bỏ khỏi danh sách này cả câu Query, phrase của một object và từ của một Relation đã được biểu diễn, vì model đôi khi chép lại chúng.
+- `constraints`: tối đa 4 ràng buộc `(relation, subject, anchors, ordinal)`; `ordinal` (1–9, mặc định 1) là vị trí thứ n cho các Relation chọn một vật trong nhóm (“cái ghế thứ hai từ bên phải”, “cái hộp lớn thứ hai”).
+- `unsupported`: các phần câu không biểu diễn được (phủ định, đếm…), trích nguyên văn để báo cho người dùng thay vì ép sai. `clean_unsupported` bỏ khỏi danh sách này cả câu Query, phrase của một object, từ của một Relation đã được biểu diễn và các cụm chỉ dẫn nhập như “this is a”, “there is”, vì model đôi khi chép lại chúng.
 
-**Từ vựng 18 Relation:**
+**Từ vựng 21 Relation:**
 
 | Nhóm | Relation | Số anchor |
 |---|---|---|
@@ -304,6 +304,7 @@ flowchart TD
 | So sánh trong tập ứng viên | nearest_to, farthest_from | 1 |
 | Cực trị | largest, smallest, tallest, lowest | 0 |
 | Theo góc nhìn người xem | left_of, right_of, in_front_of, behind | 1 |
+| Thứ tự theo góc nhìn | leftmost, rightmost, middle | 0 |
 | Chứa | inside | 1 |
 
 **Cách hoạt động:**
@@ -312,11 +313,11 @@ flowchart TD
   `objects=[{a,"lamp",[identity],[lamp]},{b,"sofa",[identity],[sofa]}], target=a, constraints=[{near, a, [b]}]`.
 - Hỗ trợ đa ngôn ngữ một cách tự nhiên: Query tiếng Việt được LLM dịch sang phrase tiếng Anh, vốn là ngôn ngữ của Caption và SigLIP2.
 - Dùng chung cơ chế schema-forced generation như Captioning (schema có enum cho id, relation, aspect; số anchor tối đa theo Relation).
-- **Kiểm tra ngữ nghĩa** sau khi parse (`ParsedQuery.__post_init__`): target phải là một object, id không trùng, đúng số anchor theo Relation, không tự làm anchor của mình, anchor không lặp. Vi phạm → `QueryParseError` → hệ thống **suy biến an toàn** về Plain Query (lỗi model/CUDA thì vẫn báo lỗi request).
+- **Kiểm tra ngữ nghĩa** sau khi parse (`ParsedQuery.__post_init__`): target phải là một object, id không trùng, đúng số anchor theo Relation, không tự làm anchor của mình, anchor không lặp. Bộ đọc bỏ riêng ràng buộc vi phạm (id lạ, sai số anchor, tự làm anchor) thay vì bỏ cả câu, và lấy object đầu tiên khi target không phải một object; chỉ reply không dùng được mới gây `QueryParseError` → hệ thống **suy biến an toàn** về Plain Query (lỗi model/CUDA thì vẫn báo lỗi request).
 - Nguyên tắc: **định tuyến dựa trên Query đã parse, không bao giờ dựa trên từ khoá**.
-- Prompt có 7 ví dụ mẫu tiếng Anh và tiếng Việt; một unit test đọc lại các ví dụ để chắc chúng vẫn là reply hợp lệ.
+- Prompt có 9 ví dụ mẫu tiếng Anh và tiếng Việt (có một câu mô tả kiểu ScanRefer và một câu có thứ tự); một unit test đọc lại các ví dụ để chắc chúng vẫn là reply hợp lệ.
 - Kết quả parse được cache LRU 256 câu trong bộ nhớ, nên đổi prompt cần khởi động lại backend.
-- Trái/phải/trước/sau cần camera người xem. Query không kèm camera thì các ràng buộc này bị bỏ và được ghi vào `unsupported` (ví dụ “left of (no viewer camera)”).
+- Trái/phải/trước/sau và leftmost/rightmost/middle cần camera người xem. Query không kèm camera thì hệ thống dùng **viewer mặc định**: trong các camera đã chụp cảnh (lưu ở `cameras.npz` của Reconstruction), chọn camera có trục nhìn hướng gần nhất về anchor (với Relation không anchor: về tâm các ứng viên). Chỉ khi cảnh không có camera nào, các ràng buộc này mới bị bỏ và ghi vào `unsupported` (ví dụ “left of (no viewer camera)”).
 
 ### 5.2 Hybrid Ranking (`run_query`)
 
@@ -353,7 +354,8 @@ Cho một phrase `p` với Aspect `A`:
 | under(s, a) | `on(a, s)` |
 | between(s, a, b) | `f(khoảng cách từ tâm s đến đoạn tâm a–tâm b, độ dài đoạn)` |
 | nearest_to / farthest_from | xếp hạng `box_gap` tới anchor (hoà thì theo khoảng cách tâm) trong các ứng viên của subject, điểm `1 − hạng/(n−1)` |
-| largest / smallest | xếp hạng số điểm của Instance (Scene lưu trước khi có số điểm thì dùng thể tích bbox) |
+| largest / smallest | xếp hạng thể tích bbox (mét khối), hoà thì xét số điểm |
+| leftmost / rightmost / middle | xếp hạng tâm Instance trên trục phải của viewer |
 | tallest | xếp hạng chiều cao bbox |
 | lowest | xếp hạng độ cao của đáy |
 | left_of / right_of(s, a) | camera người xem cho hướng tới `f` (chiếu lên mặt ngang) và trục phải `r = f × lên`; với `δ = tâm s − tâm a`: 0 nếu s nằm sai phía, ngược lại `|δ·r| / (|δ·r| + |δ·f|) × f(box_gap(s,a), D)` |
@@ -364,11 +366,15 @@ Cho một phrase `p` với Aspect `A`:
 1. Mỗi object qua cổng nhãn theo `categories` của nó, rồi được rank bằng Hybrid Ranking (không cắt theo tỉ lệ điểm). Mỗi tổ hợp (phrase, Aspect, categories) chỉ rank một lần.
 2. **Ứng viên target:** mọi Instance qua cổng nhãn, **không giới hạn số lượng** (để không bỏ sót target đúng quan hệ nhưng điểm phrase thấp). Riêng target không có `categories` thì chỉ giữ điểm phrase ≥ 0.5 × tốt nhất.
 3. **Ứng viên anchor:** top 5, sau đó lọc theo biên (giữ nếu `s_img ≥ max − 0.05` **hoặc** `s_cap ≥ max − 0.1`; luôn còn ít nhất một ứng viên).
-4. Một object không còn ứng viên nào (ví dụ không có sofa trong cảnh) → câu trả lời rỗng.
+4. Target không còn ứng viên nào → câu trả lời rỗng. Anchor không còn ứng viên nào (ví dụ không có sofa trong cảnh) → bỏ quan hệ, trả lời như Plain Query của target với `relations_applied=false` (trên 229 câu ScanRefer, top-1 tăng từ 37,1% lên 44,5%).
 5. **Solver (`solve`):** duyệt **tích Descartes** các ứng viên của mọi object, bỏ tổ hợp dùng một Instance hai lần. Điểm tổ hợp = **tích** điểm mọi ràng buộc × `phrase(target)^1` × `Π phrase(anchor)^0.5`, nên khi nhiều anchor cùng thoả quan hệ, anchor khớp tên hơn được chọn. Với mỗi Instance target giữ tổ hợp tốt nhất (đồng thời biết anchor nào đã thoả, trả về để viewer tô cùng). Sắp theo điểm, hoà thì theo thứ hạng phrase.
 6. Giữ đáp án có điểm ≥ 0.5 × điểm tốt nhất. Nếu điểm tốt nhất = 0 (không tổ hợp nào thoả) → trả lời như Plain Query, và cờ `relations_applied=false` báo cho người dùng.
 
 Không gian tìm kiếm có giới hạn: tối đa 4 object, anchor ≤ 5 ứng viên; chỉ target là không giới hạn, nên chi phí xấp xỉ `|target| × 5³`.
+
+**Thuộc tính tính từ dữ liệu 3D (`attributes.py`).** Từ chỉ màu (12 màu cơ bản, ví dụ black, white, gray, brown) và kích thước/hình dạng (large, small, tall, short, wide, narrow, long, flat) trong phrase tiếng Anh do parser sinh ra được chấm trên dữ liệu 3D của các Instance qua cổng nhãn: màu là xác suất của màu đó theo khoảng cách Lab từ màu trung vị của các điểm Instance (lưu ở `instances.json`); kích thước là thứ hạng thể tích, chiều cao, cạnh đáy lớn nhất, độ thuôn hay độ dẹt của bbox. Mỗi thuộc tính nhân điểm phrase với `0.5 + 0.5 × điểm thuộc tính`. Trên 588 truy vấn ScanNet++ với thực thể chuẩn, nhóm thuộc tính tăng từ 27,7% lên 50,5% Acc@0,25 (câu trả lời rỗng tính là sai).
+
+**Xếp hạng lại bằng Qwen3-VL (`rerank.py`).** Khi câu nêu nhiều hơn một loại vật (có quan hệ, thuộc tính, phần `unsupported`, hoặc parse lỗi), tối đa 5 ứng viên đầu được đưa cho Qwen3-VL dưới dạng ảnh crop có khung đỏ (lưu ở `crops/<id>.jpg` khi chạy Grounding), kèm câu gốc; model chọn một số thứ tự hoặc “none” bằng schema enum. Ứng viên được chọn lên đầu, thứ tự còn lại giữ nguyên. Hiệu quả của bước này cần một lượt chạy GPU mới để đo.
 
 ### 5.4 Kết quả trả về
 
@@ -471,8 +477,8 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 
 ## 10. Hạn chế
 
-- Chưa hỗ trợ phủ định, đếm, thứ tự: những phần này được tách vào `unsupported` và báo cho người dùng.
-- Trái/phải/trước/sau cần camera người xem; gọi API không kèm camera thì các quan hệ này bị bỏ.
+- Chưa hỗ trợ phủ định và đếm: những phần này được tách vào `unsupported` và báo cho người dùng.
+- Trái/phải/trước/sau khi gọi API không kèm camera được tính theo viewer mặc định (camera chụp nhìn thẳng nhất vào anchor), có thể khác góc nhìn người viết câu.
 - Cổng nhãn dựa vào tên trong Caption: Caption gọi sai tên vật thì Instance đó bị loại dù hình ảnh khớp.
 - Bbox căn theo trục là một xấp xỉ hình dạng của vật.
 - Nếu các View không đồng thuận về hướng lên, cảnh không được căn trọng lực và các Relation theo phương đứng có thể sai (hệ thống có báo cho người dùng).

@@ -90,7 +90,6 @@ def test_cleans_unsupported_parts() -> None:
             reply(constraints=[{"relation": "near", "subject": "a", "anchors": "b"}]),
             "has no list of Anchor ids",
         ),
-        (reply(target="c"), "is not one of the objects"),
     ],
 )
 def test_refuses_unusable_replies(text: str, message: str) -> None:
@@ -230,3 +229,42 @@ def test_parse_many_fills_the_cache_and_skips_unusable_replies() -> None:
     assert parser.parse_many(["chair near window"]) == 0
     with pytest.raises(QueryParseError):
         parser.parse("broken")
+
+
+def test_drops_constraints_that_do_not_fit_the_objects() -> None:
+    constraints = [
+        {"relation": "near", "subject": "a", "anchors": ["c"], "ordinal": 1},
+        {"relation": "between", "subject": "a", "anchors": ["b"], "ordinal": 1},
+        {"relation": "near", "subject": "a", "anchors": ["a"], "ordinal": 1},
+        {"relation": "near", "subject": "a", "anchors": ["b"], "ordinal": 1},
+    ]
+    parsed = read_parsed_query(reply(constraints=constraints))
+    assert [c.anchors for c in parsed.constraints] == [("b",)]
+
+
+def test_an_unknown_target_falls_back_to_the_first_object() -> None:
+    assert read_parsed_query(reply(target="c")).target == "a"
+
+
+def test_reads_ordinals_only_for_relations_that_take_one() -> None:
+    constraints = [
+        {"relation": "rightmost", "subject": "a", "anchors": [], "ordinal": 2},
+        {"relation": "near", "subject": "a", "anchors": ["b"], "ordinal": 3},
+    ]
+    parsed = read_parsed_query(reply(constraints=constraints))
+    assert [c.ordinal for c in parsed.constraints] == [2, 1]
+    assert parsed.constraints[0].relation is Relation.RIGHTMOST
+
+
+def test_the_schema_asks_for_an_ordinal() -> None:
+    constraint = PARSE_SCHEMA["properties"]["constraints"]["items"]
+    assert "ordinal" in constraint["required"]
+    assert constraint["properties"]["ordinal"]["minimum"] == 1
+
+
+def test_words_that_only_introduce_the_object_are_not_unsupported() -> None:
+    parsed = ParsedQuery(
+        (QueryObject("a", "chair"),), "a", unsupported=("this is a", "in the kitchen")
+    )
+    cleaned = clean_unsupported("this is a chair in the kitchen", parsed)
+    assert cleaned.unsupported == ("in the kitchen",)

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scenetiq.domain.instances import build_instances
+from scenetiq.domain.instances import build_instances, median_color
 from scenetiq.domain.scene import Aspect, Caption, EmbeddedCaption
 from tests.support.factories import vector
 
@@ -46,3 +46,9 @@ def test_build_instances_refuses_an_instance_without_a_caption() -> None:
 def test_build_instances_without_instances() -> None:
     points = np.zeros((2, 3), dtype=np.float32)
     assert build_instances(points, np.array([-1, -1], dtype=np.int32), {}, {}) == []
+
+
+def test_median_colour_of_an_instance() -> None:
+    colors = np.array([[10, 20, 30], [12, 22, 32], [200, 200, 200]], np.uint8)
+    assert median_color(colors) == (12, 22, 32)
+    assert median_color(np.zeros((0, 3), np.uint8)) is None

@@ -237,12 +237,14 @@ def test_spatial_query_where_no_target_fits_the_relations() -> None:
     )
 
 
-def test_ordering_by_size_prefers_point_counts() -> None:
+def test_ordering_by_size_uses_box_volume_before_point_counts() -> None:
     small_box = make_instance(1, (0.0, -1.0, 0.0), (1.0, 0.0, 1.0))
     big_box = make_instance(2, (0.0, -3.0, 0.0), (2.0, -1.0, 2.0))
-    small_box.point_count, big_box.point_count = 500, 100
-    assert largest(small_box, [small_box, big_box]) == 1.0
-    assert smallest(big_box, [small_box, big_box]) == 1.0
+    twin = make_instance(3, (5.0, -1.0, 0.0), (6.0, 0.0, 1.0))
+    small_box.point_count, big_box.point_count, twin.point_count = 500, 100, 900
+    assert largest(big_box, [small_box, big_box]) == 1.0
+    assert smallest(small_box, [small_box, big_box]) == 1.0
+    assert largest(twin, [small_box, twin]) == 1.0
 
 
 def test_nearest_breaks_box_gap_ties_by_centre_distance() -> None:
@@ -319,8 +321,13 @@ def test_solve_weighs_assignments_by_phrase_scores() -> None:
     assert best.score == pytest.approx(1.0)
 
 
-def test_spatial_query_returns_nothing_when_an_object_has_no_candidate() -> None:
+def test_spatial_query_without_anchor_candidates_is_not_applied() -> None:
     rankings = {"a": [Match(CUP.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)], "b": []}
+    assert run_spatial_query([TABLE, CUP], cup_on_table(), rankings) is None
+
+
+def test_spatial_query_returns_nothing_when_the_target_has_no_candidate() -> None:
+    rankings = {"a": [], "b": [Match(TABLE.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)]}
     assert run_spatial_query([TABLE, CUP], cup_on_table(), rankings) == []
 
 
@@ -337,3 +344,39 @@ def test_spatial_query_cuts_unnamed_targets_by_phrase_score() -> None:
     assert matches is not None
     assert [m.instance_id for m in matches] == [10, 11]
     assert [m.score for m in matches] == pytest.approx([1.0, 0.6])
+
+
+def test_leftmost_rightmost_and_middle_follow_the_viewer() -> None:
+    row = [make_instance(20 + i, (float(i), -1.0, 3.0), (i + 0.5, 0.0, 3.5)) for i in range(3)]
+    assert spatial.leftmost(row[0], row, LOOKING_ALONG_Z) == 1.0
+    assert spatial.rightmost(row[2], row, LOOKING_ALONG_Z) == 1.0
+    assert spatial.rightmost(row[1], row, LOOKING_ALONG_Z, 2) == 1.0
+    assert spatial.middle(row[1], row, LOOKING_ALONG_Z) == 1.0
+    assert spatial.middle(row[0], row, LOOKING_ALONG_Z) == 0.0
+    assert spatial.leftmost(row[0], row, None) == 0.0
+
+
+def test_ordinals_pick_the_nth_of_an_ordering() -> None:
+    boxes = [make_instance(30 + i, (0.0, 0.0, 0.0), (1.0 + i, 1.0, 1.0)) for i in range(3)]
+    assert largest(boxes[1], boxes, 2) == 1.0
+    assert largest(boxes[2], boxes, 2) == 0.5
+    assert smallest(boxes[1], boxes, 2) == 1.0
+
+
+def test_default_viewer_is_the_camera_aimed_closest_at_the_point() -> None:
+    ahead = Viewer((0.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    sideways = Viewer((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))
+    point = np.array([0.2, 0.0, 5.0])
+    assert spatial.default_viewer(point, [sideways, ahead]) is ahead
+    assert spatial.default_viewer(np.array([0.0, 0.0, -5.0]), [ahead]) is None
+
+
+def test_solve_judges_viewer_relations_from_a_default_camera() -> None:
+    left_cup = make_instance(30, (-1.0, -1.2, 0.9), (-0.8, -1.0, 1.1))
+    right_cup = make_instance(31, (2.8, -1.2, 0.9), (3.0, -1.0, 1.1))
+    constraint = Constraint(Relation.LEFT_OF, "a", ("b",))
+    candidates = {"a": [right_cup, left_cup], "b": [TABLE]}
+    assert solve(candidates, (constraint,), "a", EXTENT, FALLOFF)[0].score == 0.0
+    best = solve(candidates, (constraint,), "a", EXTENT, FALLOFF, viewers=[LOOKING_ALONG_Z])[0]
+    assert best.instances["a"] is left_cup
+    assert best.score > 0.0
