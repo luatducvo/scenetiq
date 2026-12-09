@@ -24,6 +24,3 @@ Open `notebooks/gpu_server.ipynb` on a GPU runtime:
 ## Documentation
 
 - Technical report, [English](docs/technical/technical-report-en.md) and [Vietnamese](docs/technical/technical-report-vi.md): every pipeline step, Queries, evaluation, diagrams.
-- [ScanNet++ evaluation on Colab](docs/guides/scannetpp-evaluation-colab.md) (Vietnamese).
-- [Agent rules](docs/agents/): per-area rules for working on the code.
-- [Thesis](docs/thesis/README.md): SCRUM documents and defense material.

@@ -1,0 +1,63 @@
+# System overview
+
+Read this first: it maps the whole codebase, then gives the rules every layer shares.
+
+## Request flow
+
+1. The viewer (`frontend/`) shrinks each photo in the browser (`photos.ts`) and uploads a Capture one View per request (`api/routes/captures.py`).
+2. `POST /scenes` hands the Capture to `jobs.JobRunner`: one job at a time, on a background thread, reporting Stages and notes to SQLite through `_JobReporter`; the viewer polls `/jobs/{id}`.
+3. The job runs `pipeline.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `storage.artifacts.save_reconstruction` writes to the Scene directory.
+4. `POST /scenes/{id}/query` loads the stored Instances and calls `grounding.query.answer.answer_query` with the resident models; the viewer colours the matches.
+
+## Packages
+
+| Path | Role |
+|---|---|
+| `domain/` | Plain types: Scene, Capture, View, Camera, `Stage`, Instance, Caption, `Aspect`, ParsedQuery, `Relation`; no framework imports |
+| `reconstruction/`, `perception/`, `grounding/` | The three layers, each with a `layer.py` |
+| `grounding/query/` | Query answering: parser, label gate, ranking, attributes, spatial solver, reranker |
+| `models/` | Resident model wrappers (SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
+| `pipeline.py`, `jobs.py` | Chain the layers; run them as a job |
+| `storage/` | `SceneStore` (SQLite: scenes and job events; uploaded Captures as files) and the Scene directory format |
+| `api/` | FastAPI routes and Pydantic schemas |
+| `main.py`, `config.py`, `log.py` | App factory and model wiring, owner settings, logging |
+| `evaluation/`, `scripts/scannetpp_eval/` | Metrics and ground-truth layers; the benchmark scripts |
+| `notebooks/` | The GPU runtime: backend or evaluation |
+
+## Layers and contracts
+
+| Layer | Takes | Returns | Stages |
+|---|---|---|---|
+| `ReconstructionLayer` | Views | `SceneGeometry` (points, colours, triangles, `ViewData`, point spacing, gravity flag) | Reconstructing — DA3, Fusing — depth point cloud, Aligning — GeoCalib + RANSAC |
+| `PerceptionLayer` | `SceneGeometry`, photos | `InstanceMap` (Instance id per point, confidence per Instance) | Masking — SAM2, Merging — MaskClustering |
+| `GroundingLayer` | `SceneGeometry`, `InstanceMap`, photos | `GroundedScene` (Instances with image embedding, Caption, Aspect embeddings, crops) | Embedding — SigLIP2, Captioning — Qwen3-VL |
+
+`ModelPipeline` takes the first two through Protocols, so the evaluation swaps in ground truth behind them:
+
+| Protocol | App | Evaluation |
+|---|---|---|
+| `ReconstructionMethod.run(views, reporter) -> SceneGeometry` | `ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator())` | `TruthReconstruction`: the ScanNet++ mesh |
+| `PerceptionMethod.run(scene, image_paths, reporter) -> InstanceMap` | `PerceptionLayer(SAM2Masker())` | `TruthPerception`: the ScanNet++ Instances |
+
+`GroundingLayer` is one concrete class: it is the owner's contribution and what the evaluation measures first. Reconstruction and Perception reuse published methods and exist to be swapped.
+
+## Scene directory
+
+| File | Content | Contract |
+|---|---|---|
+| `points.ply` | binary little-endian xyz float32 + rgb uint8 | point order and count fixed from Fusing on |
+| `instance_ids.bin` | int32 per point, −1 for none | same order as `points.ply` |
+| `instances.json` | id, point count, centroid, box, confidence, colour, Caption | |
+| `embeddings.npy` | SigLIP2 embedding per Instance | |
+| `caption_embeddings.npy` | one row per `Aspect`, in enum order, zeros for an empty Aspect | `Aspect` member names and order fixed |
+| `cameras.npz`, `crops/<id>.jpg` | capture cameras (default viewers); marked crop per Instance (reranker) | |
+
+## Rules
+
+- A layer imports only from earlier layers, `scenetiq.domain` and `scenetiq.models`, never from a later one: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A helper two layers need belongs to the earlier one (`project_visible` is in `reconstruction.cameras`).
+- `ModelPipeline` only chains the layers and builds the `Reconstruction`; Stage logic lives in a layer.
+- Points keep the order and count of the Fusing output to the end; never reorder or filter them.
+- A new Reconstruction that ends in a mesh or cloud calls `align_scene`, so the gravity note and `gravity_aligned` stay the same.
+- Cancelling is cooperative: the job stops only at the reporter's `stage()`, `checkpoint()` or a `progress()` tick, so a long loop in a Stage takes one. A cancelled job's Scene directory is deleted; its record and events stay.
+- The `Stage` values and their order are part of the API (job events, `JobProgress.tsx`); a layer change keeps them.
+- Rules for each layer: [Reconstruction](reconstruction.md), [Perception](perception.md), [Grounding](grounding.md), [Queries](queries.md).
