@@ -4,7 +4,7 @@ Mọi tài liệu nộp trường, slide và báo cáo về SceneTIQ lấy tên 
 
 ## 1. Bài toán
 
-Đầu vào là một tập **ảnh RGB chưa hiệu chỉnh** chụp một không gian trong nhà: không có depth, không có pose camera, không có intrinsics. Hệ thống dựng lại cảnh 3D, tách cảnh thành các vật thể (Instance) và cho phép người dùng tìm vật thể bằng câu truy vấn tiếng Anh tự do. Câu truy vấn có thể nêu tên vật, thuộc tính (màu, kích thước, hình dạng) và quan hệ không gian với vật khác.
+Đầu vào là một tập **ảnh RGB chưa hiệu chỉnh** chụp một không gian trong nhà: không có depth, không có pose camera, không có intrinsics. Hệ thống dựng lại cảnh 3D, tách cảnh thành các vật thể (Instance) và cho phép người dùng tìm vật thể bằng câu truy vấn tự do tiếng Việt hoặc tiếng Anh. Câu truy vấn có thể nêu tên vật, thuộc tính (màu, kích thước, hình dạng) và quan hệ không gian với vật khác.
 
 Các phương pháp 3D visual grounding hiện nay đều giả định đã có sẵn mesh hoặc point cloud 3D, hoặc chuỗi ảnh RGB-D đã biết pose. SceneTIQ bỏ giả định này: chỉ cần ảnh chụp thông thường.
 
@@ -148,7 +148,7 @@ Chi tiết:
 - Quan hệ theo góc nhìn (trái/phải/trước/sau) phụ thuộc camera người xem; khi gọi không kèm camera, góc nhìn mặc định có thể khác góc nhìn của người viết câu.
 - Nhãn màu trong bộ truy vấn tự động được sinh từ màu điểm 3D, nên kết quả nhóm thuộc tính có thể khác với câu do người viết.
 - Chưa hỗ trợ truy vấn đếm (“có hai cái ghế bên trái”).
-- Truy vấn chỉ hỗ trợ tiếng Anh.
+- Bộ đánh giá chỉ gồm truy vấn tiếng Anh; truy vấn tiếng Việt chưa có bộ dữ liệu để đo.
 
 ## 7. Hướng phát triển
 

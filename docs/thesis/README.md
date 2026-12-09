@@ -3,9 +3,8 @@
 Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được quản lý tập trung tại đây, song song với tài liệu kỹ thuật Markdown của mã nguồn:
 
 - [Nguồn chuẩn](canonical.md) — Phương pháp, kiến trúc và kết quả; mọi tài liệu, slide và báo cáo lấy số liệu từ đây
-- [Technical Report](../technical/technical-report.md) — Tổng quan kiến trúc kỹ thuật của SceneTIQ
-- [Technical Deep Dive](../technical/technical-deep-dive.md) — Phân tích chuyên sâu pipeline, công thức và sơ đồ
-- [Đánh giá trên ScanNet++](../guides/scannetpp-evaluation-colab.md) — Hướng dẫn chạy evaluation trên Colab
+- [Technical Report (Tiếng Việt)](../technical/technical-report-vi.md) — Mô tả chi tiết từng bước của pipeline, Query, đánh giá, công thức và sơ đồ
+- [Technical Report (English)](../technical/technical-report-en.md) — Bản tiếng Anh của cùng tài liệu
 
 ## 1. Tài liệu SCRUM (`scrum/`)
 
