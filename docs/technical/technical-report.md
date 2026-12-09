@@ -33,9 +33,9 @@ Các phương pháp zero-shot 3D visual grounding và open-vocabulary 3D scene g
 | **ZSVG3D** (CVPR 2024) | Point cloud 3D + 3D detector (Mask3D/GT) + ảnh chiếu theo pose | **Có** | **Có** | LLM Visual Programming sinh chuỗi hàm hình học 3D |
 | **VLM-Grounder** (CoRL 2024) | Chuỗi ảnh RGB-D đã hiệu chỉnh kèm pose (ScanNet) | Không (tìm trên 2D rồi chiếu lên 3D) | **Có** | VLM Agent chọn ảnh + Grounded-SAM + chiếu đa góc nhìn ra bbox 3D |
 | **Transcrib3D** (IROS 2024) | Point cloud 3D + 3D detector (Mask3D/GT) | **Có** | Không trực tiếp (đã nằm trong scan 3D) | Chuyển danh sách vật thể 3D sang văn bản, LLM sinh mã giải biểu thức quy chiếu |
-| **SceneTIQ** | **Chỉ cần ảnh RGB chưa hiệu chỉnh** | **Không** (tự dựng bằng DA3 + GeoCalib + TSDF) | **Không** (tự ước lượng bằng DA3) | SAM2 + MV3DIS; SigLIP2 + multi-aspect VLM Caption; Schema-forced Parser + Label Gate + chấm điểm không gian 3D |
+| **SceneTIQ** | **Chỉ cần ảnh RGB chưa hiệu chỉnh** | **Không** (tự dựng bằng DA3 + GeoCalib, đám mây điểm 1,5 cm) | **Không** (tự ước lượng bằng DA3) | SAM2 + MaskClustering; SigLIP2 + multi-aspect VLM Caption; Schema-forced Parser + Label Gate + chấm điểm không gian 3D |
 
-Điểm khác biệt chính của SceneTIQ là chạy **end-to-end từ ảnh chụp thường không hiệu chỉnh** (chế độ `da3`), đồng thời vẫn giữ kiến trúc tách lớp để đánh giá công bằng trên cùng điều kiện dữ liệu 3D chuẩn (`gt-mesh`, `gt-instances`) khi đối chiếu với các phương pháp trên.
+Điểm khác biệt chính của SceneTIQ là chạy **end-to-end từ ảnh chụp thường không hiệu chỉnh** (chế độ `photos`), đồng thời vẫn giữ kiến trúc tách lớp để đánh giá công bằng trên cùng điều kiện dữ liệu 3D chuẩn (`gt-mesh`, `gt-instances`) khi đối chiếu với các phương pháp trên.
 
 ---
 
@@ -74,8 +74,8 @@ flowchart LR
 | Thư mục | Vai trò |
 |---|---|
 | `domain/` | Mô hình miền thuần (Scene, Capture, View, Camera, Instance, Caption, Aspect, ParsedQuery, Relation…), không phụ thuộc framework |
-| `reconstruction/` | **Reconstruction Layer:** DA3, TSDF fusion, căn trọng lực → `SceneGeometry` |
-| `perception/` | **Perception Layer:** superpoint, mask SAM2, gộp MV3DIS, độ tin cậy Instance → `InstanceMap` |
+| `reconstruction/` | **Reconstruction Layer:** DA3, đám mây điểm từ depth (voxel 1,5 cm), căn trọng lực → `SceneGeometry` |
+| `perception/` | **Perception Layer:** mask SAM2, gộp mask đa góc nhìn bằng MaskClustering, độ tin cậy Instance → `InstanceMap` |
 | `grounding/` | **Grounding Layer:** embedding và Caption của Instance → `GroundedScene`; `grounding/query/` là Query Engine (parser, ranking, spatial reasoning, answer) |
 | `pipeline.py` | `ModelPipeline`: chỉ nối ba tầng và dựng `Reconstruction` để lưu |
 | `models/` | Wrapper các model dùng chung (SigLIP2, Qwen3-VL, Qwen3-Embedding) và giải phóng bộ nhớ GPU |
@@ -83,7 +83,6 @@ flowchart LR
 | `storage/` | SQLite (scene, job, sự kiện) + định dạng artifact trên đĩa |
 | `api/` | Route FastAPI + schema Pydantic |
 | `jobs.py` | JobRunner: chạy pipeline ở thread nền, báo tiến độ, huỷ |
-| `vendor/` | Mã nguồn mở bên thứ ba được nhúng và chỉnh sửa (MV3DIS, ScanNet Segmentator) |
 
 Ba tầng độc lập: mỗi tầng nhận một kết quả có kiểu rõ ràng và chỉ import từ các tầng trước nó, không bao giờ từ tầng sau. Nhờ vậy khi đánh giá, đầu vào của một tầng có thể thay bằng ground truth (mục 9), và sai số của tầng trước không lẫn vào điểm của tầng sau.
 
@@ -99,7 +98,7 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 |---|---|---|
 | **Depth Anything 3 (DA3)** | `DA3NESTED-GIANT-LARGE-1.1` | Từ N ảnh chưa hiệu chỉnh, dự đoán đồng thời depth map metric, độ tin cậy, intrinsics và pose camera của mọi ảnh trong **một lần chạy** |
 | **GeoCalib** | (cvg/GeoCalib) | Ước lượng hướng trọng lực (gravity) trong hệ toạ độ camera của từng ảnh |
-| **Open3D** | 0.20, tensor `VoxelBlockGrid` | TSDF fusion thành mesh; RANSAC tìm mặt phẳng |
+| **Open3D** | 0.20 | RANSAC tìm mặt phẳng khi căn trọng lực |
 | **SAM2** | `sam2.1-hiera-large`, Automatic Mask Generator | Sinh mask 2D không phân lớp cho mọi vật trong từng ảnh |
 | **SigLIP2** | `siglip2-giant-opt-patch16-384` | Nhúng ảnh crop của Instance và nhúng văn bản Query vào cùng không gian |
 | **Qwen3-VL** | `Qwen3-VL-8B-Instruct` | (1) Sinh Caption cho từng Instance; (2) phân tích Query thành cấu trúc |
@@ -114,8 +113,7 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 
 | Thành phần | Nguồn gốc | Phần đã thay đổi |
 |---|---|---|
-| **MV3DIS** (gộp mask 2D đa góc nhìn thành instance 3D) | github.com/zybjn/MV3DIS, MIT | Viết adapter `InMemoryMV3DIS` nhận mảng numpy thay vì đọc file định dạng ScanNet; bỏ nhánh `point_level` bị lỗi ở upstream; tính khoảng cách tâm bằng `cdist` để tránh ma trận tạm (S,S,3); ma trận tương đồng chỉ cộng dồn các cặp siêu điểm lân cận trên GPU (`neighbor_adjacency`, cho cùng kết quả) thay vì ba ma trận đặc S×S (13 GB mỗi ma trận với 59 324 siêu điểm); cho phép chạy trên CPU |
-| **ScanNet Segmentator** (superpoint trên mesh) | ScanNet, C++ | **Port từng dòng sang Python/numpy** (không cần build C++); vector hoá tính normal; xử lý mặt suy biến; sắp xếp ổn định; đánh lại id liên tục |
+| **MaskClustering** (gộp mask 2D đa góc nhìn thành Instance 3D, CVPR 2024) | Ý tưởng và thuật toán từ bài báo | **Cài đặt lại bằng numpy/scipy** trên đám mây điểm: ma trận thưa điểm × mask, đồ thị đồng thuận giữa các mask, gộp bằng union-find; ngưỡng được nới cho mask SAM 2 tự động |
 | **Depth Anything 3** | Bản fork riêng | Chỉ sửa packaging (ràng buộc Python/numpy) để cài được cùng stack |
 
 ### 3.3 (C) Phần tự thiết kế và phát triển
@@ -133,20 +131,19 @@ Các model được truy cập qua **Protocol** (giao diện kiểu cấu trúc)
 
 ### 4.1 Điều phối và quản lý bộ nhớ GPU — *(C)*
 
-`ModelPipeline.run(capture, reporter)` chạy lần lượt ba tầng, tổng cộng 8 Stage. Reconstruction gồm 4.2–4.4 và trả về `SceneGeometry`. Perception gồm 4.5–4.7 và trả về `InstanceMap`. Grounding gồm 4.8–4.9 và trả về các Instance đã mô tả:
+`ModelPipeline.run(capture, reporter)` chạy lần lượt ba tầng, tổng cộng 7 Stage. Reconstruction gồm 4.2–4.4 và trả về `SceneGeometry`. Perception gồm 4.5–4.6 và trả về `InstanceMap`. Grounding gồm 4.7–4.8 và trả về các Instance đã mô tả:
 
 ```
-RECONSTRUCTING → FUSING → ALIGNING → SUPERPOINTS → MASKING → MERGING → EMBEDDING → CAPTIONING
+RECONSTRUCTING → FUSING → ALIGNING → MASKING → MERGING → EMBEDDING → CAPTIONING
 ```
 
 | Stage | Đầu vào | Đầu ra |
 |---|---|---|
 | Reconstructing | N ảnh | depth (N,H,W), ảnh đã xử lý, Camera (pose + intrinsics) |
-| Fusing | depth + camera | mesh: vertices (điểm), màu, tam giác |
-| Aligning | mesh + camera + ảnh | mesh và camera đã xoay theo trọng lực |
-| Superpoints | mesh | id superpoint của mỗi điểm |
+| Fusing | depth + camera + ảnh | đám mây điểm: vị trí và màu |
+| Aligning | điểm + camera + ảnh | điểm và camera đã xoay theo trọng lực |
 | Masking | ảnh | các mask 2D + điểm tin cậy cho từng ảnh |
-| Merging | điểm, superpoint, camera, depth, mask | instance id của mỗi điểm |
+| Merging | điểm, camera, depth, mask | instance id của mỗi điểm |
 | Embedding | điểm, instance id, ảnh gốc | embedding SigLIP2 cho mỗi Instance |
 | Captioning | kế hoạch View, ảnh gốc | Caption + embedding theo Aspect |
 
@@ -154,13 +151,13 @@ RECONSTRUCTING → FUSING → ALIGNING → SUPERPOINTS → MASKING → MERGING �
 
 - DA3 nhận toàn bộ ảnh trong **một lần chạy** (độ phân giải xử lý cạnh dài 504, `ref_view_strategy="saddle_balanced"`), trả về depth metric, confidence, extrinsics (world→camera) và intrinsics.
 - Đổi extrinsics sang `cam_to_world`: `R_c2w = Rᵀ, t_c2w = −Rᵀ t`.
-- **Lọc độ sâu:** ngưỡng tin cậy là **phân vị 30% của confidence trên toàn bộ ảnh** (một ngưỡng chung cho cả Capture). Một pixel được giữ khi depth hữu hạn, > 0, ≤ 12 m và confidence ≥ ngưỡng; còn lại đặt depth = 0 (không biết). Việc này loại nhiễu ở vùng phản chiếu, bầu trời, mép vật trước khi fusion.
+- **Lọc độ sâu:** ngưỡng tin cậy là **phân vị 30% của confidence trên toàn bộ ảnh** (một ngưỡng chung cho cả Capture). Một pixel được giữ khi depth hữu hạn, > 0, ≤ 12 m và confidence ≥ ngưỡng; còn lại đặt depth = 0 (không biết). Việc này loại nhiễu ở vùng phản chiếu, bầu trời, mép vật trước khi dựng đám mây điểm.
 
-### 4.3 Fusing — Open3D TSDF *(A)*
+### 4.3 Fusing — Đám mây điểm từ depth *(C)*
 
-- `VoxelBlockGrid` dạng tensor, voxel **2 cm**, truncation = 4 voxel (8 cm), block 16³; tích hợp lần lượt từng View (depth + màu), bỏ qua View không chạm block nào.
-- Trích mesh bằng marching cubes, xoá vertex trùng và vertex không được tham chiếu. **Vertex của mesh chính là các điểm của Reconstruction**; tam giác được giữ lại cho Stage Superpoints.
-- Lý do dùng API tensor: `ScalableTSDFVolume` kiểu cũ của Open3D 0.20 gần như không giữ lại gì với depth metric (Open3D#7592).
+- Mỗi pixel có depth hợp lệ được chiếu ngược ra không gian 3D: `X = (u − cx)·Z/fx`, `Y = (v − cy)·Z/fy`, rồi đổi sang hệ thế giới bằng `cam_to_world`.
+- Các điểm của mọi View được gộp theo **voxel 1,5 cm**: mỗi voxel giữ một điểm có vị trí và màu là trung bình (có trọng số theo số pixel) của mọi pixel rơi vào nó. Khoá voxel được mã hoá thành một số nguyên 63 bit, nên việc gộp chỉ là `np.unique` + `bincount`; khi số dòng tạm vượt 4 triệu, các phần đã gộp được gộp tiếp để giới hạn bộ nhớ.
+- Kết quả là đám mây điểm không có tam giác (khoảng 1,2 triệu điểm cho một cảnh 80 View). Các điểm này chính là các điểm của Reconstruction, giữ nguyên thứ tự và số lượng tới cuối pipeline.
 
 ### 4.4 Aligning — Căn chỉnh theo trọng lực — *(C, dùng GeoCalib + RANSAC)*
 
@@ -175,33 +172,31 @@ RECONSTRUCTING → FUSING → ALIGNING → SUPERPOINTS → MASKING → MERGING �
 5. **Tinh chỉnh bằng mặt phẳng (`find_planes` + `select_plane`):** lấy mẫu tối đa 200k điểm; chạy RANSAC lặp tối đa 5 lần (ngưỡng 3 cm, 1000 vòng), mỗi lần bóc ra một mặt phẳng. Trong các mặt phẳng chứa ≥ 5% số điểm và có pháp tuyến lệch ≤ 10° so với hướng đồng thuận, chọn mặt **lớn nhất** (thường là sàn) và lật pháp tuyến cùng chiều với hướng đồng thuận. Pháp tuyến này chính xác hơn trung bình của GeoCalib nên được dùng làm hướng lên cuối cùng; nếu không có mặt nào thì dùng hướng đồng thuận.
 6. **Xoay (`rotation_between`):** ma trận xoay từ `up` về `(0,−1,0)` theo công thức Rodrigues
    `R = I + [v]ₓ + [v]ₓ² / (1 + cos θ)`, với `v = src × dst`; trường hợp ngược chiều (cos θ ≈ −1) dùng phép xoay 180° quanh một trục vuông góc.
-7. Áp R cho mọi vertex và mọi `cam_to_world`, để camera vẫn khớp với điểm cho các Stage sau.
+7. Áp R cho mọi điểm và mọi `cam_to_world`, để camera vẫn khớp với điểm cho các Stage sau.
 
 Đây là kết hợp **hai nguồn tín hiệu**: tín hiệu ngữ nghĩa từ ảnh (GeoCalib, bền nhưng nhiễu) dùng để chọn đúng mặt phẳng, và tín hiệu hình học (mặt sàn RANSAC, chính xác) dùng để lấy hướng cuối.
 
-### 4.5 Superpoints — ScanNet Segmentator *(B)*
+### 4.5 Masking — SAM2 *(A)* + chọn mask *(C)*
 
-- Phân đoạn đồ thị **Felzenszwalb–Huttenlocher** trên mesh: mỗi cạnh tam giác (a,b) có trọng số `w = 1 − n_a·n_b` (bình phương nếu bề mặt lồi, để ưu tiên cắt ở chỗ lõm), hợp nhất bằng union-find với ngưỡng thích nghi `τ = w + k/|C|` (k = 0.01), sau đó gộp các vùng < 5 vertex. Ngưỡng cũ 20 vertex làm superpoint quá thô trên mesh TSDF 2 cm: gán cho mỗi superpoint nhãn GT đa số chỉ đạt AP50 26, và đây là trần của mọi bước gộp phía sau; với 5 vertex trần lên AP50 46.
-- Kết quả: vài nghìn **superpoint**, những mảnh bề mặt nhỏ, phẳng, gần như chắc chắn chỉ thuộc một vật. Đây là đơn vị nguyên tử để MV3DIS gộp (MV3DIS luôn được truyền id superpoint vì chế độ point-level ở upstream bị lỗi).
+- SAM2 Automatic Mask Generator chạy trên **ảnh gốc thu về cạnh dài tối đa 1024 px** (không phải ảnh 504 px của DA3, để giữ vật nhỏ), lưới 48×48 điểm prompt, `pred_iou ≥ 0.8`, `stability ≥ 0.9`, bfloat16. Mỗi mask được thu nhỏ về độ phân giải depth bằng box filter (pixel thuộc mask khi ít nhất một nửa diện tích nằm trong mask), vì bước gộp chiếu điểm qua depth.
+- **Chọn mask (`select_masks`):** bỏ mask có diện tích < 0.1% ảnh, sắp theo predicted IoU giảm dần, giữ tối đa **255 mask/ảnh**.
 
-### 4.6 Masking — SAM2 *(A)* + chọn mask *(C)*
+### 4.6 Merging — MaskClustering *(C, theo bài báo MaskClustering)*
 
-- SAM2 Automatic Mask Generator chạy trên **ảnh gốc thu về cạnh dài tối đa 1024 px** (không phải ảnh 504 px của DA3, để giữ vật nhỏ), lưới 48×48 điểm prompt, `pred_iou ≥ 0.8`, `stability ≥ 0.9`, bfloat16. Mỗi mask được thu nhỏ về độ phân giải depth bằng box filter (pixel thuộc mask khi ít nhất một nửa diện tích nằm trong mask).
-- **Chọn mask (`select_masks`):** bỏ mask có diện tích < 0.1% ảnh, sắp theo predicted IoU giảm dần, giữ tối đa **255 mask/ảnh** (MV3DIS mã hoá nhãn pixel bằng uint8).
+Ý tưởng: hai mask 2D ở hai View khác nhau thuộc cùng một vật nếu **các View cùng nhìn thấy cả hai đều đồng thuận** rằng chúng là một vật. Bước gộp làm việc trực tiếp trên điểm, không cần superpoint (`cluster_masks`):
 
-### 4.7 Merging — MV3DIS *(B)* + hậu xử lý *(C)*
+1. **Ma trận điểm × mask:** chiếu mọi điểm vào mọi View; một điểm "được nhìn thấy" nếu độ sâu chiếu khớp depth map trong sai số tương đối 5%. Điểm nhìn thấy nằm trong mask nào thì thuộc mask đó (ma trận thưa).
+2. **Mask được View k "thấy":** mask có ít nhất 20 điểm, và ít nhất 30% điểm của nó được View k nhìn thấy.
+3. **Mask được View k "chứa":** trong View k, một mask của View k chứa ít nhất 30% số điểm nhìn thấy của mask đang xét. Hai mask cùng bị một mask của View k chứa thì View k **ủng hộ** việc gộp chúng.
+4. **Tỉ lệ đồng thuận** của một cặp mask (ở hai View khác nhau) = số View ủng hộ / số View thấy cả hai. Giữ cặp có ít nhất 2 View quan sát và tỉ lệ ≥ 0,3.
+5. **Gộp:** duyệt các cặp theo tỉ lệ đồng thuận giảm dần, gộp bằng union-find; không gộp hai cụm đã có mask từ cùng một View. Bỏ cụm có ít hơn 2 mask.
+6. **Gán điểm:** mỗi điểm bỏ phiếu cho các cụm có mask chứa nó (mỗi View một phiếu); điểm thuộc cụm nhiều phiếu nhất. Bỏ Instance có ít hơn 50 điểm; đánh số Instance theo kích thước giảm dần.
 
-MV3DIS gộp superpoint thành instance dựa trên **mức độ nhất quán của chúng với mask 2D qua nhiều góc nhìn**:
-
-1. Chiếu mọi điểm vào mọi View; một điểm “được nhìn thấy” nếu độ sâu chiếu khớp depth map trong sai số tương đối 5%.
-2. NMS mask theo từng View.
-3. **Region growing lần 1:** hai superpoint kề nhau (theo k-NN, tối đa 2 bước) có độ tương đồng cao nếu chúng thường rơi vào cùng một mask trong các View cùng nhìn thấy cả hai → ma trận kề có trọng số → tăng trưởng vùng.
-4. **Mask matching refinement:** với mỗi vùng chọn các View nhìn rõ nhất, tính lại trọng số mask theo mức độ khớp vùng 3D, NMS lại, rồi region growing lại.
-5. Gộp vùng nhỏ (< 200 điểm) vào vùng kề giống nhất.
+Các ngưỡng 0,3 thấp hơn bài báo gốc (0,8 và 0,9): mask SAM 2 tự động chia vật thành nhiều mảnh, và với ngưỡng gốc mỗi cảnh chỉ còn 1–16 Instance.
 
 **Độ tin cậy Instance (`instance_confidence`):** ở mỗi View nhìn thấy ít nhất 20 điểm của Instance, lấy mask SAM2 có `độ phủ × độ thuần × predicted IoU` lớn nhất (độ phủ là tỉ lệ điểm nhìn thấy của Instance nằm trong mask, độ thuần là tỉ lệ điểm trong mask thuộc Instance), rồi lấy trung bình qua các View. Điểm này được lưu cùng Instance và dùng để xếp hạng khi tính AP.
 
-### 4.8 Embedding — Instance Embedding đa góc nhìn — *(C)*
+### 4.7 Embedding — Instance Embedding đa góc nhìn — *(C)*
 
 Mục tiêu: mỗi Instance 3D có **một vector ảnh** trong không gian SigLIP2, so sánh trực tiếp được với văn bản.
 
@@ -210,7 +205,7 @@ Mục tiêu: mỗi Instance 3D có **một vector ảnh** trong không gian SigL
 - **Kiểm tra che khuất bằng depth:** điểm chỉ được tính là hiển thị nếu nằm trước camera, nằm trong ảnh, và `|Z − depth(u,v)| ≤ 5% · depth(u,v)`. Nhờ vậy loại được View mà vật bị vật khác che.
 - Chọn **tối đa 5 View** có số điểm hiển thị nhiều nhất (tối thiểu 30 điểm).
 - Tính **bán kính splat** cho mỗi điểm theo độ sâu, để các điểm thưa phủ kín bề mặt vật trên ảnh:
-  `r = ceil(spacing · f / (2Z))`, kẹp trong [1, 12] pixel, với spacing = kích thước voxel fusion (2 cm).
+  `r = ceil(spacing · f / (2Z))`, kẹp trong [1, 12] pixel, với spacing = kích thước voxel của đám mây điểm (1,5 cm).
 
 **Bước 2 — Dựng mask Instance (`instance_mask`):** mỗi điểm vẽ một hình vuông bán kính r. Thay vì vẽ từng hình vuông, dùng **kỹ thuật bảng tổng tiền tố 2D (summed-area table)**: cộng +1/−1 vào bốn góc của mỗi hình vuông, rồi `cumsum` theo hai trục; pixel > 0 thuộc mask. Độ phức tạp O(số điểm + số pixel) thay vì O(số điểm · r²).
 
@@ -228,7 +223,7 @@ Crop ngữ cảnh giúp nhận diện vật nhỏ (cần xung quanh để hiểu
 
 **Bước 5:** Instance không có View nào nhìn đủ rõ bị loại (điểm của nó đổi về −1) và ghi chú số lượng bị loại cho người dùng.
 
-### 4.9 Captioning — Caption có cấu trúc theo Aspect — *(C, dùng Qwen3-VL + xgrammar + Qwen3-Embedding)*
+### 4.8 Captioning — Caption có cấu trúc theo Aspect — *(C, dùng Qwen3-VL + xgrammar + Qwen3-Embedding)*
 
 **Visual prompting (`boxed_crop`):** với 3 View tốt nhất của mỗi Instance (dùng lại kế hoạch View của Embedding):
 - Crop nới rộng 60% để VLM thấy ngữ cảnh.
@@ -264,7 +259,7 @@ Bốn **Aspect** (identity, appearance, material, use) là trục chính của h
 
 **Nhúng Caption:** mỗi Aspect không rỗng được Qwen3-Embedding mã hoá riêng (pooling token cuối, chuẩn hoá L2) → mỗi Instance có tối đa 4 vector Caption.
 
-### 4.10 Kết quả của Pipeline
+### 4.9 Kết quả của Pipeline
 
 Mỗi `Instance` gồm: id, số điểm, centroid, bbox (min/max) trong hệ đã căn trọng lực, embedding SigLIP2, Caption, và dict `Aspect → embedding`.
 
@@ -452,12 +447,12 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 
 | Run | Reconstruction | Perception | Dùng để chấm |
 |---|---|---|---|
-| `da3` | DA3 từ ảnh | SAM2 + MV3DIS | Reconstruction, và cả hệ thống end-to-end |
-| `gt-mesh` | mesh, depth và pose thật | SAM2 + MV3DIS | Perception, trên cùng mesh với Open3DIS và ISBNet |
+| `photos` | DA3 từ ảnh, đám mây điểm 1,5 cm | SAM2 + MaskClustering | Reconstruction, Perception đầu-cuối từ ảnh, và cả hệ thống |
+| `gt-mesh` | mesh, depth và pose thật | SAM2 + MaskClustering | Perception trên mesh thật, cùng mesh với Open3DIS và ISBNet |
 | `gt-instances` | mesh, depth và pose thật | Instance thật | Grounding |
 
 - **Reconstruction Layer:** ATE của tâm camera sau Umeyama Sim(3); AbsRel và δ<1.25 của depth từng View so với depth thật, sau khi nhân tỉ lệ Sim(3); accuracy, completeness, Chamfer và F-score ở 5 cm so với mesh, sau ICP.
-- **Perception Layer:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic, xếp hạng theo độ tin cậy Instance; so với proposal của ISBNet. Kèm tỉ lệ vật tìm được ở IoU 0.25 và 0.5. `resegment.py` chạy lại Superpoints và Merging trên CPU từ mask SAM2 đã ghi (`masks.npz`). Thử với mask 2D dựng từ ground truth cho thấy giới hạn đầu tiên là superpoint chứ không phải SAM2: với 20 vertex/superpoint, MV3DIS chỉ đạt AP50 22.6; với 5 vertex đạt 33.9.
+- **Perception Layer:** AP theo code benchmark ScanNet (IoU 0.5:0.95, 0.5, 0.25), class-agnostic, xếp hạng theo độ tin cậy Instance; so với proposal của ISBNet. Kèm tỉ lệ vật tìm được ở IoU 0.25 và 0.5. `resegment.py` chạy lại bước Merging trên CPU từ mask SAM2 đã ghi (`masks.npz`).
 - **Grounding Layer:** Query chia bốn nhóm: A ngữ nghĩa, B thuộc tính, C không gian (14 quan hệ trong 6 họ), D kết hợp. Mọi Query đều được sinh tự động từ bbox ground truth theo cùng một cách cho mọi cảnh, tối đa 3 Query cho mỗi loại trong mỗi cảnh. Query trái/phải/trước/sau lấy khung hình nhìn thấy anchor gần tâm ảnh nhất làm camera người xem. Chỉ số gồm P/R/F1 và Acc ở IoU 0.25 và 0.5, AP theo lớp trên 84 lớp benchmark (chia head/common/tail), tỉ lệ từ chối vật vắng mặt và ablation không parser. Con số của run `gt-instances` là con số đo riêng tầng này.
 - **Căn hệ toạ độ:** kết quả được đưa về hệ của ground truth bằng Umeyama Sim(3) trên tâm camera, tinh chỉnh bằng ICP. Nhãn được gán cho điểm ground truth bằng láng giềng gần nhất trong 5 cm. Mesh ScanNet++ có trục z hướng lên, nên được xoay về quy ước −y hướng lên của SceneTIQ cùng với camera.
 - **Replay:** lần chạy GPU ghi lại mọi lần parse, khớp nhãn và embedding. `replay.py` trả lời lại cùng các Query bằng code xếp hạng hiện tại trên CPU, để đo tác động của từng hằng số mà không cần GPU.
@@ -469,8 +464,8 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 - **Dữ liệu:** 5 cảnh thuộc tập `scannetv2_val` (`datasets/scannet/scenes.txt`: `scene0011_00`, `scene0231_00`, `scene0458_00`, `scene0607_00`, `scene0665_00`), mỗi cảnh lấy 50 Query cho ScanRefer và 50 Query cho Nr3D (tổng 250 Query mỗi benchmark, tương đương quy mô mẫu 250 của VLM-Grounder). Đóng gói bằng `prepare_referit.py`, chấm điểm bằng `eval_referit.py` (tích hợp trong `score.py`).
 - **Ba cấu hình chạy để đối chiếu với các nghiên cứu trước:**
   - `gt-instances`: dùng mesh và đối tượng GT (không cấp nhãn lớp) — chấm **Nr3D** theo đúng thiết lập chuẩn và **ScanRefer** với GT proposals để đo riêng năng lực tầng Grounding.
-  - `gt-mesh`: dùng mesh ScanNet thật + `SAM2 + MV3DIS` — chấm **ScanRefer** trong điều kiện có sẵn dữ liệu 3D chuẩn, tương đương mặt bằng so sánh với các phương pháp dùng mesh/RGB-D có pose.
-  - `da3`: chỉ dùng **ảnh RGB chưa hiệu chỉnh** qua toàn bộ pipeline (`DA3` + `SAM2 + MV3DIS` + `GroundingLayer`), sau đó căn về hệ GT bằng Umeyama Sim(3) + ICP — phản ánh kịch bản thực tế không cần máy quét RGB-D hay pose có sẵn.
+  - `gt-mesh`: dùng mesh ScanNet thật + `SAM2 + MaskClustering` — chấm **ScanRefer** trong điều kiện có sẵn dữ liệu 3D chuẩn, tương đương mặt bằng so sánh với các phương pháp dùng mesh/RGB-D có pose.
+  - `photos`: chỉ dùng **ảnh RGB chưa hiệu chỉnh** qua toàn bộ pipeline (`DA3` + `SAM2 + MaskClustering` + `GroundingLayer`), sau đó căn về hệ GT bằng Umeyama Sim(3) + ICP — phản ánh kịch bản thực tế không cần máy quét RGB-D hay pose có sẵn.
 - **Chỉ số & đối chiếu:** dự đoán lấy top-1 của câu trả lời (`system` và ablation `no_parser`). **ScanRefer** chấm Acc@0.25 và Acc@0.5 theo box căn trục (chia nhánh Unique / Multiple); **Nr3D** chấm Overall, Easy, Hard, View-Dependent và View-Independent. Bảng kết quả kèm các mốc zero-shot đã công bố (ZSVG3D, SeeGround, View-on-Graph, Z3D, DUSt3R→Z3D, VLM-Grounder, QVR3D) lưu trong `eval_referit.py` để đối chiếu.
 
 ---
@@ -491,12 +486,11 @@ Hướng dẫn chạy từng bước: [scannetpp-evaluation-colab.md](../guides/
 | Stage | Tham số | Giá trị |
 |---|---|---|
 | Reconstructing | độ phân giải xử lý / phân vị confidence / depth tối đa | 504 / 30% / 12 m |
-| Fusing | voxel / truncation | 2 cm / 4 voxel |
+| Fusing | voxel | 1,5 cm |
 | Aligning | số View / góc đồng thuận / tỉ lệ đồng thuận | 12 / 10° / > 50% |
 | Aligning | RANSAC: ngưỡng / số mặt / mặt tối thiểu / góc tối đa | 3 cm / 5 / 5% / 10° |
-| Superpoints | k / số vertex tối thiểu | 0.01 / 5 |
 | Masking | cạnh dài ảnh / lưới điểm / pred IoU / stability / diện tích tối thiểu / số mask tối đa | 1024 px / 48² / 0.8 / 0.9 / 0.1% / 255 |
-| Merging | sai số hiển thị / gộp vùng nhỏ / Instance tối thiểu | 5% / 200 điểm / 50 điểm |
+| Merging | sai số hiển thị / tỉ lệ thấy / tỉ lệ chứa / tỉ lệ đồng thuận / View quan sát tối thiểu / điểm mỗi mask / mask mỗi cụm / Instance tối thiểu | 5% / 0,3 / 0,3 / 0,3 / 2 / 20 / 2 / 50 điểm |
 | Embedding | View/Instance / pixel tối thiểu / nới crop / trọng số crop có mask / bán kính splat tối đa | 5 / 30 / 10%, 40% / 0.5 / 12 px |
 | Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô | 3 / 60% / 35% / 448² / 32 |
 | Query Parser | cache parse / cache khớp nhãn | 256 / 512 câu |

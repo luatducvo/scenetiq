@@ -23,20 +23,10 @@ from scenetiq.evaluation.replay import (
 from scenetiq.evaluation.truth_layers import TruthPerception, TruthReconstruction
 from scenetiq.grounding.query.answer import answer_query
 from scenetiq.grounding.query.parser import VLMQueryParser
-from scenetiq.perception.layer import (
-    MaskClusteringPerception,
-    PerceptionMethod,
-    PerceptionSettings,
-    SuperpointPerception,
-)
+from scenetiq.perception.layer import PerceptionLayer, PerceptionMethod
 from scenetiq.perception.mask_snapshot import pack_masks
 from scenetiq.pipeline import ModelPipeline
-from scenetiq.reconstruction.layer import (
-    CloudReconstruction,
-    DepthReconstruction,
-    FusedReconstruction,
-    ReconstructionMethod,
-)
+from scenetiq.reconstruction.layer import ReconstructionLayer, ReconstructionMethod
 from scenetiq.reconstruction.snapshot import pack_views
 from scenetiq.reconstruction.view_data import ViewData
 from scenetiq.storage.artifacts import save_reconstruction
@@ -44,14 +34,14 @@ from scenetiq.storage.artifacts import save_reconstruction
 GT_WIDTH = 640
 GT_HEIGHT = 480
 PARSE_CACHE_SIZE = 100_000
-RUNS = ("da3", "da3-cloud", "gt", "gt-mesh", "gt-instances")
+RUNS = ("photos", "gt", "gt-mesh", "gt-instances")
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run SceneTIQ on prepared ScanNet++ scenes")
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--runs", nargs="+", choices=RUNS, default=["da3"])
+    parser.add_argument("--runs", nargs="+", choices=RUNS, default=["photos"])
     parser.add_argument("--scenes", nargs="*", default=None)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--mask-views", type=int, default=None)
@@ -154,18 +144,13 @@ def build_methods(
     mask_views: int | None = None,
 ) -> tuple[ReconstructionMethod, PerceptionMethod]:
     base = pipeline.reconstruction
-    assert isinstance(base, DepthReconstruction)
-    perception = SuperpointPerception(recorder, PerceptionSettings(mask_views=mask_views))
-    if run == "da3":
-        return FusedReconstruction(base.reconstructor, base.up_estimator), perception
-    if run == "da3-cloud":
-        return (
-            CloudReconstruction(base.reconstructor, base.up_estimator),
-            MaskClusteringPerception(recorder, mask_views=mask_views),
-        )
+    assert isinstance(base, ReconstructionLayer)
+    perception = PerceptionLayer(recorder, mask_views=mask_views)
+    if run == "photos":
+        return ReconstructionLayer(base.reconstructor, base.up_estimator), perception
     truth_views = GroundTruthReconstructor(cameras, source / "depth")
     if run == "gt":
-        return FusedReconstruction(truth_views, base.up_estimator), perception
+        return ReconstructionLayer(truth_views, base.up_estimator), perception
     mesh = np.load(source / "mesh.npz")
     reconstruction = TruthReconstruction(
         truth_views, mesh["vertices"], mesh["colors"], mesh["triangles"]
@@ -193,7 +178,7 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     image_paths = [view.path for view in views]
     pipeline = models.pipeline
     assert isinstance(pipeline, ModelPipeline)
-    assert isinstance(pipeline.perception, SuperpointPerception | MaskClusteringPerception)
+    assert isinstance(pipeline.perception, PerceptionLayer)
     recorder = RecordingMasker(pipeline.perception.masker)
     reconstruction_method, perception_method = build_methods(
         run, source, cameras, pipeline, recorder, args.mask_views

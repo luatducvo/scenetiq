@@ -18,8 +18,9 @@ REPO = Path(__file__).resolve().parents[2]
 CLASSES_FILE = REPO / "datasets" / "scannetpp" / "open3dis_classes.json"
 MAX_DISTANCE = 0.05
 ICP_DISTANCE = 0.1
-GEOMETRY_RUNS = ("da3", "gt")
-SEGMENTING_RUNS = ("da3", "gt", "gt-mesh")
+GEOMETRY_RUNS = ("photos", "gt")
+SEGMENTING_RUNS = ("photos", "gt", "gt-mesh")
+RENAMED_RUNS = {"da3": "photos"}
 
 
 @dataclass
@@ -124,7 +125,7 @@ def load_result(
     visible = truth.visible
     return Result(
         scene=truth.scene,
-        run=timing.get("run", timing.get("geometry", "")),
+        run=stored_run(timing),
         directory=directory,
         points=points,
         moved=moved,
@@ -154,6 +155,11 @@ def load_runs(args: argparse.Namespace, truths: dict[str, Truth]) -> dict[str, d
                 loaded[scene] = result
         runs[label] = loaded
     return runs
+
+
+def stored_run(timing: dict) -> str:
+    run = timing.get("run", timing.get("geometry", ""))
+    return RENAMED_RUNS.get(run, run)
 
 
 def run_kind(results: dict[str, Result]) -> str:

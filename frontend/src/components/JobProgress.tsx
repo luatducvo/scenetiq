@@ -44,7 +44,7 @@ const PIPELINE_STEPS: PipelineStep[] = [
     id: 'finding-objects',
     title: 'Finding objects',
     desc: 'Spotting each separate thing in the photos',
-    backendStages: ['superpoints', 'masking', 'merging'],
+    backendStages: ['masking', 'merging'],
     icon: iconLoaderSvg,
   },
   {

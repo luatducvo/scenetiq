@@ -8,7 +8,6 @@ from scenetiq.domain.scene import FloatArray
 from scenetiq.perception.confidence import instance_confidence
 from scenetiq.perception.instance_map import InstanceMap
 from scenetiq.perception.masking import ViewMasks
-from scenetiq.perception.merging import labels_to_instance_ids
 from scenetiq.reconstruction.cameras import project_visible
 from scenetiq.reconstruction.view_data import ViewData
 
@@ -25,6 +24,17 @@ class ClusterSettings:
     min_votes: int = 1
     min_instance_points: int = 50
     stride: int = 1
+
+
+def labels_to_instance_ids(labels: npt.ArrayLike, min_points: int) -> npt.NDArray[np.int32]:
+    lab = np.asarray(labels)
+    out = np.full(lab.shape, -1, dtype=np.int32)
+    values, counts = np.unique(lab[lab != 0], return_counts=True)
+    keep = counts >= min_points
+    values, counts = values[keep], counts[keep]
+    for new_id, value in enumerate(values[np.argsort(-counts, kind="stable")]):
+        out[lab == value] = new_id
+    return out
 
 
 def _membership(

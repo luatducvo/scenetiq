@@ -1,7 +1,11 @@
 import numpy as np
 
 from scenetiq.domain.scene import Camera
-from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
+from scenetiq.perception.mask_clustering import (
+    ClusterSettings,
+    cluster_masks,
+    labels_to_instance_ids,
+)
 from scenetiq.perception.masking import ViewMasks
 from scenetiq.reconstruction.view_data import ViewData
 
@@ -61,3 +65,9 @@ def test_masks_seen_in_one_view_only_make_no_instance() -> None:
     points, data = _scene(1)
     result = cluster_masks(points, data, [_halves(5)], SETTINGS)
     assert (result.instance_ids == -1).all()
+
+
+def test_labels_to_instance_ids_numbers_by_size_and_drops_small_ones() -> None:
+    ids = labels_to_instance_ids([0, 7, 7, 5, 5, 5, 9], min_points=2)
+    np.testing.assert_array_equal(ids, [-1, 1, 1, 0, 0, 0, -1])
+    assert ids.dtype == np.int32

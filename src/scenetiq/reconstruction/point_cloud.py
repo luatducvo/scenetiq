@@ -1,17 +1,13 @@
 import numpy as np
 import numpy.typing as npt
-from scipy.spatial import KDTree
 
 from scenetiq.domain.scene import FloatArray
 from scenetiq.reconstruction.scene_geometry import SceneGeometry
 from scenetiq.reconstruction.view_data import ViewData
 
-NORMAL_NEIGHBORS = 16
-
 _KEY_BITS = 21
 _KEY_OFFSET = 1 << (_KEY_BITS - 1)
 _PENDING_ROWS = 4_000_000
-_CHUNK = 200_000
 
 _F64 = npt.NDArray[np.float64]
 _Rows = tuple[npt.NDArray[np.int64], _F64, _F64, _F64]
@@ -98,37 +94,3 @@ def _merge(
     positions = np.concatenate([p[1] for p in pending]) / counts[:, None]
     colors = np.concatenate([p[2] for p in pending]) / counts[:, None]
     return _reduce(keys, positions, colors, counts)
-
-
-def knn_indices(points: FloatArray, neighbors: int) -> npt.NDArray[np.int32]:
-    tree = KDTree(points)
-    count = min(neighbors + 1, len(points))
-    out = np.empty((len(points), count - 1), dtype=np.int32)
-    for start in range(0, len(points), _CHUNK):
-        chunk = points[start : start + _CHUNK]
-        _, index = tree.query(chunk, k=count, workers=-1)
-        out[start : start + _CHUNK] = np.asarray(index).reshape(len(chunk), count)[:, 1:]
-    return out
-
-
-def estimate_normals(
-    points: FloatArray, neighbors: npt.NDArray[np.int32], toward: FloatArray
-) -> FloatArray:
-    normals = np.zeros((len(points), 3), dtype=np.float32)
-    for start in range(0, len(points), _CHUNK):
-        stop = start + _CHUNK
-        local = points[neighbors[start:stop]].astype(np.float64)
-        local = np.concatenate([local, points[start:stop, None, :].astype(np.float64)], axis=1)
-        local -= local.mean(axis=1, keepdims=True)
-        covariance = np.einsum("nki,nkj->nij", local, local)
-        _, vectors = np.linalg.eigh(covariance)
-        normal = vectors[:, :, 0]
-        flip = np.einsum("ni,ni->n", normal, toward[start:stop]) < 0
-        normal[flip] *= -1.0
-        normals[start:stop] = normal
-    return normals
-
-
-def nearest_camera_direction(points: FloatArray, camera_centres: FloatArray) -> FloatArray:
-    _, nearest = KDTree(camera_centres).query(points, workers=-1)
-    return (camera_centres[nearest] - points).astype(np.float32)

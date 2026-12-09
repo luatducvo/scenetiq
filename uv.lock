@@ -1741,7 +1741,6 @@ gpu = [
     { name = "geocalib" },
     { name = "open3d" },
     { name = "sam-2" },
-    { name = "tqdm" },
     { name = "transformers" },
     { name = "xgrammar" },
 ]
@@ -1766,7 +1765,6 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.33" },
     { name = "sam-2", marker = "extra == 'gpu'", git = "https://github.com/facebookresearch/sam2.git?rev=2b90b9f5ceec907a1c18123530e92e794ad901a4" },
     { name = "scipy", specifier = ">=1.11" },
-    { name = "tqdm", marker = "extra == 'gpu'", specifier = ">=4.66" },
     { name = "transformers", marker = "extra == 'gpu'", specifier = "==5.22.2" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
     { name = "xgrammar", marker = "extra == 'gpu'", specifier = "==0.2.8" },

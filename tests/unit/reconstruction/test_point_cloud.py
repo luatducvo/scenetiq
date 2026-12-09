@@ -2,12 +2,7 @@ import numpy as np
 import pytest
 
 from scenetiq.domain.scene import Camera
-from scenetiq.reconstruction.point_cloud import (
-    depth_point_cloud,
-    estimate_normals,
-    knn_indices,
-    nearest_camera_direction,
-)
+from scenetiq.reconstruction.point_cloud import depth_point_cloud
 from scenetiq.reconstruction.view_data import ViewData
 
 
@@ -59,12 +54,3 @@ def test_pixels_without_depth_are_dropped() -> None:
 def test_a_view_without_valid_depth_everywhere_is_an_error() -> None:
     with pytest.raises(RuntimeError):
         depth_point_cloud(_views(1, depth=0.0), 0.01)
-
-
-def test_plane_normals_face_the_camera() -> None:
-    xs, ys = np.meshgrid(np.arange(8), np.arange(8))
-    points = np.stack([xs * 0.05, ys * 0.05, np.full(xs.shape, 2.0)], -1).reshape(-1, 3)
-    points = points.astype(np.float32)
-    toward = nearest_camera_direction(points, np.zeros((1, 3), np.float32))
-    normals = estimate_normals(points, knn_indices(points, 8), toward)
-    assert np.allclose(normals[:, 2], -1.0, atol=1e-3)

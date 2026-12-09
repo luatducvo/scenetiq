@@ -17,16 +17,17 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 
 ## Every task
 
-- Write no comments and no docstrings (Python `#` and docstrings, TypeScript `//`, `/* */` and JSDoc, CSS `/* */`); only `src/scenetiq/vendor/` and the generated `frontend/src/api-schema.ts` keep theirs.
+- Write no comments and no docstrings (Python `#` and docstrings, TypeScript `//`, `/* */` and JSDoc, CSS `/* */`); only the generated `frontend/src/api-schema.ts` keeps its own.
+- Architecture names are fixed and name a role, never a technology: the layers (`ReconstructionLayer`, `PerceptionLayer`, `GroundingLayer`), the `Stage` values, the contracts between layers (`SceneGeometry`, `FusedGeometry`, `InstanceMap`, `GroundedScene`, the Protocols) and the evaluation run names (`photos`, `gt`, `gt-mesh`, `gt-instances`). Swapping a model or method changes an adapter or helper module (`DA3Reconstructor`, `SAM2Masker`, `mask_clustering`), which may carry the technology name; docs write a Stage as "Stage — technology" (Fusing — depth point cloud).
 - Keep `docs/agents/` in step with the code, in the same commit: when a change makes a rule in an area's file wrong, removes what it names, or adds a rule the code cannot show (a constraint, a pin, a reason), update that file. A change to behaviour that `docs/technical/` describes (layers and their stages, Queries, API, evaluation) updates those reports too.
 
 ## Before working in an area, read its file
 
-- [Dependencies](docs/agents/dependencies.md): `pyproject.toml`, `uv.lock`, the `gpu` extra, DA3, SAM2, `xgrammar`/`transformers` pins, `src/scenetiq/vendor/`.
+- [Dependencies](docs/agents/dependencies.md): `pyproject.toml`, `uv.lock`, the `gpu` extra, DA3, SAM2, `xgrammar`/`transformers` pins.
 - [Models](docs/agents/models.md): GPU memory, resident models and their locks, schema-forced generation.
 - [Pipeline](docs/agents/pipeline.md): the three layers, their contracts and `scenetiq.pipeline`; read it before any layer's file.
-- [Reconstruction](docs/agents/reconstruction.md): `scenetiq.reconstruction`: DA3, fusion, gravity alignment, `SceneGeometry`.
-- [Perception](docs/agents/perception.md): `scenetiq.perception`: superpoints, SAM2 masks, MV3DIS merging, Instance confidence.
+- [Reconstruction](docs/agents/reconstruction.md): `scenetiq.reconstruction`: DA3, depth point cloud, gravity alignment, `SceneGeometry`.
+- [Perception](docs/agents/perception.md): `scenetiq.perception`: SAM2 masks, MaskClustering, Instance confidence.
 - [Grounding](docs/agents/grounding.md): `scenetiq.grounding`: Instance embeddings and Captioning.
 - [Queries](docs/agents/queries.md): `scenetiq.grounding.query`: ranking, the Query parser, Relations, stored embeddings.
 - [API](docs/agents/api.md): routes or their request and response models.

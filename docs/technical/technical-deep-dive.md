@@ -6,7 +6,7 @@
 
 | Ký hiệu | Ý nghĩa |
 |---|---|
-| $\mathcal{P}=\{\mathbf{p}_j\}_{j=1}^{N}$ | Đám mây điểm (các vertex của mesh TSDF), $\mathbf{p}_j\in\mathbb{R}^3$ |
+| $\mathcal{P}=\{\mathbf{p}_j\}_{j=1}^{N}$ | Đám mây điểm dựng từ depth (voxel 1,5 cm), $\mathbf{p}_j\in\mathbb{R}^3$ |
 | $\ell_j\in\{-1,0,1,\dots\}$ | Instance id của điểm $j$ ($-1$: không thuộc Instance nào) |
 | $\mathcal{P}_i=\{\mathbf{p}_j:\ell_j=i\}$ | Tập điểm của Instance $i$ |
 | $V_k=(I_k, D_k, K_k, T_k)$ | View $k$: ảnh, depth map, intrinsics, pose $T_k=[R_k\mid\mathbf{t}_k]$ (camera→world) |
@@ -23,25 +23,25 @@
 
 [![Scene lifecycle, part b: load the Reconstruction and answer a Query (steps 16–21)](../assets/diagrams/1-1b-scene-lifecycle.png)](../assets/diagrams/1-1b-scene-lifecycle.html)
 
-### 1.2 Core logic: ba tầng và 8 Stage của `ModelPipeline.run`
+### 1.2 Core logic: ba tầng và 7 Stage của `ModelPipeline.run`
 
-[![The 8 stages of ModelPipeline.run in three groups, with the data passed between stages](../assets/diagrams/1-2-pipeline-stages.png)](../assets/diagrams/1-2-pipeline-stages.html)
+[![The 7 stages of ModelPipeline.run in three groups, with the data passed between stages](../assets/diagrams/1-2-pipeline-stages.png)](../assets/diagrams/1-2-pipeline-stages.html)
 
-**Ba tầng.** Reconstruction (①–③) trả về `SceneGeometry`, Perception (④–⑥) trả về `InstanceMap`, Grounding (⑦–⑧) trả về các Instance đã mô tả. Mỗi tầng chỉ import từ các tầng trước nó, nên khi đánh giá có thể thay đầu vào của một tầng bằng ground truth.
+**Ba tầng.** Reconstruction (①–③) trả về `SceneGeometry`, Perception (④–⑤) trả về `InstanceMap`, Grounding (⑥–⑦) trả về các Instance đã mô tả. Mỗi tầng chỉ import từ các tầng trước nó, nên khi đánh giá có thể thay đầu vào của một tầng bằng ground truth.
 
-**Luồng dữ liệu và bất biến.** Sau Stage ② số điểm $P$ và thứ tự điểm cố định cho tới cuối. Mọi mảng theo điểm (màu, primitive id, instance id) đều dùng cùng chỉ số $j$, nên `points.ply` và `instance_ids.bin` ghép với nhau theo vị trí.
+**Luồng dữ liệu và bất biến.** Sau Stage ② số điểm $P$ và thứ tự điểm cố định cho tới cuối. Mọi mảng theo điểm (màu, instance id) đều dùng cùng chỉ số $j$, nên `points.ply` và `instance_ids.bin` ghép với nhau theo vị trí.
 
 ### 1.3 Chi tiết tuần tự bên trong từng Stage
 
-[![Steps inside Reconstructing and Fusing](../assets/diagrams/1-3a-geometry-stages.png)](../assets/diagrams/1-3a-geometry-stages.html)
+[![Steps inside Reconstructing and Fusing: photos to a depth point cloud](../assets/diagrams/1-3a-geometry-stages.png)](../assets/diagrams/1-3a-geometry-stages.html)
 
 [![Aligning: gravity consensus, floor RANSAC and scene rotation](../assets/diagrams/1-3b-aligning.png)](../assets/diagrams/1-3b-aligning.html)
 
-[![Steps inside Superpoints and Masking, both feeding Merging](../assets/diagrams/1-3c-instance-stages.png)](../assets/diagrams/1-3c-instance-stages.html)
+[![Steps inside Masking, feeding Merging](../assets/diagrams/1-3c-instance-stages.png)](../assets/diagrams/1-3c-instance-stages.html)
 
-[![Steps inside Merging (MV3DIS)](../assets/diagrams/1-3d-merging.png)](../assets/diagrams/1-3d-merging.html)
+[![Steps inside Merging (MaskClustering)](../assets/diagrams/1-3d-merging.png)](../assets/diagrams/1-3d-merging.html)
 
-Stage ⑦ và ⑧ được trình bày ở mục 2 và 3.
+Stage ⑥ và ⑦ được trình bày ở mục 2 và 3.
 
 ### 1.4 Quản lý GPU theo thời gian
 
@@ -51,7 +51,7 @@ Model tạm được giải phóng trong `finally` (kể cả khi lỗi). Model 
 
 ---
 
-## 2. Instance Embedding đa góc nhìn (Stage ⑦)
+## 2. Instance Embedding đa góc nhìn (Stage ⑥)
 
 ### 2.1 Mục tiêu và ý tưởng
 
@@ -102,7 +102,7 @@ $$
 
 ### 2.5 Bước 3 — Splat và dựng mask (`splat_radius`, `instance_mask`)
 
-Hai điểm cạnh nhau cách nhau khoảng $s$ = kích thước voxel fusion = 2 cm. Ở độ sâu $Z$, khoảng cách đó chiếu xuống ảnh dài $s f / Z$ pixel. Mỗi điểm được vẽ thành hình vuông bán kính bằng nửa khoảng cách này, để các hình vuông kề nhau phủ kín bề mặt:
+Hai điểm cạnh nhau cách nhau khoảng $s$ = kích thước voxel của đám mây điểm = 1,5 cm. Ở độ sâu $Z$, khoảng cách đó chiếu xuống ảnh dài $s f / Z$ pixel. Mỗi điểm được vẽ thành hình vuông bán kính bằng nửa khoảng cách này, để các hình vuông kề nhau phủ kín bề mặt:
 
 $$
 r_j = \operatorname{clip}\!\left(\left\lceil \frac{s\, f_x}{2 Z_j} \right\rceil,\; 1,\; 12\right)
@@ -172,7 +172,7 @@ Trung bình trên nhiều View là một dạng **multi-view pooling**: giảm �
 
 ---
 
-## 3. Captioning có cấu trúc theo Aspect (Stage ⑧)
+## 3. Captioning có cấu trúc theo Aspect (Stage ⑦)
 
 ### 3.1 Mục tiêu và ý tưởng
 

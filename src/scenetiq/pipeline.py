@@ -1,24 +1,12 @@
 from contextlib import AbstractContextManager
 
-from scenetiq.config import PERCEPTION_METHODS, RECONSTRUCTION_METHODS
 from scenetiq.domain.jobs import JobReporter
 from scenetiq.domain.scene import Capture, Reconstruction
 from scenetiq.grounding.layer import GroundingLayer
 from scenetiq.models.gpu_memory import free_gpu_memory
 from scenetiq.models.resident_model import Parkable, all_parked
-from scenetiq.perception.layer import (
-    MaskClusteringPerception,
-    Masker,
-    PerceptionMethod,
-    SuperpointPerception,
-)
-from scenetiq.reconstruction.alignment import UpEstimator
-from scenetiq.reconstruction.layer import (
-    CloudReconstruction,
-    FusedReconstruction,
-    ReconstructionMethod,
-    Reconstructor,
-)
+from scenetiq.perception.layer import PerceptionMethod
+from scenetiq.reconstruction.layer import ReconstructionMethod
 
 
 class ModelPipeline:
@@ -52,21 +40,3 @@ class ModelPipeline:
             instances=grounded.instances,
             crops=grounded.crops,
         )
-
-
-def choose_reconstruction(
-    name: str, reconstructor: Reconstructor, up_estimator: UpEstimator
-) -> ReconstructionMethod:
-    if name == "fused":
-        return FusedReconstruction(reconstructor, up_estimator)
-    if name == "cloud":
-        return CloudReconstruction(reconstructor, up_estimator)
-    raise ValueError(f"reconstruction must be one of {RECONSTRUCTION_METHODS}, got {name!r}")
-
-
-def choose_perception(name: str, masker: Masker) -> PerceptionMethod:
-    if name == "superpoint":
-        return SuperpointPerception(masker)
-    if name == "maskclustering":
-        return MaskClusteringPerception(masker)
-    raise ValueError(f"perception must be one of {PERCEPTION_METHODS}, got {name!r}")

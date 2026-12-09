@@ -6,7 +6,7 @@ import pytest
 
 from scenetiq.domain.scene import Camera, Stage
 from scenetiq.perception import layer
-from scenetiq.perception.layer import MaskClusteringPerception, PerceptionSettings, superpoints
+from scenetiq.perception.layer import PerceptionLayer
 from scenetiq.perception.mask_clustering import ClusterSettings
 from scenetiq.perception.masking import ViewMasks
 from scenetiq.reconstruction.scene_geometry import SceneGeometry
@@ -58,7 +58,7 @@ def _halves() -> ViewMasks:
     return ViewMasks(masks, np.array([0.9, 0.9], np.float32))
 
 
-def test_mask_clustering_perception_skips_superpoints(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_perception_layer_masks_then_merges(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(layer, "free_gpu_memory", lambda: None)
     settings = ClusterSettings(
         contain_fraction=0.8,
@@ -68,14 +68,9 @@ def test_mask_clustering_perception_skips_superpoints(monkeypatch: pytest.Monkey
         min_instance_points=5,
     )
     masker = FakeMasker([_halves()] * 3)
-    method = MaskClusteringPerception(masker, settings)
+    method = PerceptionLayer(masker, settings)
     reporter = FakeReporter()
     result = method.run(_scene(3), [], reporter)
     assert reporter.stages == [Stage.MASKING, Stage.MERGING]
     assert masker.calls == 1
     assert set(result.confidences) == {0, 1}
-
-
-def test_a_scene_without_triangles_gets_cloud_superpoints() -> None:
-    ids = superpoints(_scene(1), PerceptionSettings())
-    assert ids.shape == (100,)

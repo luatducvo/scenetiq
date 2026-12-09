@@ -128,7 +128,7 @@ def section(runs: dict[str, dict], baseline: ApSummary | None) -> str:
             "## Perception Layer",
             "",
             "Class-agnostic 3D Instance Segmentation. `gt-mesh` segments the ScanNet++ mesh with "
-            "its poses and depth, the Open3DIS protocol; `da3` and `gt` segment a fused mesh "
+            "its poses and depth, the Open3DIS protocol; `photos` and `gt` segment the Scene "
             "and are scored after label transfer. Objects found: share of kept objects whose best "
             "Instance reaches that IoU.",
             "",

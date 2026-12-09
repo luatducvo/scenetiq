@@ -30,8 +30,8 @@ NR3D_RUNS = ("gt-instances",)
 RUN_NOTES = {
     "gt-instances": "GT mesh and GT objects as proposals",
     "gt-mesh": "GT mesh, SAM2 proposals",
-    "gt": "TSDF of the GT depth, SAM2 proposals",
-    "da3": "photos only, DA3 and SAM2 proposals",
+    "gt": "point cloud of the GT depth, SAM2 proposals",
+    "photos": "photos only, SceneTIQ proposals",
 }
 SCANREFER_REFERENCE = [
     ["ZSVG3D (CVPR 2024)", "Mask3D proposals", "36.4", "32.7"],

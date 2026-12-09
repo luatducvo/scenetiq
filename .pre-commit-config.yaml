@@ -1,5 +1,5 @@
 # Third-party files stay byte-for-byte as published.
-exclude: ^(src/scenetiq/vendor/|\.agents/|\.claude/)
+exclude: ^(\.agents/|\.claude/)
 default_install_hook_types: [pre-commit, pre-push]
 
 repos:
