@@ -10,18 +10,18 @@ Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được qu�
 
 | STT | Tài liệu | Định dạng |
 |---|---|---|
-| 01 | [01_Project_Proposal.docx](scrum/01_Project_Proposal.docx) | Word |
-| 02 | [02_Project_Plan.docx](scrum/02_Project_Plan.docx) | Word |
-| 03 | [03_User_Stories.docx](scrum/03_User_Stories.docx) | Word |
-| 04 | [04_Product_Backlog.xlsx](scrum/04_Product_Backlog.xlsx) | Excel |
-| 05 | [05_Architecture_Design.docx](scrum/05_Architecture_Design.docx) | Word |
-| 06 | [06_Test_Plan.docx](scrum/06_Test_Plan.docx) | Word |
-| 07 | [07_Sprint_Backlog.xlsx](scrum/07_Sprint_Backlog.xlsx) | Excel |
-| 08 | [08_Meeting.docx](scrum/08_Meeting.docx) | Word |
-| 09 | [09_Test_Case_Report.xlsx](scrum/09_Test_Case_Report.xlsx) | Excel |
-| 10 | [10_Deployment_Guide.docx](scrum/10_Deployment_Guide.docx) | Word |
-| 11 | [11_Technical_Report.docx](scrum/11_Technical_Report.docx) | Word |
-| 12 | [12_Reflection_Report.docx](scrum/12_Reflection_Report.docx) | Word |
+| 01 | [01 Project Proposal.docx](<scrum/01 Project Proposal.docx>) | Word |
+| 02 | [02 Project Plan.docx](<scrum/02 Project Plan.docx>) | Word |
+| 03 | [03 User Stories.docx](<scrum/03 User Stories.docx>) | Word |
+| 04 | [04 Product Backlog.xlsx](<scrum/04 Product Backlog.xlsx>) | Excel |
+| 05 | [05 Architecture Design.docx](<scrum/05 Architecture Design.docx>) | Word |
+| 06 | [06 Test Plan.docx](<scrum/06 Test Plan.docx>) | Word |
+| 07 | [07 Sprint Backlog.xlsx](<scrum/07 Sprint Backlog.xlsx>) | Excel |
+| 08 | [08 Meeting.docx](<scrum/08 Meeting.docx>) | Word |
+| 09 | [09 Test Case Report.xlsx](<scrum/09 Test Case Report.xlsx>) | Excel |
+| 10 | [10 Deployment Guide.docx](<scrum/10 Deployment Guide.docx>) | Word |
+| 11 | [11 Technical Report.docx](<scrum/11 Technical Report.docx>) | Word |
+| 12 | [12 Reflection Report.docx](<scrum/12 Reflection Report.docx>) | Word |
 
 ## 2. Tài liệu bảo vệ (`defense/`)
 
