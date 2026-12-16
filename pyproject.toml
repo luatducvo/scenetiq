@@ -69,6 +69,7 @@ extend-exclude = [
   # Third-party skill docs, kept as published
   ".agents",
   ".claude",
+  ".repos",
   "frontend",
 ]
 lint.select = [
@@ -89,7 +90,7 @@ lint.select = [
 ignore-words-list = "queryin,tham,thay,vai"
 
 [tool.ty]
-src.exclude = [ "frontend" ]
+src.exclude = [ ".repos", "frontend" ]
 # GPU-only model stack from the gpu extra, imported lazily inside pipeline stages, and the
 # secret stores the notebook tries on Colab and Kaggle.
 analysis.allowed-unresolved-imports = [

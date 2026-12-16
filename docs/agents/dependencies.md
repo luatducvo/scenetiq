@@ -6,3 +6,4 @@
 - SAM2 only from Meta's GitHub (PyPI `sam2` is a third-party upload). Its metadata in `[[tool.uv.dependency-metadata]]` must follow `setup.py` when the pin moves. It builds with `SAM2_BUILD_CUDA=0` and `--no-build-isolation-package sam-2`; `sam2._C` is unused.
 - `xgrammar` and `transformers` are pinned together; before moving either, check on the GPU runtime that `torch.__version__` stays the same.
 - `open3d` stays in the extra for the RANSAC planes of Aligning.
+- `.repos/` holds third-party source, kept as published: pre-commit, ruff and ty all exclude it, so do not reformat or fix it here.
