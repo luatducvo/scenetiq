@@ -19,9 +19,8 @@ Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được qu�
 | 07 | [07 Sprint Backlog.xlsx](<scrum/07 Sprint Backlog.xlsx>) | Excel |
 | 08 | [08 Meeting.docx](<scrum/08 Meeting.docx>) | Word |
 | 09 | [09 Test Case Report.xlsx](<scrum/09 Test Case Report.xlsx>) | Excel |
-| 10 | [10 Deployment Guide.docx](<scrum/10 Deployment Guide.docx>) | Word |
-| 11 | [11 Technical Report.docx](<scrum/11 Technical Report.docx>) | Word |
-| 12 | [12 Reflection Report.docx](<scrum/12 Reflection Report.docx>) | Word |
+| 10 | [10 Technical Report.docx](<scrum/10 Technical Report.docx>) | Word |
+| 11 | [11 Reflection Report.docx](<scrum/11 Reflection Report.docx>) | Word |
 
 ## 2. Tài liệu bảo vệ (`defense/`)
 
