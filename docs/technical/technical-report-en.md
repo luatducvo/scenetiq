@@ -129,9 +129,9 @@ flowchart LR
 
 ### 2.2 Lifecycle of a Scene (from upload to query)
 
-[![Scene lifecycle, part a: upload photos and build the Reconstruction (steps 1–15)](../assets/diagrams/1-1a-scene-lifecycle.png)](../assets/diagrams/1-1a-scene-lifecycle.html)
+> Diagram: [Scene lifecycle, part a — upload photos and build the Reconstruction](../assets/diagrams/06-sequence-tao-canh.drawio)
 
-[![Scene lifecycle, part b: load the Reconstruction and answer a Query (steps 16–21)](../assets/diagrams/1-1b-scene-lifecycle.png)](../assets/diagrams/1-1b-scene-lifecycle.html)
+> Diagram: [Scene lifecycle, part b — load the Reconstruction and answer a Query](../assets/diagrams/07-sequence-truy-van.drawio)
 
 Part a: the browser resizes the photos, opens a Capture, uploads each View and creates the Scene; the JobRunner runs the pipeline and stores the Reconstruction. Part b: the viewer loads the point cloud, the instance ids and the list of Instances; each Query is sent with the current viewing camera and the result is painted onto the model.
 
@@ -176,7 +176,7 @@ Contract flow: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `Model
 
 ### 2.5 The seven Stages of ModelPipeline
 
-[![The 7 stages of ModelPipeline.run in three groups, with the data passed between stages](../assets/diagrams/1-2-pipeline-stages.png)](../assets/diagrams/1-2-pipeline-stages.html)
+> Diagram: [Three-layer pipeline and data flow between stages](../assets/diagrams/01-pipeline-3-tang.drawio)
 
 ```
 RECONSTRUCTING → FUSING → ALIGNING → MASKING → MERGING → EMBEDDING → CAPTIONING
@@ -211,7 +211,7 @@ Two kinds of models:
 
 ## 3. Reconstruction Layer
 
-[![Reconstruction Layer: photos in; coloured 3D point cloud, cameras and up direction out](../assets/diagrams/1-3a-reconstruction-layer.png)](../assets/diagrams/1-3a-reconstruction-layer.html)
+> Diagram: [Reconstruction Layer — reconstructing and fusing 3D point clouds](../assets/diagrams/14-reconstructing-fusing.drawio)
 
 `ReconstructionLayer.run(views, reporter)` (`reconstruction/layer.py`) runs three Stages and returns `SceneGeometry`. The layer receives uncalibrated photos and returns a coloured point cloud, the cameras of all Views (gravity-aligned) and the filtered depth of each View, which is the data the two later layers use to project points into the images.
 
@@ -284,7 +284,7 @@ This combines **two signal sources**: a semantic signal from the photos (GeoCali
 
 ## 4. Perception Layer
 
-[![Perception Layer: point cloud, photos and cameras in; objects and their confidence out](../assets/diagrams/1-3b-perception-layer.png)](../assets/diagrams/1-3b-perception-layer.html)
+> Diagram: [Perception Layer — 2D segmentation and 3D instance clustering](../assets/diagrams/12-tang-perception.drawio)
 
 `PerceptionLayer.run(scene, image_paths, reporter)` (`perception/layer.py`) runs two Stages and returns `InstanceMap`. The layer receives the point cloud, cameras and depth of `SceneGeometry` together with the original photos, and assigns each point to an Instance (or $-1$).
 
@@ -350,7 +350,7 @@ where $\mathcal{K}_i$ is the set of qualifying Views; Views without masks are sk
 
 ## 5. Grounding Layer
 
-[![Grounding Layer: objects, photos and cameras in; searchable object descriptions out, then a Query in and ranked objects out](../assets/diagrams/1-3c-grounding-layer.png)](../assets/diagrams/1-3c-grounding-layer.html)
+> Diagram: [Three-layer architecture overview (Reconstruction, Perception, Grounding)](../assets/diagrams/13-mo-ta-3-tang-kien-truc.drawio)
 
 `GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`grounding/layer.py`) runs two Stages and returns `GroundedScene(instance_ids, instances, crops)`. The layer describes each Instance through two independent channels so that Queries can find it: an image vector in the SigLIP2 space and a structured Caption embedded per Aspect. The layer uses `SceneGeometry.point_spacing` for the splat radius, so it runs both on the depth point cloud and on the ground-truth mesh.
 
@@ -366,9 +366,9 @@ where $\mathcal{K}_i$ is the set of qualifying Views; Views without masks are sk
 
 **Input.** Points, instance ids, `ViewData`, original photos, `point_spacing`.
 
-[![Instance embedding, part a: visibility test and view selection](../assets/diagrams/2-2a-view-selection.png)](../assets/diagrams/2-2a-view-selection.html)
+> Diagram: [Instance embedding, part a — visibility Z-test and view planning](../assets/diagrams/16-view-planning-ztest.drawio)
 
-[![Instance embedding, part b: splat mask, three crops, SigLIP2 and weighted fusion](../assets/diagrams/2-2b-crop-fusion.png)](../assets/diagrams/2-2b-crop-fusion.html)
+> Diagram: [Instance embedding, part b — splat mask, crops, SigLIP 2 and weighted fusion](../assets/diagrams/17-splat-siglip2-embedding.drawio)
 
 **Step 1 — Point projection and visibility check** (`visible_pixels` / `project_visible`). Transform the points of the Instance into the camera frame of View $k$ (world→camera $=T_k^{-1}$):
 
@@ -464,9 +464,9 @@ Averaging over many Views is a form of **multi-view pooling**: it reduces the in
 
 **Input.** The View plans of the Instances remaining after Embedding, original photos, cameras.
 
-[![Captioning, part a: visual prompting of the top 3 views](../assets/diagrams/3-2a-captioning.png)](../assets/diagrams/3-2a-captioning.html)
+> Diagram: [Captioning, part a — visual prompting of top views](../assets/diagrams/18-visual-prompting-captioning.drawio)
 
-[![Captioning, part b: schema-forced generation, parsing and per-Aspect embedding](../assets/diagrams/3-2b-captioning.png)](../assets/diagrams/3-2b-captioning.html)
+> Diagram: [Captioning, part b — XGrammar constrained decoding and per-Aspect embedding](../assets/diagrams/19-xgrammar-constrained-decoding.drawio)
 
 **Step 1 — Visual prompting** (`boxed_crop`, in `caption_instances`). The VLM needs to know **exactly which object** is being asked about, while still seeing enough context to name it correctly. Each Instance uses the first 3 Views of its plan (by visibility rank), and three techniques are combined:
 
@@ -566,7 +566,7 @@ The Query Engine lives in `grounding/query/` and uses the resident models: Qwen3
 
 ### 6.1 Answering a Query (`answer_query`)
 
-[![answer_query: spatial path or fallback to a plain query](../assets/diagrams/4-1-answer-query.png)](../assets/diagrams/4-1-answer-query.html)
+> Diagram: [Query flow (`answer_query`) — spatial path and fallback](../assets/diagrams/04-luong-truy-van.drawio)
 
 **Input.** The Query sentence, the Instances of the Scene, the viewer camera `viewer` (optional), the list of capture cameras `viewers` (read from `cameras.npz` with `load_viewers`), and a function that reads the crops.
 
@@ -673,7 +673,7 @@ The gate applies to both the target and the Anchors. No candidate passing the ga
 
 **Input.** A phrase $p$, the set of queried Aspects $A_p\subseteq\mathcal{A}$, the Instances $i=1..n$ of the Scene, the factors $w_i$ of the Instances that pass the gate (equal to $\lambda_i$ times the attribute factor of section 6.5), and the cut ratio (0.5 or no cut).
 
-[![run_query: two channels, per-Scene z-score, fusion, label gate and relative score](../assets/diagrams/4-2-hybrid-ranking.png)](../assets/diagrams/4-2-hybrid-ranking.html)
+> Diagram: [Hybrid ranking (`run_query`) — z-score fusion, label gate and relative score](../assets/diagrams/20-hybrid-ranking-label-gate.drawio)
 
 **(1) Image channel score.** Short text is wrapped in a template matching how SigLIP2 was trained (`siglip_query_text`):
 
@@ -845,7 +845,7 @@ $$
 
 #### 6.6.3 Algorithm and constraint solver
 
-[![run_spatial_query: asymmetric candidate sets, exhaustive solve and fallback](../assets/diagrams/4-3-spatial-solver.png)](../assets/diagrams/4-3-spatial-solver.html)
+> Diagram: [Spatial solver (`run_spatial_query`) — candidate sets, exhaustive solve and fallback](../assets/diagrams/21-spatial-solver-fallback.drawio)
 
 **Steps:**
 

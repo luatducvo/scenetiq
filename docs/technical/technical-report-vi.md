@@ -129,9 +129,9 @@ flowchart LR
 
 ### 2.2 Vòng đời một Scene (từ upload đến truy vấn)
 
-[![Scene lifecycle, part a: upload photos and build the Reconstruction (steps 1–15)](../assets/diagrams/1-1a-scene-lifecycle.png)](../assets/diagrams/1-1a-scene-lifecycle.html)
+> Sơ đồ: [Vòng đời Scene, phần a — tải ảnh và xây dựng Reconstruction](../assets/diagrams/06-sequence-tao-canh.drawio)
 
-[![Scene lifecycle, part b: load the Reconstruction and answer a Query (steps 16–21)](../assets/diagrams/1-1b-scene-lifecycle.png)](../assets/diagrams/1-1b-scene-lifecycle.html)
+> Sơ đồ: [Vòng đời Scene, phần b — nạp Reconstruction và trả lời Query](../assets/diagrams/07-sequence-truy-van.drawio)
 
 Phần a: trình duyệt resize ảnh, mở một Capture, upload từng View, tạo Scene; JobRunner chạy pipeline và lưu Reconstruction. Phần b: viewer tải đám mây điểm, instance id và danh sách Instance; mỗi Query được gửi kèm camera đang xem và kết quả được tô lên mô hình.
 
@@ -176,7 +176,7 @@ Luồng contract: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `Mo
 
 ### 2.5 Bảy Stage của ModelPipeline
 
-[![The 7 stages of ModelPipeline.run in three groups, with the data passed between stages](../assets/diagrams/1-2-pipeline-stages.png)](../assets/diagrams/1-2-pipeline-stages.html)
+> Sơ đồ: [Pipeline 3 tầng và luồng dữ liệu giữa các giai đoạn](../assets/diagrams/01-pipeline-3-tang.drawio)
 
 ```
 RECONSTRUCTING → FUSING → ALIGNING → MASKING → MERGING → EMBEDDING → CAPTIONING
@@ -211,7 +211,7 @@ Hai loại model:
 
 ## 3. Reconstruction Layer
 
-[![Reconstruction Layer: photos in; coloured 3D point cloud, cameras and up direction out](../assets/diagrams/1-3a-reconstruction-layer.png)](../assets/diagrams/1-3a-reconstruction-layer.html)
+> Sơ đồ: [Tầng Tái tạo — tái tạo và hợp nhất đám mây điểm 3D](../assets/diagrams/14-reconstructing-fusing.drawio)
 
 `ReconstructionLayer.run(views, reporter)` (`reconstruction/layer.py`) chạy ba Stage và trả về `SceneGeometry`. Tầng nhận ảnh chưa hiệu chỉnh và trả về đám mây điểm có màu, camera của mọi View (đã căn trọng lực) và depth đã lọc của từng View, là dữ liệu mà hai tầng sau dùng để chiếu điểm vào ảnh.
 
@@ -284,7 +284,7 @@ Hai loại model:
 
 ## 4. Perception Layer
 
-[![Perception Layer: point cloud, photos and cameras in; objects and their confidence out](../assets/diagrams/1-3b-perception-layer.png)](../assets/diagrams/1-3b-perception-layer.html)
+> Sơ đồ: [Tầng Nhận thức — phân đoạn 2D và gom cụm thực thể 3D](../assets/diagrams/12-tang-perception.drawio)
 
 `PerceptionLayer.run(scene, image_paths, reporter)` (`perception/layer.py`) chạy hai Stage và trả về `InstanceMap`. Tầng nhận đám mây điểm, camera và depth của `SceneGeometry` cùng ảnh gốc, và gán mỗi điểm cho một Instance (hoặc $-1$).
 
@@ -350,7 +350,7 @@ với $\mathcal{K}_i$ là các View thoả điều kiện; View không có mask 
 
 ## 5. Grounding Layer
 
-[![Grounding Layer: objects, photos and cameras in; searchable object descriptions out, then a Query in and ranked objects out](../assets/diagrams/1-3c-grounding-layer.png)](../assets/diagrams/1-3c-grounding-layer.html)
+> Sơ đồ: [Tổng quan kiến trúc 3 tầng (Tái tạo, Nhận thức, Định vị)](../assets/diagrams/13-mo-ta-3-tang-kien-truc.drawio)
 
 `GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`grounding/layer.py`) chạy hai Stage và trả về `GroundedScene(instance_ids, instances, crops)`. Tầng mô tả mỗi Instance theo hai kênh độc lập để Query tìm được: một vector ảnh trong không gian SigLIP2 và một Caption có cấu trúc được nhúng theo Aspect. Tầng dùng `SceneGeometry.point_spacing` cho bán kính splat, nên chạy được trên cả đám mây điểm từ depth lẫn mesh ground truth.
 
@@ -366,9 +366,9 @@ với $\mathcal{K}_i$ là các View thoả điều kiện; View không có mask 
 
 **Đầu vào.** Điểm, instance id, `ViewData`, ảnh gốc, `point_spacing`.
 
-[![Instance embedding, part a: visibility test and view selection](../assets/diagrams/2-2a-view-selection.png)](../assets/diagrams/2-2a-view-selection.html)
+> Sơ đồ: [Nhúng thực thể, phần a — kiểm tra hiển thị Z-test và lập lịch góc nhìn](../assets/diagrams/16-view-planning-ztest.drawio)
 
-[![Instance embedding, part b: splat mask, three crops, SigLIP2 and weighted fusion](../assets/diagrams/2-2b-crop-fusion.png)](../assets/diagrams/2-2b-crop-fusion.html)
+> Sơ đồ: [Nhúng thực thể, phần b — chiếu splat, cắt ảnh, SigLIP 2 và hợp nhất có trọng số](../assets/diagrams/17-splat-siglip2-embedding.drawio)
 
 **Bước 1 — Chiếu điểm và kiểm tra hiển thị** (`visible_pixels` / `project_visible`). Đổi điểm của Instance sang hệ camera của View $k$ (world→camera $=T_k^{-1}$):
 
@@ -464,9 +464,9 @@ Trung bình trên nhiều View là một dạng **multi-view pooling**: giảm �
 
 **Đầu vào.** Kế hoạch View của các Instance còn lại sau Embedding, ảnh gốc, camera.
 
-[![Captioning, part a: visual prompting of the top 3 views](../assets/diagrams/3-2a-captioning.png)](../assets/diagrams/3-2a-captioning.html)
+> Sơ đồ: [Tạo mô tả, phần a — gợi ý trực quan trên các góc nhìn tốt nhất](../assets/diagrams/18-visual-prompting-captioning.drawio)
 
-[![Captioning, part b: schema-forced generation, parsing and per-Aspect embedding](../assets/diagrams/3-2b-captioning.png)](../assets/diagrams/3-2b-captioning.html)
+> Sơ đồ: [Tạo mô tả, phần b — giải mã ràng buộc XGrammar và nhúng theo khía cạnh](../assets/diagrams/19-xgrammar-constrained-decoding.drawio)
 
 **Bước 1 — Visual prompting** (`boxed_crop`, trong `caption_instances`). VLM cần biết **chính xác vật nào** đang được hỏi, trong khi vẫn thấy đủ ngữ cảnh để gọi đúng tên. Mỗi Instance dùng 3 View đầu tiên của kế hoạch (theo thứ hạng độ hiển thị), và ba kỹ thuật được kết hợp:
 
@@ -566,7 +566,7 @@ Query Engine nằm ở `grounding/query/` và dùng các model thường trú: Q
 
 ### 6.1 Luồng trả lời một Query (`answer_query`)
 
-[![answer_query: spatial path or fallback to a plain query](../assets/diagrams/4-1-answer-query.png)](../assets/diagrams/4-1-answer-query.html)
+> Sơ đồ: [Luồng xử lý truy vấn (`answer_query`) — nhánh không gian và dự phòng](../assets/diagrams/04-luong-truy-van.drawio)
 
 **Đầu vào.** Câu Query, các Instance của Scene, camera người xem `viewer` (tuỳ chọn), danh sách camera chụp `viewers` (đọc từ `cameras.npz` bằng `load_viewers`), hàm đọc ảnh crop.
 
@@ -673,7 +673,7 @@ Cổng áp dụng cho target lẫn Anchor. Không có ứng viên nào qua cổn
 
 **Đầu vào.** Phrase $p$, tập Aspect được hỏi $A_p\subseteq\mathcal{A}$, các Instance $i=1..n$ của Scene, hệ số $w_i$ của các Instance qua cổng (bằng $\lambda_i$ nhân hệ số thuộc tính ở mục 6.5), và tỉ lệ cắt (0,5 hoặc không cắt).
 
-[![run_query: two channels, per-Scene z-score, fusion, label gate and relative score](../assets/diagrams/4-2-hybrid-ranking.png)](../assets/diagrams/4-2-hybrid-ranking.html)
+> Sơ đồ: [Xếp hạng lai (`run_query`) — chuẩn hóa z-score, cổng nhãn và điểm tương đối](../assets/diagrams/20-hybrid-ranking-label-gate.drawio)
 
 **(1) Điểm kênh ảnh.** Văn bản ngắn được bọc template giống cách SigLIP2 được huấn luyện (`siglip_query_text`):
 
@@ -845,7 +845,7 @@ $$
 
 #### 6.6.3 Thuật toán và bộ giải ràng buộc
 
-[![run_spatial_query: asymmetric candidate sets, exhaustive solve and fallback](../assets/diagrams/4-3-spatial-solver.png)](../assets/diagrams/4-3-spatial-solver.html)
+> Sơ đồ: [Bộ giải không gian (`run_spatial_query`) — tập ứng viên, duyệt tổ hợp và dự phòng](../assets/diagrams/21-spatial-solver-fallback.drawio)
 
 **Các bước:**
 
