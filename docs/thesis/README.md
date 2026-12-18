@@ -22,9 +22,9 @@ Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được qu�
 | 10 | [10 Technical Report.docx](<scrum/10 Technical Report.docx>) | Word |
 | 11 | [11 Reflection Report.docx](<scrum/11 Reflection Report.docx>) | Word |
 
-## 2. Tài liệu bảo vệ (`defense/`)
+## 2. Tài liệu bảo vệ (`defense-thesis/`)
 
-- [scenetiq-defense.pptx](defense/scenetiq-defense.pptx) — Slide bảo vệ khoá luận
+- [scenetiq-defense-thesis.pptx](defense/scenetiq-defense-thesis.pptx) — Slide bảo vệ khoá luận
 - `demo.mp4` — Video demo
 
 ## 3. Tóm tắt khoá luận (`summary/`)
