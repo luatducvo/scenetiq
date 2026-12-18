@@ -27,7 +27,11 @@ Toàn bộ tài liệu nộp trường và bảo vệ khoá luận được qu�
 - [scenetiq-defense.pptx](defense/scenetiq-defense.pptx) — Slide bảo vệ khoá luận
 - `demo.mp4` — Video demo
 
-## 3. Biểu mẫu gốc (`templates/`)
+## 3. Tóm tắt khoá luận (`summary/`)
+
+- [Thesis Summary.docx](<summary/Thesis Summary.docx>) — Tài liệu tóm tắt khoá luận: trang bìa, mục lục, lời cảm ơn, mở đầu, ba chương (cơ sở lý thuyết; phân tích và thiết kế; triển khai và thực nghiệm), kết luận và tài liệu tham khảo
+
+## 4. Biểu mẫu gốc (`templates/`)
 
 > Không chỉnh sửa trực tiếp các file mẫu gốc; tạo bản sao khi cần dùng.
 
