@@ -24,10 +24,10 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 ## Before working in an area, read its file
 
 - [Overview](docs/agents/overview.md): read first in every task: request flow, package map, the three layers and their contracts, the Scene directory, rules shared by all layers.
-- [Reconstruction](docs/agents/reconstruction.md): `scenetiq.reconstruction`: DA3, depth point cloud, gravity alignment, `SceneGeometry`.
-- [Perception](docs/agents/perception.md): `scenetiq.perception`: SAM2 masks, MaskClustering, Instance confidence.
-- [Grounding](docs/agents/grounding.md): `scenetiq.grounding`: Instance embeddings and Captioning.
-- [Queries](docs/agents/queries.md): `scenetiq.grounding.query`: ranking, the Query parser, Relations, stored embeddings.
+- [Reconstruction](docs/agents/reconstruction.md): `scenetiq.application.reconstruction`: DA3, depth point cloud, gravity alignment, `SceneGeometry`.
+- [Perception](docs/agents/perception.md): `scenetiq.application.perception`: SAM2 masks, MaskClustering, Instance confidence.
+- [Grounding](docs/agents/grounding.md): `scenetiq.application.grounding`: Instance embeddings and Captioning.
+- [Queries](docs/agents/queries.md): `scenetiq.application.grounding.query`: ranking, the Query parser, Relations, stored embeddings.
 - [Models](docs/agents/models.md): GPU memory, resident models and their locks, schema-forced generation.
 - [API](docs/agents/api.md): routes or their request and response models.
 - [Frontend](docs/agents/frontend.md): `frontend/` tooling and dependencies.

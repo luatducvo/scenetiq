@@ -124,8 +124,8 @@ flowchart LR
 - **Backend:** Python 3.13, FastAPI, chạy trên máy có GPU (một Jupyter GPU runtime, khởi động bằng `notebooks/gpu_server.ipynb`). Mọi route yêu cầu token (`SCENETIQ_TOKEN`).
 - **Frontend:** React 19 + TypeScript + Vite + Three.js (react-three-fiber), chạy trên trình duyệt.
 - **Kết nối:** frontend gọi backend qua Cloudflare named tunnel, nên hostname giữ nguyên khi runtime khởi động lại. Cloudflare từ chối request body lớn, vì vậy một Capture được upload mỗi request một ảnh.
-- **JobRunner** (`jobs.py`): mỗi lúc chỉ một job; job chạy `ModelPipeline.run` ở thread nền, ghi Stage và ghi chú vào SQLite, hỗ trợ huỷ (mục 7.2).
-- **Lưu trữ** (`storage/`): SQLite cho Scene, job và sự kiện; mỗi Scene một thư mục artifact (mục 7.3).
+- **JobRunner** (`application/jobs/job_runner.py`): mỗi lúc chỉ một job; job chạy `ModelPipeline.run` ở thread nền, ghi Stage và ghi chú vào SQLite, hỗ trợ huỷ (mục 7.2).
+- **Lưu trữ** (`infrastructure/storage/`): SQLite cho Scene, job và sự kiện; mỗi Scene một thư mục artifact (mục 7.3).
 
 ### 2.2 Vòng đời một Scene (từ upload đến truy vấn)
 
@@ -139,31 +139,32 @@ Phần a: trình duyệt resize ảnh, mở một Capture, upload từng View, t
 
 | Thư mục / tệp | Vai trò |
 |---|---|
-| `domain/` | Mô hình miền thuần (Scene, Capture, View, Camera, Instance, Caption, Aspect, Stage, ParsedQuery, Relation, Viewer…), không phụ thuộc framework |
-| `reconstruction/` | **Reconstruction Layer:** DA3 (`reconstructing.py`), đám mây điểm từ depth (`point_cloud.py`), căn trọng lực (`alignment.py`) → `SceneGeometry` |
-| `perception/` | **Perception Layer:** mask SAM2 (`masking.py`), MaskClustering (`mask_clustering.py`), độ tin cậy Instance (`confidence.py`) → `InstanceMap` |
-| `grounding/` | **Grounding Layer:** embedding (`embedding.py`), Caption (`captioning.py`), ảnh crop đánh dấu (`crops.py`) → `GroundedScene`; `grounding/query/` là Query Engine (parser, labels, ranking, attributes, spatial, rerank, answer) |
-| `pipeline.py` | `ModelPipeline`: chỉ nối ba tầng và dựng `Reconstruction` để lưu |
-| `models/` | Wrapper các model thường trú (SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel` và giải phóng bộ nhớ GPU |
-| `evaluation/` | Chỉ số đánh giá và đầu vào ground truth cho từng tầng (numpy/scipy thuần) |
-| `storage/` | SQLite (Scene, job, sự kiện) + định dạng artifact trên đĩa |
+| `domain/` | Mô hình miền thuần (Scene, Capture, View, Camera, Instance, Caption, Aspect, Stage, ParsedQuery, Relation, Viewer…), không phụ thuộc framework nào |
+| `application/reconstruction/` | **Reconstruction Layer:** đám mây điểm từ depth (`point_cloud_fusion.py`), căn trọng lực (`gravity_alignment.py`) → `SceneGeometry` |
+| `application/perception/` | **Perception Layer:** MaskClustering (`mask_clustering.py`), độ tin cậy Instance (`instance_confidence.py`) → `InstanceMap` |
+| `application/grounding/` | **Grounding Layer:** chọn View (`view_planning.py`), embedding (`instance_embedding.py`), Caption (`captioning.py`), ảnh crop đánh dấu (`instance_crops.py`) → `GroundedScene`; `application/grounding/query/` là Query Engine (parser, cổng nhãn, xếp hạng, thuộc tính, Relation, reranker, `QueryAnswerer`) |
+| `application/jobs/` | `ModelPipeline` nối ba tầng và dựng `Reconstruction` để lưu; `JobRunner` chạy nó ở thread nền, báo tiến độ, huỷ |
+| `application/use_cases/` | Mỗi hành động của API một lớp: tải Capture, tạo hoặc xoá Scene, huỷ job, trả lời Query |
+| `infrastructure/models/` | Wrapper các model (DA3, GeoCalib, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) và Open3D, `ResidentModel` và giải phóng bộ nhớ GPU |
+| `infrastructure/storage/` | SQLite (Scene, job, sự kiện) + định dạng artifact trên đĩa |
 | `api/` | Route FastAPI + schema Pydantic |
-| `jobs.py` | JobRunner: chạy pipeline ở thread nền, báo tiến độ, huỷ |
-| `main.py` | `build_models`: nơi duy nhất tạo model thật; `create_app` |
+| `evaluation/` | Chỉ số đánh giá và đầu vào ground truth cho từng tầng (numpy/scipy thuần) |
+| `bootstrap.py` | `build_models`: nơi duy nhất tạo model thật; nối các kho lưu trữ và use case |
+| `main.py` | `create_app`, `build_app` |
 
 ### 2.4 Ba tầng và các contract giữa chúng
 
 | Tầng | Package | Nhận | Trả về (contract) | Stage |
 |---|---|---|---|---|
-| Reconstruction | `scenetiq.reconstruction` | Các View (ảnh) | `SceneGeometry`: điểm, màu, tam giác, `ViewData` (ảnh, depth, camera), khoảng cách điểm, cờ trọng lực | Reconstructing, Fusing, Aligning |
-| Perception | `scenetiq.perception` | `SceneGeometry` + đường dẫn ảnh gốc | `InstanceMap`: Instance id cho mỗi điểm, độ tin cậy cho mỗi Instance | Masking, Merging |
-| Grounding | `scenetiq.grounding` | `SceneGeometry` + `InstanceMap` + ảnh gốc | `GroundedScene`: instance id đã lọc, các Instance đã mô tả, ảnh crop đánh dấu; `grounding.query` trả lời Query trên chúng | Embedding, Captioning |
+| Reconstruction | `scenetiq.application.reconstruction` | Các View (ảnh) | `SceneGeometry`: điểm, màu, tam giác, `ViewData` (ảnh, depth, camera), khoảng cách điểm, cờ trọng lực | Reconstructing, Fusing, Aligning |
+| Perception | `scenetiq.application.perception` | `SceneGeometry` + đường dẫn ảnh gốc | `InstanceMap`: Instance id cho mỗi điểm, độ tin cậy cho mỗi Instance | Masking, Merging |
+| Grounding | `scenetiq.application.grounding` | `SceneGeometry` + `InstanceMap` + ảnh gốc | `GroundedScene`: instance id đã lọc, các Instance đã mô tả, ảnh crop đánh dấu; `grounding.query` trả lời Query trên chúng | Embedding, Captioning |
 
 Contract nội bộ của Reconstruction: `ViewData` (ảnh đã xử lý, depth đã lọc, camera) là đầu ra của Reconstructing; `FusedGeometry` (đỉnh, màu, tam giác) là đầu ra của Fusing và đầu vào của Aligning.
 
 Luồng contract: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `ModelPipeline.run(capture, reporter)` gọi lần lượt ba tầng rồi dựng `Reconstruction` (điểm, màu, instance id, camera, Instance, crop) để lưu; nó không chứa logic của Stage nào.
 
-**Nguyên tắc phụ thuộc.** Mỗi tầng chỉ import từ các tầng đứng trước nó, `scenetiq.domain` và `scenetiq.models`, không bao giờ từ tầng sau. Một hàm hai tầng cùng cần nằm ở tầng sớm hơn (ví dụ `project_visible` ở `reconstruction.cameras`). Nhờ vậy khi đánh giá, đầu vào của một tầng có thể thay bằng ground truth (mục 9), và sai số của tầng trước không lẫn vào điểm của tầng sau.
+**Nguyên tắc phụ thuộc.** `domain` không import gì khác trong dự án, `application` chỉ import `domain`, còn `infrastructure` (model, lưu trữ) hiện thực các Protocol mà `application` khai báo; các quy tắc import được kiểm thử trong `tests/architecture/`. Mỗi tầng chỉ import từ `scenetiq.domain`, các lỗi dùng chung và chính nó, không bao giờ từ tầng khác. Một hàm hai tầng cùng cần nằm ở `domain` (ví dụ `project_visible` ở `domain.camera`). Nhờ vậy khi đánh giá, đầu vào của một tầng có thể thay bằng ground truth (mục 9), và sai số của tầng trước không lẫn vào điểm của tầng sau.
 
 **Các Protocol.** Hai tầng đầu là Protocol (giao diện kiểu cấu trúc) để có thể thay thế:
 
@@ -172,7 +173,7 @@ Luồng contract: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `Mo
 | `ReconstructionMethod.run(views, reporter) -> SceneGeometry` | `ReconstructionLayer` (DA3, depth point cloud 1,5 cm, căn trọng lực); `TruthReconstruction` (đánh giá: mesh ScanNet++) |
 | `PerceptionMethod.run(scene, image_paths, reporter) -> InstanceMap` | `PerceptionLayer` (SAM2, `cluster_masks`); `TruthPerception` (đánh giá: Instance ScanNet++) |
 
-`GroundingLayer` là một lớp cụ thể duy nhất, không thay thế: đây là đóng góp chính và là tầng mà phần đánh giá tập trung. Bên trong mỗi tầng, model được truy cập qua Protocol do nơi dùng khai báo: `Reconstructor`, `UpEstimator`, `Masker`, `ImageEncoder`, `Captioner`, `DocumentEncoder`, `TextEncoder`, `QueryEncoder`, `QueryParser`, `LabelMatcher`, `Reranker`, `SchemaGenerator`. Chỉ `main.build_models` tạo model thật, nên toàn bộ logic thuật toán được unit test bằng fake mà không cần GPU.
+`GroundingLayer` là một lớp cụ thể duy nhất, không thay thế: đây là đóng góp chính và là tầng mà phần đánh giá tập trung. Bên trong mỗi tầng, model được truy cập qua Protocol do nơi dùng khai báo: `Reconstructor`, `UpEstimator`, `Masker`, `ImageEncoder`, `Captioner`, `DocumentEncoder`, `ImageTextEncoder`, `CaptionQueryEncoder`, `QueryParser`, `LabelMatcher`, `Reranker`, `SchemaGenerator`. Chỉ `bootstrap.build_models` tạo model thật, nên toàn bộ logic thuật toán được unit test bằng fake mà không cần GPU.
 
 ### 2.5 Bảy Stage của ModelPipeline
 
@@ -201,11 +202,11 @@ RECONSTRUCTING → FUSING → ALIGNING → MASKING → MERGING → EMBEDDING →
 Hai loại model:
 
 - **Model tạm** (DA3, GeoCalib, SAM2): được nạp khi Stage của chúng bắt đầu và được giải phóng trong khối `finally` (kể cả khi lỗi) bằng `free_gpu_memory` (`gc.collect` + `torch.cuda.empty_cache`). Đầu ra của mỗi Stage chỉ chứa dữ liệu CPU.
-- **Model thường trú** (SigLIP2, Qwen3-Embedding, Qwen3-VL; khoảng 20,9 GB khi đã nạp): được tạo một lần trong `main.build_models`, dùng chung giữa Pipeline và API Query; trọng số được nạp ở lần dùng đầu tiên.
+- **Model thường trú** (SigLIP2, Qwen3-Embedding, Qwen3-VL; khoảng 20,9 GB khi đã nạp): được tạo một lần trong `bootstrap.build_models`, dùng chung giữa Pipeline và API Query; trọng số được nạp ở lần dùng đầu tiên.
 
 **Lock.** Mỗi model thường trú nằm sau một `ResidentModel` có `threading.Lock`. Mọi lần dùng đi qua `ResidentModel.use()`, giữ lock trong suốt một lần gọi (một lần encode hay một lần generate), vì Query (thread của API) và job (thread nền) có thể gọi cùng một model. Lock không re-entrant.
 
-**Parking.** `ModelPipeline.resident_parked()` (`all_parked`) chuyển các model thường trú đã nạp sang CPU trong suốt Reconstruction và Perception rồi đưa về GPU sau đó, kể cả khi lỗi. Lý do: DA3 xử lý mọi View trong một lượt; với 80 View và các model thường trú vẫn trên GPU, đỉnh bộ nhớ lên tới 37,3 GB, quá sát mức 40 GB của GPU A100 để DA3 chạy ổn định. Parking giữ lock của từng model, nên một Query đến trong lúc đó sẽ chờ đến khi Perception xong.
+**Parking.** `ResidentModelPool.parked()` chuyển các model thường trú đã nạp sang CPU trong suốt Reconstruction và Perception rồi đưa về GPU sau đó, kể cả khi lỗi. Lý do: DA3 xử lý mọi View trong một lượt; với 80 View và các model thường trú vẫn trên GPU, đỉnh bộ nhớ lên tới 37,3 GB, quá sát mức 40 GB của GPU A100 để DA3 chạy ổn định. Parking giữ lock của từng model, nên một Query đến trong lúc đó sẽ chờ đến khi Perception xong.
 
 ---
 
@@ -213,7 +214,7 @@ Hai loại model:
 
 > Sơ đồ: [Tầng Tái tạo — tái tạo và hợp nhất đám mây điểm 3D](../assets/diagrams/14-reconstructing-fusing.drawio)
 
-`ReconstructionLayer.run(views, reporter)` (`reconstruction/layer.py`) chạy ba Stage và trả về `SceneGeometry`. Tầng nhận ảnh chưa hiệu chỉnh và trả về đám mây điểm có màu, camera của mọi View (đã căn trọng lực) và depth đã lọc của từng View, là dữ liệu mà hai tầng sau dùng để chiếu điểm vào ảnh.
+`ReconstructionLayer.run(views, reporter)` (`application/reconstruction/reconstruction_layer.py`) chạy ba Stage và trả về `SceneGeometry`. Tầng nhận ảnh chưa hiệu chỉnh và trả về đám mây điểm có màu, camera của mọi View (đã căn trọng lực) và depth đã lọc của từng View, là dữ liệu mà hai tầng sau dùng để chiếu điểm vào ảnh.
 
 ### 3.1 Reconstructing — DA3 *(A)*
 
@@ -221,7 +222,7 @@ Hai loại model:
 
 **Đầu vào.** Danh sách `View` (đường dẫn ảnh đã upload).
 
-**Các bước (`DA3Reconstructor.reconstruct`, `reconstruction/reconstructing.py`):**
+**Các bước (`DA3Reconstructor.reconstruct`, `infrastructure/models/da3_reconstructor.py`):**
 
 1. **Suy luận một lượt.** DA3 nhận toàn bộ ảnh trong **một lần chạy** với `process_res=504` (cạnh dài tối đa 504 px, `process_res_method="upper_bound_resize"`), `ref_view_strategy="saddle_balanced"`, `use_ray_pose=False`. Kết quả: depth metric $D_k$, confidence $C_k$, ảnh đã xử lý, extrinsics (world→camera) và intrinsics $K_k$ cho mỗi View.
 2. **Giải phóng model.** Model DA3 được bỏ và `free_gpu_memory` được gọi trong `finally`, trước mọi xử lý tiếp theo.
@@ -241,7 +242,7 @@ Hai loại model:
 
 **Đầu vào.** `ViewData` và kích thước voxel `VOXEL_SIZE = 0.015` (1,5 cm).
 
-**Các bước (`depth_point_cloud`, `reconstruction/point_cloud.py`):**
+**Các bước (`depth_point_cloud`, `application/reconstruction/point_cloud_fusion.py`):**
 
 1. **Chiếu ngược** mỗi pixel $(u,v)$ có depth hợp lệ $Z=D_k(v,u)$ (`_view_pixels`):
    $$X=\frac{(u-c_x)\,Z}{f_x},\qquad Y=\frac{(v-c_y)\,Z}{f_y},\qquad \mathbf{p}^{\text{world}}=R_{c2w}\,[X,Y,Z]^{\top}+\mathbf{t}_{c2w}$$
@@ -261,13 +262,13 @@ Hai loại model:
 
 **Đầu vào.** `FusedGeometry`, `ViewData` và một `UpEstimator` (`GeoCalibUpEstimator`).
 
-**Các bước (`align_scene` → `gravity_align`, `reconstruction/alignment.py`):**
+**Các bước (`align_scene` → `gravity_align`, `application/reconstruction/gravity_alignment.py`):**
 
 1. **Chọn View** (`evenly_spaced_views`): tối đa 12 View cách đều nhau trong Capture.
 2. **Ước lượng "lên" từng ảnh:** GeoCalib nhận ảnh và **prior tiêu cự** lấy từ intrinsics của DA3, $f=(f_x+f_y)/2$, trả vector trọng lực `gravity.vec3d` trong hệ camera (vector này hướng lên). Model GeoCalib được giải phóng trong `finally`.
 3. **Đưa về hệ thế giới:** $\mathbf{g}_i = R_{c2w,i}\,\mathbf{g}^{\text{cam}}_i$.
 4. **Tìm đồng thuận** (`find_up_consensus`): chuẩn hoá các vector; với mỗi vector đếm số vector lệch không quá 10° ($\hat{\mathbf{g}}_i\cdot\hat{\mathbf{g}}_k\ge\cos 10^\circ$); vector có nhiều "hàng xóm" nhất là tâm. Nếu tỉ lệ đồng thuận $\le 50\%$ thì **không xoay**, đặt `gravity_aligned=False` và ghi chú cho người dùng rằng above, below, on, under, tallest và lowest có thể sai. Ngược lại, hướng đồng thuận $\mathbf{g}^*$ là trung bình chuẩn hoá của các vector trong cụm.
-5. **Tìm mặt phẳng** (`find_planes`): lấy mẫu tối đa 200 000 điểm (seed cố định); chạy RANSAC của Open3D (`segment_plane`, ngưỡng 3 cm, 3 điểm mỗi mẫu, 1000 vòng) tối đa 5 lần, mỗi lần bóc ra một mặt phẳng và loại các inlier của nó; dừng sớm khi số điểm còn lại ít hơn 5% tổng.
+5. **Tìm mặt phẳng** (`Open3DPlaneFinder.find`): lấy mẫu tối đa 200 000 điểm (seed cố định); chạy RANSAC của Open3D (`segment_plane`, ngưỡng 3 cm, 3 điểm mỗi mẫu, 1000 vòng) tối đa 5 lần, mỗi lần bóc ra một mặt phẳng và loại các inlier của nó; dừng sớm khi số điểm còn lại ít hơn 5% tổng.
 6. **Chọn mặt phẳng** (`select_plane`): trong các mặt chứa $\ge 5\%$ số điểm và có pháp tuyến lệch $\le 10^\circ$ so với $\mathbf{g}^*$ (theo $|\cos|$), chọn mặt **lớn nhất** (thường là sàn) và lật pháp tuyến cùng chiều với $\mathbf{g}^*$. Hướng lên cuối cùng là pháp tuyến này; nếu không có mặt nào thoả thì dùng $\mathbf{g}^*$.
 7. **Phép xoay** (`rotation_between`): ma trận xoay đưa hướng lên $\mathbf{a}$ về $\mathbf{b}=\mathbf{u}$ theo công thức Rodrigues
    $$R = I + [\mathbf{v}]_\times + \frac{[\mathbf{v}]_\times^2}{1+\cos\theta},\qquad \mathbf{v}=\hat{\mathbf{a}}\times\hat{\mathbf{b}},\ \cos\theta=\hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$$
@@ -286,7 +287,7 @@ Hai loại model:
 
 > Sơ đồ: [Tầng Nhận thức — phân đoạn 2D và gom cụm thực thể 3D](../assets/diagrams/12-tang-perception.drawio)
 
-`PerceptionLayer.run(scene, image_paths, reporter)` (`perception/layer.py`) chạy hai Stage và trả về `InstanceMap`. Tầng nhận đám mây điểm, camera và depth của `SceneGeometry` cùng ảnh gốc, và gán mỗi điểm cho một Instance (hoặc $-1$).
+`PerceptionLayer.run(scene, image_paths, reporter)` (`application/perception/perception_layer.py`) chạy hai Stage và trả về `InstanceMap`. Tầng nhận đám mây điểm, camera và depth của `SceneGeometry` cùng ảnh gốc, và gán mỗi điểm cho một Instance (hoặc $-1$).
 
 ### 4.1 Masking — SAM2 *(A)* + chọn mask *(C)*
 
@@ -294,7 +295,7 @@ Hai loại model:
 
 **Đầu vào.** Ảnh gốc độ phân giải đầy đủ và `ViewData` (để biết độ phân giải depth).
 
-**Các bước (`SAM2Masker.masks_for`, `perception/masking.py`):**
+**Các bước (`SAM2Masker.masks_for`, `infrastructure/models/sam2_masker.py`):**
 
 1. **Chuẩn bị ảnh:** mở **ảnh gốc** và thu về cạnh dài tối đa 1024 px (`mask_input_size`), không dùng ảnh 504 px của DA3, để giữ các vật nhỏ.
 2. **SAM2 Automatic Mask Generator** (`sam2.1-hiera-large`): lưới 48×48 điểm prompt, `pred_iou_thresh=0.8`, `stability_score_thresh=0.9`, chạy dưới `torch.autocast(bfloat16)`. Mỗi ảnh gọi một checkpoint để hỗ trợ huỷ.
@@ -302,7 +303,7 @@ Hai loại model:
 4. **Chọn mask** (`select_masks`): bỏ mask có diện tích nhỏ hơn 0,1% ảnh, sắp theo predicted IoU giảm dần (sắp ổn định), giữ tối đa **255 mask mỗi ảnh** (`MAX_MASKS_PER_VIEW`).
 5. Model SAM2 được giải phóng trong `finally`.
 
-**Tuỳ chọn số View được mask.** `PerceptionLayer(mask_views=n)` chỉ mask $n$ View, chọn tham lam bằng `view_choice.covering_views`: lấy mẫu 50 000 điểm, mỗi bước chọn View thấy nhiều điểm nhất trong số các điểm chưa được hai View đã chọn nhìn thấy; các View còn lại không có mask. Cấu hình mặc định mask mọi View.
+**Tuỳ chọn số View được mask.** `PerceptionLayer(mask_views=n)` chỉ mask $n$ View, chọn tham lam bằng `view_selection.covering_views`: lấy mẫu 50 000 điểm, mỗi bước chọn View thấy nhiều điểm nhất trong số các điểm chưa được hai View đã chọn nhìn thấy; các View còn lại không có mask. Cấu hình mặc định mask mọi View.
 
 **Đầu ra.** Danh sách `ViewMasks(masks, scores)`, mỗi View một tập mask nhị phân (uint8, độ phân giải depth) và predicted IoU tương ứng.
 
@@ -314,9 +315,9 @@ Hai loại model:
 
 **Đầu vào.** Điểm, `ViewData` (camera + depth), `ViewMasks` của mọi View và `ClusterSettings`.
 
-**Phép chiếu dùng chung** (`project_visible`, `reconstruction/cameras.py`): điểm được đổi sang hệ camera, chiếu bằng intrinsics, làm tròn về pixel; điểm **nhìn thấy** khi nằm trước camera ($Z>10^{-6}$), trong ảnh, depth tại pixel $>0$ và $|Z-D_k(v,u)|\le 0{,}05\,D_k(v,u)$ (sai số tương đối 5%). Công thức đầy đủ ở mục 5.1, bước 1.
+**Phép chiếu dùng chung** (`project_visible`, `domain/camera.py`): điểm được đổi sang hệ camera, chiếu bằng intrinsics, làm tròn về pixel; điểm **nhìn thấy** khi nằm trước camera ($Z>10^{-6}$), trong ảnh, depth tại pixel $>0$ và $|Z-D_k(v,u)|\le 0{,}05\,D_k(v,u)$ (sai số tương đối 5%). Công thức đầy đủ ở mục 5.1, bước 1.
 
-**Các bước (`cluster_masks`, `perception/mask_clustering.py`):**
+**Các bước (`cluster_masks`, `application/perception/mask_clustering.py`):**
 
 1. **Ma trận điểm × mask** (`_membership`): với mỗi View $k$, chiếu mọi điểm; điểm nhìn thấy nằm trong mask nào thì thuộc mask đó. Ghép các View thành một ma trận thưa $M\in\{0,1\}^{N\times|\text{mask}|}$, kèm vector "điểm được View $k$ nhìn thấy".
 2. **Mask được View $k$ "thấy":** mask $m$ có ít nhất 20 điểm, và số điểm của $m$ được View $k$ nhìn thấy $\ge 30\%$ số điểm của $m$ (và $>0$).
@@ -339,7 +340,7 @@ Các ngưỡng chứa và đồng thuận là 0,3 thay vì 0,8 và 0,9 của bà
 
 **Mục đích.** Cho mỗi Instance một điểm tin cậy trong $[0,1]$, dùng làm điểm xếp hạng khi tính AP.
 
-**Các bước (`instance_confidence`, `perception/confidence.py`).** Ở mỗi View có mask và nhìn thấy ít nhất 20 điểm của Instance $i$, với mỗi mask $m$ có predicted IoU $q_m$:
+**Các bước (`instance_confidence`, `application/perception/instance_confidence.py`).** Ở mỗi View có mask và nhìn thấy ít nhất 20 điểm của Instance $i$, với mỗi mask $m$ có predicted IoU $q_m$:
 $$\text{coverage}_{i,m}=\frac{|\text{điểm thấy của } i \text{ nằm trong } m|}{|\text{điểm thấy của } i|},\qquad \text{purity}_{i,m}=\frac{|\text{điểm thấy của } i \text{ nằm trong } m|}{|\text{điểm thấy nằm trong } m|}$$
 $$s_{i,k}=\max_m\ \text{coverage}_{i,m}\cdot\text{purity}_{i,m}\cdot q_m,\qquad \text{conf}_i=\frac{1}{|\mathcal{K}_i|}\sum_{k\in\mathcal{K}_i}s_{i,k}$$
 với $\mathcal{K}_i$ là các View thoả điều kiện; View không có mask bị bỏ qua.
@@ -352,7 +353,7 @@ với $\mathcal{K}_i$ là các View thoả điều kiện; View không có mask 
 
 > Sơ đồ: [Tổng quan kiến trúc 3 tầng (Tái tạo, Nhận thức, Định vị)](../assets/diagrams/13-mo-ta-3-tang-kien-truc.drawio)
 
-`GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`grounding/layer.py`) chạy hai Stage và trả về `GroundedScene(instance_ids, instances, crops)`. Tầng mô tả mỗi Instance theo hai kênh độc lập để Query tìm được: một vector ảnh trong không gian SigLIP2 và một Caption có cấu trúc được nhúng theo Aspect. Tầng dùng `SceneGeometry.point_spacing` cho bán kính splat, nên chạy được trên cả đám mây điểm từ depth lẫn mesh ground truth.
+`GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`application/grounding/grounding_layer.py`) chạy hai Stage và trả về `GroundedScene(instance_ids, instances, crops)`. Tầng mô tả mỗi Instance theo hai kênh độc lập để Query tìm được: một vector ảnh trong không gian SigLIP2 và một Caption có cấu trúc được nhúng theo Aspect. Tầng dùng `SceneGeometry.point_spacing` cho bán kính splat, nên chạy được trên cả đám mây điểm từ depth lẫn mesh ground truth.
 
 ### 5.1 Embedding — multi-view SigLIP2 *(C)*
 
@@ -506,7 +507,7 @@ $$
 y_t = \arg\max_v \tilde z_{t,v}\quad(\text{greedy})
 $$
 
-Hệ quả: **đầu ra luôn đúng cú pháp và đúng cấu trúc** (đủ khoá, đúng kiểu, độ dài trong giới hạn), không cần sinh lại hay sửa JSON bằng regex. Các chi tiết kỹ thuật (`models/qwen3_vl.py`), dùng chung cho Captioning, Query Parser, bộ khớp nhãn và bộ xếp hạng lại:
+Hệ quả: **đầu ra luôn đúng cú pháp và đúng cấu trúc** (đủ khoá, đúng kiểu, độ dài trong giới hạn), không cần sinh lại hay sửa JSON bằng regex. Các chi tiết kỹ thuật (`infrastructure/models/qwen3_vl.py`), dùng chung cho Captioning, Query Parser, bộ khớp nhãn và bộ xếp hạng lại:
 
 - Grammar được biên dịch **một lần** và cache theo nội dung schema; `LogitsProcessor` của xgrammar giữ trạng thái nên được tạo mới cho mỗi lần generate.
 - Kích thước vocabulary $|\mathcal{V}|$ lấy theo **lớp output** của model, không theo tokenizer (Qwen đệm thêm hàng vào ma trận embedding).
@@ -553,8 +554,8 @@ $$
 
 Sau Captioning, `GroundingLayer` hoàn tất `GroundedScene`:
 
-- **Dựng Instance** (`build_instances`, `domain/instances.py`): với mỗi Instance còn lại, tính centroid (trung bình điểm), bbox (min/max theo trục) trong hệ đã căn trọng lực, số điểm, độ tin cậy từ `InstanceMap`, và **màu trung vị** của các điểm (`median_color`, theo từng kênh RGB), kèm embedding SigLIP2, Caption và `dict[Aspect → embedding]`.
-- **Ảnh crop đánh dấu** (`marked_crops`, `grounding/crops.py`): với View tốt nhất của mỗi Instance, cắt crop nới 40% (tối thiểu 32 px), vẽ khung đỏ quanh bbox nới 5% của vật, thu nhỏ để cạnh dài $\le 448$ px và nén JPEG chất lượng 90. Các crop này được lưu ở `crops/<id>.jpg` và dùng cho bước xếp hạng lại (mục 6.7).
+- **Dựng Instance** (`build_instances`, `domain/instance.py`): với mỗi Instance còn lại, tính centroid (trung bình điểm), bbox (min/max theo trục) trong hệ đã căn trọng lực, số điểm, độ tin cậy từ `InstanceMap`, và **màu trung vị** của các điểm (`median_color`, theo từng kênh RGB), kèm embedding SigLIP2, Caption và `dict[Aspect → embedding]`.
+- **Ảnh crop đánh dấu** (`marked_crops`, `application/grounding/instance_crops.py`): với View tốt nhất của mỗi Instance, cắt crop nới 40% (tối thiểu 32 px), vẽ khung đỏ quanh bbox nới 5% của vật, thu nhỏ để cạnh dài $\le 448$ px và nén JPEG chất lượng 90. Các crop này được lưu ở `crops/<id>.jpg` và dùng cho bước xếp hạng lại (mục 6.7).
 
 **Đầu ra của Grounding Layer.** `GroundedScene(instance_ids, instances, crops)`; `ModelPipeline` ghép thêm điểm, màu và camera thành `Reconstruction` để lưu.
 
@@ -562,19 +563,19 @@ Sau Captioning, `GroundingLayer` hoàn tất `GroundedScene`:
 
 ## 6. Query
 
-Query Engine nằm ở `grounding/query/` và dùng các model thường trú: Qwen3-VL (parser, bộ khớp nhãn, bộ xếp hạng lại), SigLIP2 (văn bản → kênh ảnh) và Qwen3-Embedding (văn bản → kênh Caption). Toàn bộ tính toán hình học chạy trên dữ liệu đã lưu của Scene (`instances.json`, embedding, camera).
+Query Engine nằm ở `application/grounding/query/` và dùng các model thường trú: Qwen3-VL (parser, bộ khớp nhãn, bộ xếp hạng lại), SigLIP2 (văn bản → kênh ảnh) và Qwen3-Embedding (văn bản → kênh Caption). Toàn bộ tính toán hình học chạy trên dữ liệu đã lưu của Scene (`instances.json`, embedding, camera).
 
-### 6.1 Luồng trả lời một Query (`answer_query`)
+### 6.1 Luồng trả lời một Query (`QueryAnswerer.answer`)
 
-> Sơ đồ: [Luồng xử lý truy vấn (`answer_query`) — nhánh không gian và dự phòng](../assets/diagrams/04-luong-truy-van.drawio)
+> Sơ đồ: [Luồng xử lý truy vấn (`QueryAnswerer.answer`) — nhánh không gian và dự phòng](../assets/diagrams/04-luong-truy-van.drawio)
 
 **Đầu vào.** Câu Query, các Instance của Scene, camera người xem `viewer` (tuỳ chọn), danh sách camera chụp `viewers` (đọc từ `cameras.npz` bằng `load_viewers`), hàm đọc ảnh crop.
 
-**Các bước (`grounding/query/answer.py`):**
+**Các bước (`application/grounding/query/query_answerer.py`):**
 
 1. **Parse** Query bằng `VLMQueryParser.parse` (mục 6.2). Nếu parser báo `QueryParseError` (reply không dùng được), Query được trả lời như một Plain Query với toàn bộ câu và cờ `parse_failed=true`; lỗi model hay CUDA vẫn làm request thất bại.
 2. **Relation cần camera.** Nếu không có `viewer` và Scene không lưu camera nào, các ràng buộc cần camera (left_of, right_of, in_front_of, behind, leftmost, rightmost, middle) bị bỏ và được ghi vào `unsupported` (ví dụ "left of (no viewer camera)").
-3. **Spatial Query.** Nếu còn ràng buộc: mỗi object được qua cổng nhãn và xếp hạng theo phrase của nó (không cắt theo tỉ lệ điểm), rồi `run_spatial_query` giải các ràng buộc (mục 6.6).
+3. **Spatial Query.** Nếu còn ràng buộc: mỗi object được qua cổng nhãn và xếp hạng theo phrase của nó (không cắt theo tỉ lệ điểm), rồi `rank_by_relations` giải các ràng buộc (mục 6.6).
 4. **Plain Query.** Nếu không có ràng buộc, hoặc Spatial Query trả về `None` (một Anchor không có ứng viên, hoặc điểm tốt nhất bằng 0): xếp hạng một phrase duy nhất (`_plain_object`): toàn bộ câu nếu parse lỗi, hoặc nếu câu có nhiều object nhưng không nêu quan hệ; ngược lại là phrase của target. `relations_applied=false` khi không áp dụng được quan hệ.
 5. **Xếp hạng lại** bằng Qwen3-VL khi cần (mục 6.7).
 6. Trả về `Answer` (mục 6.8).
@@ -605,7 +606,7 @@ Mỗi tổ hợp (phrase, phrase của object, Aspect, categories, có cắt hay
 | Thứ tự theo góc nhìn | leftmost, rightmost, middle | 0 |
 | Chứa | inside | 1 |
 
-**Cách hoạt động (`grounding/query/parser.py`):**
+**Cách hoạt động (`application/grounding/query/query_parser.py`):**
 
 - **Prompt** (`parse_prompt`) mô tả nghĩa của từng Relation và Aspect, số Anchor của mỗi Relation, cách chọn on/under/inside, và quy tắc cho `unsupported`. Câu Query được đặt ở dòng cuối dưới dạng **chuỗi JSON** và được ghi rõ là dữ liệu để phân tích, không phải lệnh (chống prompt injection).
 - **9 ví dụ mẫu** tiếng Anh và tiếng Việt, gồm một câu mô tả kiểu ScanRefer, một câu có thứ tự ("the second chair from the right" → `rightmost` với `ordinal=2`), một câu không có loại vật và một câu có phần `unsupported`. Một unit test đọc lại các ví dụ để chắc chúng vẫn là reply hợp lệ.
@@ -641,7 +642,7 @@ Ví dụ đầu ra cho "cái đèn gần sofa":
 
 **Mục đích.** Quyết định Instance nào **liên quan** tới một object của Query, trước khi xét điểm. Đo trên dữ liệu thật, khoảng điểm ảnh và điểm Caption thô của vật đúng, vật sai loại và vật không có trong cảnh chồng lấn nhau, nên không ngưỡng cố định nào trên điểm thô tách được chúng. Tên trong Caption là tín hiệu rời rạc, ổn định hơn.
 
-**Khớp nhãn** (`grounding/query/labels.py`). Gọi $T(\cdot)$ là dãy từ `[a-z0-9]+` sau khi viết thường và đưa về số ít (`singular`: chairs→chair, shelves→shelf, boxes→box, people→person…; giữ nguyên từ ≤ 3 ký tự và từ tận cùng "ss", "us", "is", "ics"), và $L_i=\{\text{name}_i\}\cup\text{synonyms}_i$ là nhãn của Instance $i$:
+**Khớp nhãn** (`application/grounding/query/label_gate.py`). Gọi $T(\cdot)$ là dãy từ `[a-z0-9]+` sau khi viết thường và đưa về số ít (`singular`: chairs→chair, shelves→shelf, boxes→box, people→person…; giữ nguyên từ ≤ 3 ký tự và từ tận cùng "ss", "us", "is", "ics"), và $L_i=\{\text{name}_i\}\cup\text{synonyms}_i$ là nhãn của Instance $i$:
 
 $$
 \text{exact}(c,\ell) \iff \operatorname{join}T(c) = \operatorname{join}T(\ell),
@@ -669,11 +670,11 @@ $$
 
 Cổng áp dụng cho target lẫn Anchor. Không có ứng viên nào qua cổng nghĩa là câu trả lời rỗng (với target) hoặc bỏ quan hệ (với Anchor, mục 6.6).
 
-### 6.4 Hybrid Ranking (`run_query`) *(C)*
+### 6.4 Hybrid Ranking (`rank_instances`) *(C)*
 
 **Đầu vào.** Phrase $p$, tập Aspect được hỏi $A_p\subseteq\mathcal{A}$, các Instance $i=1..n$ của Scene, hệ số $w_i$ của các Instance qua cổng (bằng $\lambda_i$ nhân hệ số thuộc tính ở mục 6.5), và tỉ lệ cắt (0,5 hoặc không cắt).
 
-> Sơ đồ: [Xếp hạng lai (`run_query`) — chuẩn hóa z-score, cổng nhãn và điểm tương đối](../assets/diagrams/20-hybrid-ranking-label-gate.drawio)
+> Sơ đồ: [Xếp hạng lai (`rank_instances`) — chuẩn hóa z-score, cổng nhãn và điểm tương đối](../assets/diagrams/20-hybrid-ranking-label-gate.drawio)
 
 **(1) Điểm kênh ảnh.** Văn bản ngắn được bọc template giống cách SigLIP2 được huấn luyện (`siglip_query_text`):
 
@@ -743,7 +744,7 @@ Query "red chair" (categories = chair, aspects = identity, appearance; "red" là
 
 Với $\min f = -1{,}124$ và trần $1{,}275$: score của Instance 1 là $\frac{-0{,}151+1{,}124}{1{,}275+1{,}124}\times 0{,}9\times 0{,}50 = 0{,}18$. Cả hai ghế được trả về, ghế đỏ đứng đầu và có màu nóng nhất trên heatmap. Cái bàn đỏ bị cổng loại dù có màu đỏ.
 
-### 6.5 Thuộc tính tính từ dữ liệu 3D (`attributes.py`) *(C)*
+### 6.5 Thuộc tính tính từ dữ liệu 3D (`attribute_scoring.py`) *(C)*
 
 **Mục đích.** Chấm từ chỉ màu và kích thước/hình dạng trực tiếp trên dữ liệu 3D của Instance, thay vì chỉ dựa vào embedding.
 
@@ -770,7 +771,7 @@ $$
 
 Hệ số này đi vào điểm phrase (mục 6.4, bước 5) của cả Plain Query lẫn từng object của Spatial Query. Ablation trên 588 Query ScanNet++ với Instance ground truth: nhóm thuộc tính đạt 50,5% Acc@0,25 khi có điểm thuộc tính, 27,7% khi không có.
 
-### 6.6 Spatial Reasoning (`run_spatial_query`) *(C)*
+### 6.6 Spatial Reasoning (`rank_by_relations`) *(C)*
 
 #### 6.6.1 Hệ toạ độ và đại lượng hình học
 
@@ -845,14 +846,14 @@ $$
 
 #### 6.6.3 Thuật toán và bộ giải ràng buộc
 
-> Sơ đồ: [Bộ giải không gian (`run_spatial_query`) — tập ứng viên, duyệt tổ hợp và dự phòng](../assets/diagrams/21-spatial-solver-fallback.drawio)
+> Sơ đồ: [Bộ giải không gian (`rank_by_relations`) — tập ứng viên, duyệt tổ hợp và dự phòng](../assets/diagrams/21-spatial-solver-fallback.drawio)
 
 **Các bước:**
 
 1. **Xếp hạng từng object.** Mỗi object qua cổng nhãn theo `categories` của nó (kèm hệ số thuộc tính), rồi được xếp hạng bằng Hybrid Ranking theo phrase của nó, không cắt theo tỉ lệ điểm.
 2. **Ứng viên target:** mọi Instance qua cổng nhãn, **không giới hạn số lượng**, để không bỏ sót target đúng quan hệ nhưng điểm phrase thấp. Riêng target không có `categories` thì chỉ giữ điểm phrase $\ge 0{,}5\times$ điểm tốt nhất (`_TARGET_PHRASE_RATIO`).
 3. **Ứng viên Anchor:** top 5 theo điểm phrase, sau đó lọc theo biên (`apply_candidate_margin`): giữ nếu $s^{\text{img}}\ge \max s^{\text{img}} - 0{,}05$ **hoặc** $s^{\text{cap}}\ge \max s^{\text{cap}} - 0{,}1$ (luôn còn ít nhất ứng viên tốt nhất).
-4. **Không có ứng viên.** Target không còn ứng viên → câu trả lời rỗng (giữ khả năng từ chối vật không có trong cảnh). Một Anchor không còn ứng viên (ví dụ trong cảnh không có sofa) → bỏ quan hệ (`run_spatial_query` trả về `None`), target được trả lời như Plain Query với `relations_applied=false`.
+4. **Không có ứng viên.** Target không còn ứng viên → câu trả lời rỗng (giữ khả năng từ chối vật không có trong cảnh). Một Anchor không còn ứng viên (ví dụ trong cảnh không có sofa) → bỏ quan hệ (`rank_by_relations` trả về `None`), target được trả lời như Plain Query với `relations_applied=false`.
 5. **Solver** (`solve`): duyệt **tích Descartes** các ứng viên của mọi object, bỏ tổ hợp dùng một Instance hai lần. Hình thức hoá: với các object $o\in O$ ($|O|\le 4$), tập ứng viên $\mathcal{S}_o$, ràng buộc $\{(\rho_c, s_c, \mathbf{a}_c)\}_{c=1}^{m}$ ($m\le4$); một **phép gán** là ánh xạ đơn ánh $\pi: O\to$ Instance với $\pi(o)\in\mathcal{S}_o$:
 
 $$
@@ -889,7 +890,7 @@ $$
 
 Chỉ đèn A được trả về, kèm Anchor là sofa để viewer tô cùng.
 
-### 6.7 Xếp hạng lại bằng Qwen3-VL (`rerank.py`) *(C)*
+### 6.7 Xếp hạng lại bằng Qwen3-VL (`reranker.py`) *(C)*
 
 **Khi nào chạy** (`wants_rerank`): khi parse lỗi, câu có nhiều hơn một object, có ràng buộc, có phần `unsupported`, hoặc phrase của target có từ chỉ màu hay kích thước; và câu trả lời có ít nhất 2 match.
 
@@ -925,7 +926,7 @@ Bước này dùng trong ứng dụng tương tác; số liệu Grounding ở m�
 
 ### 7.1 Giao thức upload Capture
 
-1. **Phía trình duyệt** (`frontend/src/photos.ts`, `api.ts`): đọc ảnh theo hướng EXIF (`imageOrientation: 'from-image'`), resize theo cạnh dài tối đa và nén lại thành JPEG theo tham số lấy từ `GET /options` (cạnh dài 2048 px, chất lượng 0,9), tạo thumbnail 160 px, upload bằng tối đa 8 worker song song.
+1. **Phía trình duyệt** (`frontend/src/features/upload/photos.ts`, `frontend/src/api/client.ts`): đọc ảnh theo hướng EXIF (`imageOrientation: 'from-image'`), resize theo cạnh dài tối đa và nén lại thành JPEG theo tham số lấy từ `GET /options` (cạnh dài 2048 px, chất lượng 0,9), tạo thumbnail 160 px, upload bằng tối đa 8 worker song song.
 2. `POST /captures {view_count}` → `capture_id` (số ảnh trong khoảng `min_views`–`max_views`, mặc định 1–2000; bị từ chối khi đang có job chạy).
 3. `POST /captures/{id}/views`: **mỗi request một ảnh** kèm chỉ số; backend kiểm tra định dạng JPEG/PNG thật của dữ liệu.
 4. `POST /scenes {name, capture_id}`: kiểm tra đã nhận đủ ảnh, giữ chỗ JobRunner, tạo Scene và chạy Pipeline trên các View (lấy mỗi `view_stride` ảnh một, mặc định 1).
@@ -933,7 +934,7 @@ Bước này dùng trong ứng dụng tương tác; số liệu Grounding ở m�
 ### 7.2 JobRunner
 
 - Mỗi lúc chỉ một job (`reserve`/`release`); job chạy ở thread nền.
-- `_JobReporter` ghi Stage hiện tại, thời điểm bắt đầu từng Stage và các ghi chú (note) vào SQLite; `progress(total)` trả về hàm checkpoint vừa kiểm tra huỷ vừa log tiến độ. Frontend poll `GET /jobs/{id}` để hiển thị tiến độ và thời gian từng Stage.
+- `StoreJobReporter` ghi Stage hiện tại, thời điểm bắt đầu từng Stage và các ghi chú (note) vào SQLite; `progress(total)` trả về hàm checkpoint vừa kiểm tra huỷ vừa log tiến độ. Frontend poll `GET /jobs/{id}` để hiển thị tiến độ và thời gian từng Stage.
 - Huỷ: `POST /jobs/{id}/cancel` bật một `threading.Event`; Pipeline dừng ở checkpoint kế tiếp (`JobCancelledError`), thư mục Scene bị xoá, bản ghi và sự kiện được giữ.
 - Khi backend khởi động lại, các job chưa xong được đánh dấu thất bại.
 
@@ -1002,7 +1003,7 @@ Một Scene đã lưu giữ embedding của các model đã dựng nó; vì vậ
 
 - **Reconstruction Layer:** ATE của tâm camera sau căn Umeyama Sim(3); AbsRel và $\delta<1{,}25$ của depth từng View so với depth thật, sau khi nhân tỉ lệ Sim(3); accuracy, completeness, Chamfer và F-score ở 5 cm so với mesh, sau ICP.
 - **Perception Layer:** AP theo code benchmark ScanNet (IoU 0,5:0,95, 0,5, 0,25), không phân lớp, xếp hạng theo `Instance.confidence` (và với mọi Instance ở 1,0); so với proposal của ISBNet; kèm tỉ lệ vật có Instance tốt nhất đạt IoU 0,25 và 0,5. `resegment.py` chạy lại Merging trên CPU từ mask SAM2 đã ghi (`masks.npz`) để đo các biến thể của `ClusterSettings`.
-- **Grounding Layer:** Query chia bốn nhóm: A ngữ nghĩa (tên benchmark, tên ScanNet++ khác, đồng nghĩa, vật vắng mặt), B thuộc tính (màu, kích thước, hình dạng, màu + kích thước), C không gian (14 quan hệ trong 6 họ: phương đứng, trái/phải, khoảng cách, trước/sau, chứa, nhiều Anchor), D kết hợp (thuộc tính + không gian, không gian + không gian, Anchor có thuộc tính). Mọi Query được sinh tự động từ bbox ground truth theo cùng một cách cho mọi cảnh (`build_queries`), tối đa 3 Query cho mỗi loại trong mỗi cảnh (`MAX_PER_KIND`), tổng 638 Query (588 Query có vật đích và 50 Query vật vắng mặt). Mỗi Query không gian phải thật sự cần quan hệ của nó (có vật cùng lớp không thoả quan hệ); Anchor tối thiểu 20 lít và được gọi tên không nhập nhằng. Query trái/phải/trước/sau lấy khung hình nhìn thấy Anchor gần tâm ảnh nhất làm camera người xem; camera này được đưa vào hệ Reconstruction bằng nghịch đảo phép Umeyama rồi truyền vào `answer_query` như camera của viewer. Chỉ số: Acc@0,25 và Acc@0,5 (Instance đầu tiên có IoU ≥ ngưỡng với vật đúng; câu trả lời rỗng cho Query có vật đích tính là sai), P/R/F1, AP theo lớp trên 84 lớp benchmark (chia head/common/tail, chỉ tính trên các cảnh có lớp đó), tỉ lệ từ chối vật vắng mặt, ablation không parser, và đánh giá đặt tên mở theo OE-3DIS (tên trong Caption được gán về lớp ScanNet++ gần nhất bằng `all-MiniLM-L6-v2`). Con số của run `gt-instances` là con số đo riêng tầng này.
+- **Grounding Layer:** Query chia bốn nhóm: A ngữ nghĩa (tên benchmark, tên ScanNet++ khác, đồng nghĩa, vật vắng mặt), B thuộc tính (màu, kích thước, hình dạng, màu + kích thước), C không gian (14 quan hệ trong 6 họ: phương đứng, trái/phải, khoảng cách, trước/sau, chứa, nhiều Anchor), D kết hợp (thuộc tính + không gian, không gian + không gian, Anchor có thuộc tính). Mọi Query được sinh tự động từ bbox ground truth theo cùng một cách cho mọi cảnh (`build_queries`), tối đa 3 Query cho mỗi loại trong mỗi cảnh (`MAX_PER_KIND`), tổng 638 Query (588 Query có vật đích và 50 Query vật vắng mặt). Mỗi Query không gian phải thật sự cần quan hệ của nó (có vật cùng lớp không thoả quan hệ); Anchor tối thiểu 20 lít và được gọi tên không nhập nhằng. Query trái/phải/trước/sau lấy khung hình nhìn thấy Anchor gần tâm ảnh nhất làm camera người xem; camera này được đưa vào hệ Reconstruction bằng nghịch đảo phép Umeyama rồi truyền vào `QueryAnswerer.answer` như camera của viewer. Chỉ số: Acc@0,25 và Acc@0,5 (Instance đầu tiên có IoU ≥ ngưỡng với vật đúng; câu trả lời rỗng cho Query có vật đích tính là sai), P/R/F1, AP theo lớp trên 84 lớp benchmark (chia head/common/tail, chỉ tính trên các cảnh có lớp đó), tỉ lệ từ chối vật vắng mặt, ablation không parser, và đánh giá đặt tên mở theo OE-3DIS (tên trong Caption được gán về lớp ScanNet++ gần nhất bằng `all-MiniLM-L6-v2`). Con số của run `gt-instances` là con số đo riêng tầng này.
 
 **Căn hệ toạ độ.** Kết quả được đưa về hệ của ground truth bằng Umeyama Sim(3) trên tâm camera, tinh chỉnh bằng ICP cứng. Nhãn được gán cho điểm ground truth bằng láng giềng gần nhất trong 5 cm. Mesh ScanNet++ có trục z hướng lên, nên được xoay về quy ước $-y$ hướng lên của SceneTIQ cùng với camera (`mesh_scene`); phép Umeyama trên tâm camera đưa nó về lại khi chấm.
 

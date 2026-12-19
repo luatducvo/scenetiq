@@ -124,8 +124,8 @@ flowchart LR
 - **Backend:** Python 3.13, FastAPI, running on a machine with a GPU (a Jupyter GPU runtime, started with `notebooks/gpu_server.ipynb`). Every route requires a token (`SCENETIQ_TOKEN`).
 - **Frontend:** React 19 + TypeScript + Vite + Three.js (react-three-fiber), running in the browser.
 - **Connection:** the frontend calls the backend through a Cloudflare named tunnel, so the hostname stays the same when the runtime restarts. Cloudflare rejects large request bodies, so a Capture is uploaded one photo per request.
-- **JobRunner** (`jobs.py`): one job at a time; the job runs `ModelPipeline.run` in a background thread, records the Stage and notes in SQLite, and supports cancellation (section 7.2).
-- **Storage** (`storage/`): SQLite for Scenes, jobs and events; one artifact directory per Scene (section 7.3).
+- **JobRunner** (`application/jobs/job_runner.py`): one job at a time; the job runs `ModelPipeline.run` in a background thread, records the Stage and notes in SQLite, and supports cancellation (section 7.2).
+- **Storage** (`infrastructure/storage/`): SQLite for Scenes, jobs and events; one artifact directory per Scene (section 7.3).
 
 ### 2.2 Lifecycle of a Scene (from upload to query)
 
@@ -140,30 +140,31 @@ Part a: the browser resizes the photos, opens a Capture, uploads each View and c
 | Directory / file | Role |
 |---|---|
 | `domain/` | Pure domain model (Scene, Capture, View, Camera, Instance, Caption, Aspect, Stage, ParsedQuery, Relation, Viewer…), independent of any framework |
-| `reconstruction/` | **Reconstruction Layer:** DA3 (`reconstructing.py`), point cloud from depth (`point_cloud.py`), gravity alignment (`alignment.py`) → `SceneGeometry` |
-| `perception/` | **Perception Layer:** SAM2 masks (`masking.py`), MaskClustering (`mask_clustering.py`), Instance confidence (`confidence.py`) → `InstanceMap` |
-| `grounding/` | **Grounding Layer:** embedding (`embedding.py`), Caption (`captioning.py`), marked crops (`crops.py`) → `GroundedScene`; `grounding/query/` is the Query Engine (parser, labels, ranking, attributes, spatial, rerank, answer) |
-| `pipeline.py` | `ModelPipeline`: only connects the three layers and builds the `Reconstruction` to store |
-| `models/` | Wrappers of the resident models (SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel` and GPU memory release |
-| `evaluation/` | Evaluation metrics and ground-truth inputs for each layer (pure numpy/scipy) |
-| `storage/` | SQLite (Scenes, jobs, events) + the on-disk artifact format |
+| `application/reconstruction/` | **Reconstruction Layer:** point cloud from depth (`point_cloud_fusion.py`), gravity alignment (`gravity_alignment.py`) → `SceneGeometry` |
+| `application/perception/` | **Perception Layer:** MaskClustering (`mask_clustering.py`), Instance confidence (`instance_confidence.py`) → `InstanceMap` |
+| `application/grounding/` | **Grounding Layer:** view planning (`view_planning.py`), embedding (`instance_embedding.py`), Caption (`captioning.py`), marked crops (`instance_crops.py`) → `GroundedScene`; `application/grounding/query/` is the Query Engine (parser, label gate, ranking, attributes, Relations, reranker, `QueryAnswerer`) |
+| `application/jobs/` | `ModelPipeline` connects the three layers and builds the `Reconstruction` to store; `JobRunner` runs it in a background thread, reports progress, cancels |
+| `application/use_cases/` | One class per action of the API: upload a Capture, create or delete a Scene, cancel a job, answer a Query |
+| `infrastructure/models/` | Wrappers of the models (DA3, GeoCalib, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) and of Open3D, `ResidentModel` and GPU memory release |
+| `infrastructure/storage/` | SQLite (Scenes, jobs, events) + the on-disk artifact format |
 | `api/` | FastAPI routes + Pydantic schemas |
-| `jobs.py` | JobRunner: runs the pipeline in a background thread, reports progress, cancels |
-| `main.py` | `build_models`: the only place that creates real models; `create_app` |
+| `evaluation/` | Evaluation metrics and ground-truth inputs for each layer (pure numpy/scipy) |
+| `bootstrap.py` | `build_models`: the only place that creates real models; wires the stores and use cases |
+| `main.py` | `create_app`, `build_app` |
 
 ### 2.4 The three layers and the contracts between them
 
 | Layer | Package | Receives | Returns (contract) | Stages |
 |---|---|---|---|---|
-| Reconstruction | `scenetiq.reconstruction` | The Views (photos) | `SceneGeometry`: points, colours, triangles, `ViewData` (image, depth, camera), point spacing, gravity flag | Reconstructing, Fusing, Aligning |
-| Perception | `scenetiq.perception` | `SceneGeometry` + paths of the original photos | `InstanceMap`: an Instance id for each point, a confidence for each Instance | Masking, Merging |
-| Grounding | `scenetiq.grounding` | `SceneGeometry` + `InstanceMap` + original photos | `GroundedScene`: filtered instance ids, the described Instances, marked crops; `grounding.query` answers Queries on them | Embedding, Captioning |
+| Reconstruction | `scenetiq.application.reconstruction` | The Views (photos) | `SceneGeometry`: points, colours, triangles, `ViewData` (image, depth, camera), point spacing, gravity flag | Reconstructing, Fusing, Aligning |
+| Perception | `scenetiq.application.perception` | `SceneGeometry` + paths of the original photos | `InstanceMap`: an Instance id for each point, a confidence for each Instance | Masking, Merging |
+| Grounding | `scenetiq.application.grounding` | `SceneGeometry` + `InstanceMap` + original photos | `GroundedScene`: filtered instance ids, the described Instances, marked crops; `grounding.query` answers Queries on them | Embedding, Captioning |
 
 Internal contracts of Reconstruction: `ViewData` (processed image, filtered depth, camera) is the output of Reconstructing; `FusedGeometry` (vertices, colours, triangles) is the output of Fusing and the input of Aligning.
 
 Contract flow: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `ModelPipeline.run(capture, reporter)` calls the three layers in turn and then builds the `Reconstruction` (points, colours, instance ids, cameras, Instances, crops) to store; it contains the logic of no Stage.
 
-**Dependency rule.** Each layer imports only from the layers before it, `scenetiq.domain` and `scenetiq.models`, never from a later layer. A function needed by two layers lives in the earlier one (for example `project_visible` in `reconstruction.cameras`). As a result, during evaluation the input of a layer can be replaced by ground truth (section 9), and the error of an earlier layer does not leak into the score of a later one.
+**Dependency rule.** `domain` imports nothing else from the project, `application` imports only `domain`, and `infrastructure` (models, storage) implements the Protocols that `application` declares; the import rules are tested in `tests/architecture/`. Each layer imports only from `scenetiq.domain`, the shared errors and itself, never from another layer. A function needed by two layers lives in `domain` (for example `project_visible` in `domain.camera`). As a result, during evaluation the input of a layer can be replaced by ground truth (section 9), and the error of an earlier layer does not leak into the score of a later one.
 
 **The Protocols.** The first two layers are Protocols (structural interfaces) so that they can be replaced:
 
@@ -172,7 +173,7 @@ Contract flow: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `Model
 | `ReconstructionMethod.run(views, reporter) -> SceneGeometry` | `ReconstructionLayer` (DA3, 1.5 cm depth point cloud, gravity alignment); `TruthReconstruction` (evaluation: ScanNet++ mesh) |
 | `PerceptionMethod.run(scene, image_paths, reporter) -> InstanceMap` | `PerceptionLayer` (SAM2, `cluster_masks`); `TruthPerception` (evaluation: ScanNet++ Instances) |
 
-`GroundingLayer` is a single concrete class and is not replaceable: it is the main contribution and the layer the evaluation focuses on. Inside each layer, models are accessed through Protocols declared by the code that uses them: `Reconstructor`, `UpEstimator`, `Masker`, `ImageEncoder`, `Captioner`, `DocumentEncoder`, `TextEncoder`, `QueryEncoder`, `QueryParser`, `LabelMatcher`, `Reranker`, `SchemaGenerator`. Only `main.build_models` creates real models, so all the algorithmic logic is unit tested with fakes without a GPU.
+`GroundingLayer` is a single concrete class and is not replaceable: it is the main contribution and the layer the evaluation focuses on. Inside each layer, models are accessed through Protocols declared by the code that uses them: `Reconstructor`, `UpEstimator`, `Masker`, `ImageEncoder`, `Captioner`, `DocumentEncoder`, `ImageTextEncoder`, `CaptionQueryEncoder`, `QueryParser`, `LabelMatcher`, `Reranker`, `SchemaGenerator`. Only `bootstrap.build_models` creates real models, so all the algorithmic logic is unit tested with fakes without a GPU.
 
 ### 2.5 The seven Stages of ModelPipeline
 
@@ -201,11 +202,11 @@ RECONSTRUCTING → FUSING → ALIGNING → MASKING → MERGING → EMBEDDING →
 Two kinds of models:
 
 - **Temporary models** (DA3, GeoCalib, SAM2): loaded when their Stage starts and released in a `finally` block (also on error) by `free_gpu_memory` (`gc.collect` + `torch.cuda.empty_cache`). The output of each Stage holds only CPU data.
-- **Resident models** (SigLIP2, Qwen3-Embedding, Qwen3-VL; about 20.9 GB once loaded): created once in `main.build_models` and shared between the Pipeline and the Query API; their weights are loaded on first use.
+- **Resident models** (SigLIP2, Qwen3-Embedding, Qwen3-VL; about 20.9 GB once loaded): created once in `bootstrap.build_models` and shared between the Pipeline and the Query API; their weights are loaded on first use.
 
 **Lock.** Each resident model sits behind a `ResidentModel` with a `threading.Lock`. Every use goes through `ResidentModel.use()`, which holds the lock for the whole of one call (one encode or one generate), because a Query (API thread) and a job (background thread) can call the same model. The lock is not re-entrant.
 
-**Parking.** `ModelPipeline.resident_parked()` (`all_parked`) moves the loaded resident models to the CPU during Reconstruction and Perception and moves them back to the GPU afterwards, also on error. Reason: DA3 processes all Views in one pass; with 80 Views and the resident models still on the GPU, the memory peak reaches 37.3 GB, too close to the 40 GB of an A100 GPU for DA3 to run reliably. Parking holds the lock of each model, so a Query that arrives in the meantime waits until Perception finishes.
+**Parking.** `ResidentModelPool.parked()` moves the loaded resident models to the CPU during Reconstruction and Perception and moves them back to the GPU afterwards, also on error. Reason: DA3 processes all Views in one pass; with 80 Views and the resident models still on the GPU, the memory peak reaches 37.3 GB, too close to the 40 GB of an A100 GPU for DA3 to run reliably. Parking holds the lock of each model, so a Query that arrives in the meantime waits until Perception finishes.
 
 ---
 
@@ -213,7 +214,7 @@ Two kinds of models:
 
 > Diagram: [Reconstruction Layer — reconstructing and fusing 3D point clouds](../assets/diagrams/14-reconstructing-fusing.drawio)
 
-`ReconstructionLayer.run(views, reporter)` (`reconstruction/layer.py`) runs three Stages and returns `SceneGeometry`. The layer receives uncalibrated photos and returns a coloured point cloud, the cameras of all Views (gravity-aligned) and the filtered depth of each View, which is the data the two later layers use to project points into the images.
+`ReconstructionLayer.run(views, reporter)` (`application/reconstruction/reconstruction_layer.py`) runs three Stages and returns `SceneGeometry`. The layer receives uncalibrated photos and returns a coloured point cloud, the cameras of all Views (gravity-aligned) and the filtered depth of each View, which is the data the two later layers use to project points into the images.
 
 ### 3.1 Reconstructing — DA3 *(A)*
 
@@ -221,7 +222,7 @@ Two kinds of models:
 
 **Input.** The list of `View` (paths of the uploaded photos).
 
-**Steps (`DA3Reconstructor.reconstruct`, `reconstruction/reconstructing.py`):**
+**Steps (`DA3Reconstructor.reconstruct`, `infrastructure/models/da3_reconstructor.py`):**
 
 1. **Single-pass inference.** DA3 receives all photos in **a single run** with `process_res=504` (long side at most 504 px, `process_res_method="upper_bound_resize"`), `ref_view_strategy="saddle_balanced"`, `use_ray_pose=False`. Result: metric depth $D_k$, confidence $C_k$, processed image, extrinsics (world→camera) and intrinsics $K_k$ for each View.
 2. **Model release.** The DA3 model is dropped and `free_gpu_memory` is called in `finally`, before any further processing.
@@ -241,7 +242,7 @@ Two kinds of models:
 
 **Input.** `ViewData` and the voxel size `VOXEL_SIZE = 0.015` (1.5 cm).
 
-**Steps (`depth_point_cloud`, `reconstruction/point_cloud.py`):**
+**Steps (`depth_point_cloud`, `application/reconstruction/point_cloud_fusion.py`):**
 
 1. **Back-project** each pixel $(u,v)$ with valid depth $Z=D_k(v,u)$ (`_view_pixels`):
    $$X=\frac{(u-c_x)\,Z}{f_x},\qquad Y=\frac{(v-c_y)\,Z}{f_y},\qquad \mathbf{p}^{\text{world}}=R_{c2w}\,[X,Y,Z]^{\top}+\mathbf{t}_{c2w}$$
@@ -261,13 +262,13 @@ Two kinds of models:
 
 **Input.** `FusedGeometry`, `ViewData` and an `UpEstimator` (`GeoCalibUpEstimator`).
 
-**Steps (`align_scene` → `gravity_align`, `reconstruction/alignment.py`):**
+**Steps (`align_scene` → `gravity_align`, `application/reconstruction/gravity_alignment.py`):**
 
 1. **View selection** (`evenly_spaced_views`): at most 12 evenly spaced Views of the Capture.
 2. **Estimating "up" per photo:** GeoCalib receives the photo and a **focal length prior** taken from the DA3 intrinsics, $f=(f_x+f_y)/2$, and returns the gravity vector `gravity.vec3d` in the camera frame (this vector points up). The GeoCalib model is released in `finally`.
 3. **Moving to the world frame:** $\mathbf{g}_i = R_{c2w,i}\,\mathbf{g}^{\text{cam}}_i$.
 4. **Finding consensus** (`find_up_consensus`): the vectors are normalised; for each vector, the number of vectors within 10° ($\hat{\mathbf{g}}_i\cdot\hat{\mathbf{g}}_k\ge\cos 10^\circ$) is counted; the vector with the most "neighbours" is the centre. If the consensus ratio is $\le 50\%$, the scene is **not rotated**, `gravity_aligned=False` is set and the user is notified that above, below, on, under, tallest and lowest may be wrong. Otherwise, the consensus direction $\mathbf{g}^*$ is the normalised mean of the vectors in the cluster.
-5. **Plane finding** (`find_planes`): sample at most 200 000 points (fixed seed); run Open3D RANSAC (`segment_plane`, 3 cm threshold, 3 points per sample, 1000 iterations) at most 5 times, each time peeling off one plane and removing its inliers; stop early when fewer than 5% of all points remain.
+5. **Plane finding** (`Open3DPlaneFinder.find`): sample at most 200 000 points (fixed seed); run Open3D RANSAC (`segment_plane`, 3 cm threshold, 3 points per sample, 1000 iterations) at most 5 times, each time peeling off one plane and removing its inliers; stop early when fewer than 5% of all points remain.
 6. **Plane selection** (`select_plane`): among the planes containing $\ge 5\%$ of the points whose normal deviates by $\le 10^\circ$ from $\mathbf{g}^*$ (by $|\cos|$), choose the **largest** (usually the floor) and flip its normal to point the same way as $\mathbf{g}^*$. The final up direction is this normal; if no plane qualifies, $\mathbf{g}^*$ is used.
 7. **Rotation** (`rotation_between`): the rotation matrix taking the up direction $\mathbf{a}$ to $\mathbf{b}=\mathbf{u}$ by Rodrigues' formula
    $$R = I + [\mathbf{v}]_\times + \frac{[\mathbf{v}]_\times^2}{1+\cos\theta},\qquad \mathbf{v}=\hat{\mathbf{a}}\times\hat{\mathbf{b}},\ \cos\theta=\hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$$
@@ -286,7 +287,7 @@ This combines **two signal sources**: a semantic signal from the photos (GeoCali
 
 > Diagram: [Perception Layer — 2D segmentation and 3D instance clustering](../assets/diagrams/12-tang-perception.drawio)
 
-`PerceptionLayer.run(scene, image_paths, reporter)` (`perception/layer.py`) runs two Stages and returns `InstanceMap`. The layer receives the point cloud, cameras and depth of `SceneGeometry` together with the original photos, and assigns each point to an Instance (or $-1$).
+`PerceptionLayer.run(scene, image_paths, reporter)` (`application/perception/perception_layer.py`) runs two Stages and returns `InstanceMap`. The layer receives the point cloud, cameras and depth of `SceneGeometry` together with the original photos, and assigns each point to an Instance (or $-1$).
 
 ### 4.1 Masking — SAM2 *(A)* + mask selection *(C)*
 
@@ -294,7 +295,7 @@ This combines **two signal sources**: a semantic signal from the photos (GeoCali
 
 **Input.** The original full-resolution photos and `ViewData` (to know the depth resolution).
 
-**Steps (`SAM2Masker.masks_for`, `perception/masking.py`):**
+**Steps (`SAM2Masker.masks_for`, `infrastructure/models/sam2_masker.py`):**
 
 1. **Image preparation:** open the **original photo** and downscale it to a long side of at most 1024 px (`mask_input_size`), instead of using the 504 px DA3 image, to keep small objects.
 2. **SAM2 Automatic Mask Generator** (`sam2.1-hiera-large`): a 48×48 grid of prompt points, `pred_iou_thresh=0.8`, `stability_score_thresh=0.9`, run under `torch.autocast(bfloat16)`. Each photo calls a checkpoint to support cancellation.
@@ -302,7 +303,7 @@ This combines **two signal sources**: a semantic signal from the photos (GeoCali
 4. **Mask selection** (`select_masks`): drop masks with an area smaller than 0.1% of the image, sort by predicted IoU in descending order (stable sort), keep at most **255 masks per photo** (`MAX_MASKS_PER_VIEW`).
 5. The SAM2 model is released in `finally`.
 
-**Option for the number of masked Views.** `PerceptionLayer(mask_views=n)` masks only $n$ Views, chosen greedily with `view_choice.covering_views`: sample 50 000 points, and at each step choose the View that sees the most points among those not yet seen by two already chosen Views; the remaining Views have no masks. The default configuration masks every View.
+**Option for the number of masked Views.** `PerceptionLayer(mask_views=n)` masks only $n$ Views, chosen greedily with `view_selection.covering_views`: sample 50 000 points, and at each step choose the View that sees the most points among those not yet seen by two already chosen Views; the remaining Views have no masks. The default configuration masks every View.
 
 **Output.** A list of `ViewMasks(masks, scores)`, one set of binary masks per View (uint8, depth resolution) and the corresponding predicted IoU.
 
@@ -314,9 +315,9 @@ This combines **two signal sources**: a semantic signal from the photos (GeoCali
 
 **Input.** Points, `ViewData` (cameras + depth), the `ViewMasks` of every View and `ClusterSettings`.
 
-**Shared projection** (`project_visible`, `reconstruction/cameras.py`): points are transformed to the camera frame, projected with the intrinsics and rounded to pixels; a point is **visible** when it lies in front of the camera ($Z>10^{-6}$), inside the image, the depth at the pixel is $>0$ and $|Z-D_k(v,u)|\le 0.05\,D_k(v,u)$ (5% relative error). The full formula is in section 5.1, step 1.
+**Shared projection** (`project_visible`, `domain/camera.py`): points are transformed to the camera frame, projected with the intrinsics and rounded to pixels; a point is **visible** when it lies in front of the camera ($Z>10^{-6}$), inside the image, the depth at the pixel is $>0$ and $|Z-D_k(v,u)|\le 0.05\,D_k(v,u)$ (5% relative error). The full formula is in section 5.1, step 1.
 
-**Steps (`cluster_masks`, `perception/mask_clustering.py`):**
+**Steps (`cluster_masks`, `application/perception/mask_clustering.py`):**
 
 1. **Point × mask matrix** (`_membership`): for each View $k$, project all points; a visible point that lies inside a mask belongs to that mask. The Views are stacked into a sparse matrix $M\in\{0,1\}^{N\times|\text{mask}|}$, together with a vector "points seen by View $k$".
 2. **Mask "seen" by View $k$:** mask $m$ has at least 20 points, and the number of points of $m$ seen by View $k$ is $\ge 30\%$ of the points of $m$ (and $>0$).
@@ -339,7 +340,7 @@ The containment and consensus thresholds are 0.3 instead of the original paper's
 
 **Purpose.** Give each Instance a confidence score in $[0,1]$, used as the ranking score when computing AP.
 
-**Steps (`instance_confidence`, `perception/confidence.py`).** In each View that has masks and sees at least 20 points of Instance $i$, for each mask $m$ with predicted IoU $q_m$:
+**Steps (`instance_confidence`, `application/perception/instance_confidence.py`).** In each View that has masks and sees at least 20 points of Instance $i$, for each mask $m$ with predicted IoU $q_m$:
 $$\text{coverage}_{i,m}=\frac{|\text{seen points of } i \text{ inside } m|}{|\text{seen points of } i|},\qquad \text{purity}_{i,m}=\frac{|\text{seen points of } i \text{ inside } m|}{|\text{seen points inside } m|}$$
 $$s_{i,k}=\max_m\ \text{coverage}_{i,m}\cdot\text{purity}_{i,m}\cdot q_m,\qquad \text{conf}_i=\frac{1}{|\mathcal{K}_i|}\sum_{k\in\mathcal{K}_i}s_{i,k}$$
 where $\mathcal{K}_i$ is the set of qualifying Views; Views without masks are skipped.
@@ -352,7 +353,7 @@ where $\mathcal{K}_i$ is the set of qualifying Views; Views without masks are sk
 
 > Diagram: [Three-layer architecture overview (Reconstruction, Perception, Grounding)](../assets/diagrams/13-mo-ta-3-tang-kien-truc.drawio)
 
-`GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`grounding/layer.py`) runs two Stages and returns `GroundedScene(instance_ids, instances, crops)`. The layer describes each Instance through two independent channels so that Queries can find it: an image vector in the SigLIP2 space and a structured Caption embedded per Aspect. The layer uses `SceneGeometry.point_spacing` for the splat radius, so it runs both on the depth point cloud and on the ground-truth mesh.
+`GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`application/grounding/grounding_layer.py`) runs two Stages and returns `GroundedScene(instance_ids, instances, crops)`. The layer describes each Instance through two independent channels so that Queries can find it: an image vector in the SigLIP2 space and a structured Caption embedded per Aspect. The layer uses `SceneGeometry.point_spacing` for the splat radius, so it runs both on the depth point cloud and on the ground-truth mesh.
 
 ### 5.1 Embedding — multi-view SigLIP2 *(C)*
 
@@ -506,7 +507,7 @@ $$
 y_t = \arg\max_v \tilde z_{t,v}\quad(\text{greedy})
 $$
 
-Consequence: **the output is always syntactically and structurally correct** (all keys, correct types, lengths within limits), with no need to regenerate or repair the JSON with regular expressions. The technical details (`models/qwen3_vl.py`), shared by Captioning, the Query Parser, the label matcher and the reranker:
+Consequence: **the output is always syntactically and structurally correct** (all keys, correct types, lengths within limits), with no need to regenerate or repair the JSON with regular expressions. The technical details (`infrastructure/models/qwen3_vl.py`), shared by Captioning, the Query Parser, the label matcher and the reranker:
 
 - The grammar is compiled **once** and cached by schema content; xgrammar's `LogitsProcessor` is stateful, so a new one is created for each generate call.
 - The vocabulary size $|\mathcal{V}|$ is taken from the model's **output layer**, not from the tokenizer (Qwen pads extra rows into the embedding matrix).
@@ -553,8 +554,8 @@ $$
 
 After Captioning, `GroundingLayer` completes the `GroundedScene`:
 
-- **Building Instances** (`build_instances`, `domain/instances.py`): for each remaining Instance, compute the centroid (mean of points), the bbox (min/max per axis) in the gravity-aligned frame, the number of points, the confidence from `InstanceMap`, and the **median colour** of the points (`median_color`, per RGB channel), together with the SigLIP2 embedding, the Caption and the `dict[Aspect → embedding]`.
-- **Marked crops** (`marked_crops`, `grounding/crops.py`): for the best View of each Instance, cut a crop expanded by 40% (at least 32 px), draw a red box around the object's bbox expanded by 5%, downscale so that the long side is $\le 448$ px and compress as JPEG at quality 90. These crops are stored at `crops/<id>.jpg` and used by the reranking step (section 6.7).
+- **Building Instances** (`build_instances`, `domain/instance.py`): for each remaining Instance, compute the centroid (mean of points), the bbox (min/max per axis) in the gravity-aligned frame, the number of points, the confidence from `InstanceMap`, and the **median colour** of the points (`median_color`, per RGB channel), together with the SigLIP2 embedding, the Caption and the `dict[Aspect → embedding]`.
+- **Marked crops** (`marked_crops`, `application/grounding/instance_crops.py`): for the best View of each Instance, cut a crop expanded by 40% (at least 32 px), draw a red box around the object's bbox expanded by 5%, downscale so that the long side is $\le 448$ px and compress as JPEG at quality 90. These crops are stored at `crops/<id>.jpg` and used by the reranking step (section 6.7).
 
 **Output of the Grounding Layer.** `GroundedScene(instance_ids, instances, crops)`; `ModelPipeline` adds the points, colours and cameras to form the `Reconstruction` to store.
 
@@ -562,19 +563,19 @@ After Captioning, `GroundingLayer` completes the `GroundedScene`:
 
 ## 6. Query
 
-The Query Engine lives in `grounding/query/` and uses the resident models: Qwen3-VL (parser, label matcher, reranker), SigLIP2 (text → image channel) and Qwen3-Embedding (text → Caption channel). All geometric computation runs on the stored data of the Scene (`instances.json`, embeddings, cameras).
+The Query Engine lives in `application/grounding/query/` and uses the resident models: Qwen3-VL (parser, label matcher, reranker), SigLIP2 (text → image channel) and Qwen3-Embedding (text → Caption channel). All geometric computation runs on the stored data of the Scene (`instances.json`, embeddings, cameras).
 
-### 6.1 Answering a Query (`answer_query`)
+### 6.1 Answering a Query (`QueryAnswerer.answer`)
 
-> Diagram: [Query flow (`answer_query`) — spatial path and fallback](../assets/diagrams/04-luong-truy-van.drawio)
+> Diagram: [Query flow (`QueryAnswerer.answer`) — spatial path and fallback](../assets/diagrams/04-luong-truy-van.drawio)
 
 **Input.** The Query sentence, the Instances of the Scene, the viewer camera `viewer` (optional), the list of capture cameras `viewers` (read from `cameras.npz` with `load_viewers`), and a function that reads the crops.
 
-**Steps (`grounding/query/answer.py`):**
+**Steps (`application/grounding/query/query_answerer.py`):**
 
 1. **Parse** the Query with `VLMQueryParser.parse` (section 6.2). If the parser raises `QueryParseError` (unusable reply), the Query is answered as a Plain Query with the whole sentence and the flag `parse_failed=true`; a model or CUDA error still fails the request.
 2. **Relations that need a camera.** If there is no `viewer` and the Scene stores no cameras, the constraints that need a camera (left_of, right_of, in_front_of, behind, leftmost, rightmost, middle) are dropped and recorded in `unsupported` (for example "left of (no viewer camera)").
-3. **Spatial Query.** If constraints remain: each object passes through the label gate and is ranked by its own phrase (without the score-ratio cut), then `run_spatial_query` solves the constraints (section 6.6).
+3. **Spatial Query.** If constraints remain: each object passes through the label gate and is ranked by its own phrase (without the score-ratio cut), then `rank_by_relations` solves the constraints (section 6.6).
 4. **Plain Query.** If there are no constraints, or the Spatial Query returns `None` (an Anchor has no candidates, or the best score is 0): rank a single phrase (`_plain_object`): the whole sentence if parsing failed, or if the sentence has several objects but states no relation; otherwise the target's phrase. `relations_applied=false` when relations could not be applied.
 5. **Reranking** with Qwen3-VL when needed (section 6.7).
 6. Return an `Answer` (section 6.8).
@@ -605,7 +606,7 @@ Each combination (phrase, object phrase, Aspects, categories, cut or not) is ran
 | Order relative to the viewer | leftmost, rightmost, middle | 0 |
 | Containment | inside | 1 |
 
-**How it works (`grounding/query/parser.py`):**
+**How it works (`application/grounding/query/query_parser.py`):**
 
 - The **prompt** (`parse_prompt`) describes the meaning of each Relation and Aspect, the number of Anchors of each Relation, how to choose between on/under/inside, and the rules for `unsupported`. The Query sentence is placed on the last line as a **JSON string** and is explicitly marked as data to analyse, not as an instruction (protection against prompt injection).
 - **9 examples** in English and Vietnamese, including a ScanRefer-style descriptive sentence, an ordinal sentence ("the second chair from the right" → `rightmost` with `ordinal=2`), a sentence without an object category and a sentence with an `unsupported` part. A unit test reads the examples back to make sure they are still valid replies.
@@ -641,7 +642,7 @@ Example output for "cái đèn gần sofa" ("the lamp near the sofa"):
 
 **Purpose.** Decide which Instances are **relevant** to an object of the Query, before scores are considered. Measured on real data, the ranges of raw image scores and raw Caption scores of correct objects, wrong-category objects and objects absent from the scene overlap, so no fixed threshold on raw scores can separate them. The names in the Caption are a discrete, more stable signal.
 
-**Label matching** (`grounding/query/labels.py`). Let $T(\cdot)$ be the sequence of `[a-z0-9]+` words after lower-casing and reducing to the singular (`singular`: chairs→chair, shelves→shelf, boxes→box, people→person…; words of ≤ 3 characters and words ending in "ss", "us", "is", "ics" are kept unchanged), and $L_i=\{\text{name}_i\}\cup\text{synonyms}_i$ the labels of Instance $i$:
+**Label matching** (`application/grounding/query/label_gate.py`). Let $T(\cdot)$ be the sequence of `[a-z0-9]+` words after lower-casing and reducing to the singular (`singular`: chairs→chair, shelves→shelf, boxes→box, people→person…; words of ≤ 3 characters and words ending in "ss", "us", "is", "ics" are kept unchanged), and $L_i=\{\text{name}_i\}\cup\text{synonyms}_i$ the labels of Instance $i$:
 
 $$
 \text{exact}(c,\ell) \iff \operatorname{join}T(c) = \operatorname{join}T(\ell),
@@ -669,11 +670,11 @@ $$
 
 The gate applies to both the target and the Anchors. No candidate passing the gate means an empty answer (for the target) or dropping the relation (for an Anchor, section 6.6).
 
-### 6.4 Hybrid Ranking (`run_query`) *(C)*
+### 6.4 Hybrid Ranking (`rank_instances`) *(C)*
 
 **Input.** A phrase $p$, the set of queried Aspects $A_p\subseteq\mathcal{A}$, the Instances $i=1..n$ of the Scene, the factors $w_i$ of the Instances that pass the gate (equal to $\lambda_i$ times the attribute factor of section 6.5), and the cut ratio (0.5 or no cut).
 
-> Diagram: [Hybrid ranking (`run_query`) — z-score fusion, label gate and relative score](../assets/diagrams/20-hybrid-ranking-label-gate.drawio)
+> Diagram: [Hybrid ranking (`rank_instances`) — z-score fusion, label gate and relative score](../assets/diagrams/20-hybrid-ranking-label-gate.drawio)
 
 **(1) Image channel score.** Short text is wrapped in a template matching how SigLIP2 was trained (`siglip_query_text`):
 
@@ -743,7 +744,7 @@ Query "red chair" (categories = chair, aspects = identity, appearance; "red" is 
 
 With $\min f = -1.124$ and ceiling $1.275$: the score of Instance 1 is $\frac{-0.151+1.124}{1.275+1.124}\times 0.9\times 0.50 = 0.18$. Both chairs are returned, the red chair first and with the hottest colour on the heatmap. The red table is rejected by the gate even though it is red.
 
-### 6.5 Attributes computed from 3D data (`attributes.py`) *(C)*
+### 6.5 Attributes computed from 3D data (`attribute_scoring.py`) *(C)*
 
 **Purpose.** Score colour words and size/shape words directly on the 3D data of the Instance, instead of relying on embeddings alone.
 
@@ -770,7 +771,7 @@ $$
 
 This factor enters the phrase score (section 6.4, step 5) of both a Plain Query and each object of a Spatial Query. Ablation on 588 ScanNet++ Queries with ground-truth Instances: the attribute group reaches 50.5% Acc@0.25 with attribute scores and 27.7% without.
 
-### 6.6 Spatial Reasoning (`run_spatial_query`) *(C)*
+### 6.6 Spatial Reasoning (`rank_by_relations`) *(C)*
 
 #### 6.6.1 Coordinate frame and geometric quantities
 
@@ -845,14 +846,14 @@ $$
 
 #### 6.6.3 Algorithm and constraint solver
 
-> Diagram: [Spatial solver (`run_spatial_query`) — candidate sets, exhaustive solve and fallback](../assets/diagrams/21-spatial-solver-fallback.drawio)
+> Diagram: [Spatial solver (`rank_by_relations`) — candidate sets, exhaustive solve and fallback](../assets/diagrams/21-spatial-solver-fallback.drawio)
 
 **Steps:**
 
 1. **Ranking each object.** Each object passes through the label gate by its `categories` (with the attribute factors) and is then ranked by Hybrid Ranking on its own phrase, without the score-ratio cut.
 2. **Target candidates:** all Instances that pass the label gate, **with no limit on their number**, so as not to miss a target that satisfies the relation but has a low phrase score. Only for a target without `categories` are phrase scores $\ge 0.5\times$ the best score kept (`_TARGET_PHRASE_RATIO`).
 3. **Anchor candidates:** the top 5 by phrase score, then filtered by margin (`apply_candidate_margin`): kept if $s^{\text{img}}\ge \max s^{\text{img}} - 0.05$ **or** $s^{\text{cap}}\ge \max s^{\text{cap}} - 0.1$ (at least the best candidate always remains).
-4. **No candidates.** The target has no candidates left → an empty answer (keeping the ability to reject objects absent from the scene). An Anchor has no candidates left (for example there is no sofa in the scene) → the relation is dropped (`run_spatial_query` returns `None`), and the target is answered as a Plain Query with `relations_applied=false`.
+4. **No candidates.** The target has no candidates left → an empty answer (keeping the ability to reject objects absent from the scene). An Anchor has no candidates left (for example there is no sofa in the scene) → the relation is dropped (`rank_by_relations` returns `None`), and the target is answered as a Plain Query with `relations_applied=false`.
 5. **Solver** (`solve`): enumerate the **Cartesian product** of the candidates of all objects, skipping combinations that use one Instance twice. Formally: with objects $o\in O$ ($|O|\le 4$), candidate sets $\mathcal{S}_o$, constraints $\{(\rho_c, s_c, \mathbf{a}_c)\}_{c=1}^{m}$ ($m\le4$); an **assignment** is an injective map $\pi: O\to$ Instance with $\pi(o)\in\mathcal{S}_o$:
 
 $$
@@ -889,7 +890,7 @@ $$
 
 Only lamp A is returned, with the sofa as its Anchor so that the viewer highlights both.
 
-### 6.7 Reranking with Qwen3-VL (`rerank.py`) *(C)*
+### 6.7 Reranking with Qwen3-VL (`reranker.py`) *(C)*
 
 **When it runs** (`wants_rerank`): when parsing failed, the sentence has more than one object, there are constraints, there is an `unsupported` part, or the target's phrase has a colour or size word; and the answer has at least 2 matches.
 
@@ -925,7 +926,7 @@ The internal `Answer` also has a `reranked` flag (Qwen3-VL re-chose the first ca
 
 ### 7.1 Capture upload protocol
 
-1. **Browser side** (`frontend/src/photos.ts`, `api.ts`): read the photos with their EXIF orientation (`imageOrientation: 'from-image'`), resize to a maximum long side and re-encode as JPEG using parameters from `GET /options` (long side 2048 px, quality 0.9), create a 160 px thumbnail, and upload with up to 8 parallel workers.
+1. **Browser side** (`frontend/src/features/upload/photos.ts`, `frontend/src/api/client.ts`): read the photos with their EXIF orientation (`imageOrientation: 'from-image'`), resize to a maximum long side and re-encode as JPEG using parameters from `GET /options` (long side 2048 px, quality 0.9), create a 160 px thumbnail, and upload with up to 8 parallel workers.
 2. `POST /captures {view_count}` → `capture_id` (the number of photos in the range `min_views`–`max_views`, default 1–2000; rejected while a job is running).
 3. `POST /captures/{id}/views`: **one photo per request** with its index; the backend checks that the data is actually JPEG/PNG.
 4. `POST /scenes {name, capture_id}`: checks that all photos have been received, reserves the JobRunner, creates the Scene and runs the Pipeline on the Views (taking one photo every `view_stride`, default 1).
@@ -933,7 +934,7 @@ The internal `Answer` also has a `reranked` flag (Qwen3-VL re-chose the first ca
 ### 7.2 JobRunner
 
 - One job at a time (`reserve`/`release`); the job runs in a background thread.
-- `_JobReporter` records the current Stage, the start time of each Stage and the notes in SQLite; `progress(total)` returns a checkpoint function that both checks for cancellation and logs progress. The frontend polls `GET /jobs/{id}` to display the progress and the time of each Stage.
+- `StoreJobReporter` records the current Stage, the start time of each Stage and the notes in SQLite; `progress(total)` returns a checkpoint function that both checks for cancellation and logs progress. The frontend polls `GET /jobs/{id}` to display the progress and the time of each Stage.
 - Cancellation: `POST /jobs/{id}/cancel` sets a `threading.Event`; the Pipeline stops at the next checkpoint (`JobCancelledError`), the Scene directory is deleted, and the record and events are kept.
 - When the backend restarts, unfinished jobs are marked as failed.
 
@@ -1002,7 +1003,7 @@ A stored Scene holds the embeddings of the models that built it; therefore the S
 
 - **Reconstruction Layer:** ATE of the camera centres after Umeyama Sim(3) alignment; AbsRel and $\delta<1.25$ of the per-View depth against the real depth, after applying the Sim(3) scale; accuracy, completeness, Chamfer and F-score at 5 cm against the mesh, after ICP.
 - **Perception Layer:** AP following the ScanNet benchmark code (IoU 0.5:0.95, 0.5, 0.25), class-agnostic, ranked by `Instance.confidence` (and with every Instance at 1.0); compared with the ISBNet proposals; plus the fraction of objects whose best Instance reaches IoU 0.25 and 0.5. `resegment.py` reruns Merging on CPU from the recorded SAM2 masks (`masks.npz`) to measure variants of `ClusterSettings`.
-- **Grounding Layer:** Queries are divided into four groups: A semantic (benchmark name, other ScanNet++ name, synonym, absent object), B attribute (colour, size, shape, colour + size), C spatial (14 relations in 6 families: vertical, left/right, distance, front/behind, containment, multiple Anchors), D combined (attribute + spatial, spatial + spatial, Anchor with an attribute). All Queries are generated automatically from the ground-truth bboxes in the same way for every scene (`build_queries`), at most 3 Queries per kind per scene (`MAX_PER_KIND`), 638 Queries in total (588 Queries with a target object and 50 absent-object Queries). Each spatial Query must genuinely need its relation (there is an object of the same class that does not satisfy the relation); Anchors are at least 20 litres and are named unambiguously. Left/right/front/behind Queries take the frame that sees the Anchor closest to the image centre as the viewer camera; this camera is brought into the Reconstruction frame by the inverse of the Umeyama transform and passed to `answer_query` as the viewer camera. Metrics: Acc@0.25 and Acc@0.5 (the first Instance has IoU ≥ threshold with the correct object; an empty answer to a Query with a target object counts as wrong), P/R/F1, per-class AP over 84 benchmark classes (split into head/common/tail, computed only on the scenes containing the class), the rejection rate for absent objects, an ablation without the parser, and open-vocabulary naming evaluation following OE-3DIS (the Caption name is mapped to the nearest ScanNet++ class with `all-MiniLM-L6-v2`). The figure of the `gt-instances` run is the figure that measures this layer alone.
+- **Grounding Layer:** Queries are divided into four groups: A semantic (benchmark name, other ScanNet++ name, synonym, absent object), B attribute (colour, size, shape, colour + size), C spatial (14 relations in 6 families: vertical, left/right, distance, front/behind, containment, multiple Anchors), D combined (attribute + spatial, spatial + spatial, Anchor with an attribute). All Queries are generated automatically from the ground-truth bboxes in the same way for every scene (`build_queries`), at most 3 Queries per kind per scene (`MAX_PER_KIND`), 638 Queries in total (588 Queries with a target object and 50 absent-object Queries). Each spatial Query must genuinely need its relation (there is an object of the same class that does not satisfy the relation); Anchors are at least 20 litres and are named unambiguously. Left/right/front/behind Queries take the frame that sees the Anchor closest to the image centre as the viewer camera; this camera is brought into the Reconstruction frame by the inverse of the Umeyama transform and passed to `QueryAnswerer.answer` as the viewer camera. Metrics: Acc@0.25 and Acc@0.5 (the first Instance has IoU ≥ threshold with the correct object; an empty answer to a Query with a target object counts as wrong), P/R/F1, per-class AP over 84 benchmark classes (split into head/common/tail, computed only on the scenes containing the class), the rejection rate for absent objects, an ablation without the parser, and open-vocabulary naming evaluation following OE-3DIS (the Caption name is mapped to the nearest ScanNet++ class with `all-MiniLM-L6-v2`). The figure of the `gt-instances` run is the figure that measures this layer alone.
 
 **Coordinate alignment.** Results are brought into the ground-truth frame by Umeyama Sim(3) on the camera centres, refined by rigid ICP. Labels are assigned to ground-truth points by nearest neighbour within 5 cm. The ScanNet++ mesh has its z axis pointing up, so it is rotated to SceneTIQ's $-y$-up convention together with the cameras (`mesh_scene`); the Umeyama transform on the camera centres brings it back during scoring.
 
