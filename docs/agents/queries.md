@@ -14,8 +14,7 @@
 - The label gate decides relevance; raw image and Caption scores never do, because their ranges for right, wrong and absent objects overlap. An object whose parse names `categories` keeps only Instances whose Caption name or synonym fits one (`label_fits`: same words joined, or same head noun with every category word), target and Anchors alike. Only when no label fits does Qwen3-VL pick from the Scene's names (`VLMLabelMatcher`), keeping only the picks it confirms with a yes/no question; nothing kept means an empty answer. An object without categories keeps every Instance but walls, floors and ceilings.
 - Every Instance has a Caption, so every Query fuses image and Caption scores (z-score within the Scene). Phrase scores run from the Scene's lowest fused score (0) to the best kept Instance (1), times `INEXACT_LABEL_FACTOR` for labels that only share the head noun or came from the matcher.
 - A Query has no `top_k`. A plain Query returns every Instance the gate keeps when it names a kind; without a kind the score ratio cuts it.
-- SigLIP2 text is truncated explicitly (`truncation=True, max_length=64`): `SiglipProcessor` does not truncate. The parser gets the Query whole.
-- Stored Scenes keep the embeddings of the models that built them: changing the SigLIP2 or Qwen3-Embedding model id ranks older Scenes wrongly, without an error.
+- Stored Scenes keep the embeddings of the models that built them. `rank_instances` refuses a Scene whose vectors have another length (`MissingEmbeddingsError`: create it again); a new model id with the same length would rank older Scenes wrongly, without an error.
 
 ## Attributes
 

@@ -2,7 +2,6 @@ from typing import NamedTuple
 
 from scenetiq.application.grounding.captioning import VLMCaptioner
 from scenetiq.application.grounding.grounding_layer import GroundingLayer
-from scenetiq.application.grounding.ports import SchemaGenerator
 from scenetiq.application.grounding.query.label_gate import VLMLabelMatcher
 from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, QueryModels
 from scenetiq.application.grounding.query.query_parser import VLMQueryParser
@@ -22,12 +21,12 @@ from scenetiq.infrastructure.models.da3_reconstructor import DA3Reconstructor
 from scenetiq.infrastructure.models.geocalib_up_estimator import GeoCalibUpEstimator
 from scenetiq.infrastructure.models.open3d_plane_finder import Open3DPlaneFinder
 from scenetiq.infrastructure.models.openrouter_client import openrouter_client
+from scenetiq.infrastructure.models.openrouter_embedders import (
+    OpenRouterCaptionEmbedder,
+    OpenRouterImageTextEmbedder,
+)
 from scenetiq.infrastructure.models.openrouter_generator import OpenRouterGenerator
-from scenetiq.infrastructure.models.qwen3_embedding import Qwen3Embedder
-from scenetiq.infrastructure.models.qwen3_vl import Qwen3VL
-from scenetiq.infrastructure.models.resident_model import Parkable, ResidentModelPool
 from scenetiq.infrastructure.models.sam2_masker import SAM2Masker
-from scenetiq.infrastructure.models.siglip2 import SigLIP2
 from scenetiq.infrastructure.storage.file_capture_repository import FileCaptureRepository
 from scenetiq.infrastructure.storage.file_reconstruction_repository import (
     FileReconstructionRepository,
@@ -41,33 +40,26 @@ class Models(NamedTuple):
     query: QueryModels
 
 
-def build_models(vlm_backend: str = "local", openrouter_api_key: str = "") -> Models:
-    siglip = SigLIP2()
-    embedder = Qwen3Embedder()
-    vlm, resident_vlms = _create_vlm(vlm_backend, openrouter_api_key)
+def build_models(openrouter_api_key: str) -> Models:
+    client = openrouter_client(openrouter_api_key)
+    generator = OpenRouterGenerator(client)
+    image_text_embedder = OpenRouterImageTextEmbedder(client)
+    caption_embedder = OpenRouterCaptionEmbedder(client)
     pipeline = ModelPipeline(
         ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator(), Open3DPlaneFinder()),
         PerceptionLayer(SAM2Masker()),
-        GroundingLayer(siglip, VLMCaptioner(vlm), embedder),
-        ResidentModelPool(siglip, embedder, *resident_vlms),
+        GroundingLayer(image_text_embedder, VLMCaptioner(generator), caption_embedder),
     )
     return Models(
         pipeline,
         QueryModels(
-            siglip,
-            embedder,
-            VLMQueryParser(vlm),
-            VLMLabelMatcher(vlm),
-            VLMReranker(vlm),
+            image_text_embedder,
+            caption_embedder,
+            VLMQueryParser(generator),
+            VLMLabelMatcher(generator),
+            VLMReranker(generator),
         ),
     )
-
-
-def _create_vlm(backend: str, api_key: str) -> tuple[SchemaGenerator, list[Parkable]]:
-    if backend == "openrouter":
-        return OpenRouterGenerator(openrouter_client(api_key)), []
-    local = Qwen3VL()
-    return local, [local]
 
 
 def build_backend(settings: Settings, models: Models, scenes: SqliteSceneRepository) -> Backend:

@@ -56,6 +56,14 @@ def test_run_query_needs_embeddings() -> None:
         rank_instances([make_instance(1)], X, X, score_ratio=None)
 
 
+def test_run_query_refuses_a_scene_of_other_embedding_models() -> None:
+    longer = np.ones(len(X) + 1, dtype=np.float32)
+    instances = [make_instance(0, embedding=X)]
+    for image_query, caption_query in ((longer, X), (X, longer)):
+        with pytest.raises(MissingEmbeddingsError, match="other embedding models"):
+            rank_instances(instances, image_query, caption_query, score_ratio=None)
+
+
 def test_run_query_ranks_by_image_similarity() -> None:
     instances = [make_instance(0, embedding=Y), make_instance(1, embedding=X)]
     instances.append(make_instance(2, embedding=XY))

@@ -150,8 +150,8 @@ def test_caption_batches_refuses_a_short_batch() -> None:
 
 
 def test_generation_stats_add_up_and_summarize() -> None:
-    total = GenerationStats(2, 1, 100, 40, 1.0, 5.0) + GenerationStats(1, 1, 50, 20, 0.5, 2.0)
-    assert total == GenerationStats(3, 2, 150, 60, 1.5, 7.0)
+    total = GenerationStats(2, 1, 100, 40, 5.0) + GenerationStats(1, 1, 50, 20, 2.0)
+    assert total == GenerationStats(3, 2, 150, 60, 7.0)
     assert "60 new tokens" in total.summary()
-    assert "10.9 new tokens/s" in total.summary()
+    assert "8.6 new tokens/s" in total.summary()
     assert "0.0 new tokens/s" in GenerationStats().summary()

@@ -18,6 +18,10 @@ from scenetiq.application.grounding.query.query_parser import VLMQueryParser
 from scenetiq.application.grounding.query.reranker import VLMReranker
 from scenetiq.domain.query import Relation
 from scenetiq.infrastructure.models.openrouter_client import openrouter_client
+from scenetiq.infrastructure.models.openrouter_embedders import (
+    OpenRouterCaptionEmbedder,
+    OpenRouterImageTextEmbedder,
+)
 from scenetiq.infrastructure.models.openrouter_generator import OpenRouterGenerator
 
 SAMPLE = (
@@ -134,14 +138,31 @@ def check_rerank(model: SchemaGenerator, crops: dict[str, Image.Image]) -> tuple
     return choice == list(crops).index("tree"), str(choice)
 
 
+def check_image_embeddings(
+    embedder: OpenRouterImageTextEmbedder, crops: dict[str, Image.Image]
+) -> tuple[bool, str]:
+    images = embedder.encode_images(list(crops.values()))
+    names = list(crops)
+    found = {name: names[int((images @ embedder.encode_text(name)).argmax())] for name in names}
+    return all(name == best for name, best in found.items()), f"{found}, {images.shape[1]} values"
+
+
+def check_caption_embeddings(embedder: OpenRouterCaptionEmbedder) -> tuple[bool, str]:
+    documents = ["A wooden chair to sit on.", "A lamp that lights the room.", "A green plant."]
+    vectors = embedder.encode_documents(documents)
+    best = int((vectors @ embedder.encode_query("something that gives light")).argmax())
+    return best == 1, f"{documents[best]!r}, {vectors.shape[1]} values"
+
+
 def main() -> None:
     argparse.ArgumentParser(
-        description="Try the OpenRouter model on a public sample photo"
+        description="Try the OpenRouter models on a public sample photo"
     ).parse_args()
     key = os.environ.get("OPENROUTER_API_KEY", "")
     if not key:
         sys.exit("OPENROUTER_API_KEY is not set")
-    model = MeasuredGenerator(OpenRouterGenerator(openrouter_client(key)))
+    client = openrouter_client(key)
+    model = MeasuredGenerator(OpenRouterGenerator(client))
     photo = Image.open(SAMPLE).convert("RGB")
     crops = {name: boxed(photo, box) for name, box in BOXES.items()}
     checks: dict[str, Callable[[], tuple[bool, str]]] = {
@@ -151,6 +172,13 @@ def main() -> None:
         "Queries are parsed": lambda: check_parses(model),
         "labels are matched": lambda: check_labels(model),
         "the reranker picks the trees": lambda: check_rerank(model, crops),
+        "text finds its crop": lambda: check_image_embeddings(
+            OpenRouterImageTextEmbedder(client),
+            {name: photo.crop(box) for name, box in BOXES.items()},
+        ),
+        "a Query finds its Caption": lambda: check_caption_embeddings(
+            OpenRouterCaptionEmbedder(client)
+        ),
     }
     failed = 0
     for name, check in checks.items():
@@ -162,7 +190,9 @@ def main() -> None:
         failed += not passed
         print(f"{'ok  ' if passed else 'FAIL'} {name} ({time.perf_counter() - started:.1f} s)")
         print(f"     {detail}")
-    print(f"total: {model.total.summary()}; slowest call {max(model.seconds, default=0.0):.1f} s")
+    print(
+        f"generation: {model.total.summary()}; slowest call {max(model.seconds, default=0.0):.1f} s"
+    )
     sys.exit(1 if failed else 0)
 
 

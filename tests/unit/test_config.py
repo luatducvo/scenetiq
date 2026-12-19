@@ -31,10 +31,9 @@ def test_the_openrouter_key_comes_only_from_the_environment(
     with pytest.raises(ValueError, match="openrouter_api_key must not be in the config"):
         Settings.from_overrides("t", {"openrouter_api_key": "leaked"})
     monkeypatch.setenv("SCENETIQ_TOKEN", "t")
-    monkeypatch.setenv("SCENETIQ_CONFIG", '{"vlm_backend": "openrouter"}')
     monkeypatch.setenv("OPENROUTER_API_KEY", "private-key")
     settings = Settings.from_env()
-    assert (settings.vlm_backend, settings.openrouter_api_key) == ("openrouter", "private-key")
+    assert settings.openrouter_api_key == "private-key"
     assert "private-key" not in repr(settings)
 
 
@@ -65,7 +64,6 @@ def test_from_overrides_refuses_wrong_types(key: str, value: object) -> None:
         ({"min_views": 0}, "min_views must be at least 1"),
         ({"min_views": 5, "max_views": 4}, "must not exceed max_views"),
         ({"view_stride": 0}, "view_stride must be at least 1"),
-        ({"vlm_backend": "remote"}, "vlm_backend must be one of"),
     ],
 )
 def test_settings_checks_its_limits(values: dict[str, object], message: str) -> None:
@@ -98,8 +96,16 @@ def test_from_env_needs_a_token(monkeypatch: pytest.MonkeyPatch) -> None:
         Settings.from_env()
 
 
+def test_from_env_needs_the_openrouter_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SCENETIQ_TOKEN", "secret")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY must be set"):
+        Settings.from_env()
+
+
 def test_from_env_reads_token_and_config(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SCENETIQ_TOKEN", "secret")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "private-key")
     monkeypatch.setenv("SCENETIQ_CONFIG", '{"view_stride": 2}')
     settings = Settings.from_env()
     assert settings.token == "secret"

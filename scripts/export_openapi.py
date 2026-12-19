@@ -12,7 +12,7 @@ DEFAULT_OUT = Path(__file__).resolve().parent.parent / "frontend" / "openapi.jso
 def main() -> None:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT
     settings = Settings.from_overrides("openapi-export", {})
-    app = create_app(settings, build_models())
+    app = create_app(settings, build_models("openapi-export"))
     out.write_text(json.dumps(app.openapi(), indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {out}")
 

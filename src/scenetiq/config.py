@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any, get_args, get_origin, get_type_hints
 
 DEFAULT_STORAGE_ROOT = Path("./database")
-VLM_BACKENDS = ("local", "openrouter")
 
 
 @dataclass(frozen=True)
@@ -18,7 +17,6 @@ class Settings:
     min_views: int = 1
     max_views: int = 2000
     view_stride: int = 1
-    vlm_backend: str = "local"
     openrouter_api_key: str = field(default="", repr=False)
     cors_origins: list[str] = field(
         default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
@@ -33,8 +31,6 @@ class Settings:
             )
         if self.view_stride < 1:
             raise ValueError(f"view_stride must be at least 1, got {self.view_stride}")
-        if self.vlm_backend not in VLM_BACKENDS:
-            raise ValueError(f"vlm_backend must be one of {VLM_BACKENDS}, got {self.vlm_backend!r}")
 
     @classmethod
     def from_overrides(cls, token: str, overrides: Mapping[str, Any]) -> Settings:
@@ -50,8 +46,11 @@ class Settings:
         token = os.environ.get("SCENETIQ_TOKEN")
         if not token:
             raise RuntimeError("SCENETIQ_TOKEN must be set")
+        openrouter_api_key = os.environ.get("OPENROUTER_API_KEY")
+        if not openrouter_api_key:
+            raise RuntimeError("OPENROUTER_API_KEY must be set")
         settings = cls.from_overrides(token, overrides_from_json(os.environ.get("SCENETIQ_CONFIG")))
-        return replace(settings, openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", ""))
+        return replace(settings, openrouter_api_key=openrouter_api_key)
 
 
 def overrides_from_json(raw: str | None) -> dict[str, Any]:

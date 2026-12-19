@@ -46,6 +46,11 @@ def rank_instances(
         raise MissingEmbeddingsError("Scene Instances have no embeddings yet")
     ids = [inst.instance_id for inst in instances]
     matrix = np.stack([e for e in embeddings if e is not None]).astype(np.float32)
+    stored_caption = next(iter(instances[0].caption_embeddings.values()))
+    if matrix.shape[1] != len(image_query) or len(stored_caption) != len(caption_query):
+        raise MissingEmbeddingsError(
+            "this Scene was built with other embedding models; create it again"
+        )
     image = dict(zip(ids, (matrix @ np.asarray(image_query, np.float32)).tolist(), strict=True))
     query = np.asarray(caption_query, np.float32)
     caption = {

@@ -237,12 +237,6 @@ def wait_until_ready(p: Params, server: subprocess.Popen, token: str, timeout: i
     raise TimeoutError(f"backend not ready after {timeout}s:\n{tail(server_out)}")
 
 
-def vlm_secrets(p: Params) -> dict[str, str]:
-    if p.CONFIG.get("vlm_backend") != "openrouter":
-        return {}
-    return {"OPENROUTER_API_KEY": secret("OPENROUTER_API_KEY")}
-
-
 def start_backend(p: Params) -> subprocess.Popen:
     stop_backend(p)
     log_file = p.WORK_DIR / "logs" / "scenetiq.log"
@@ -256,7 +250,7 @@ def start_backend(p: Params) -> subprocess.Popen:
         SCENETIQ_CONFIG=json.dumps(p.CONFIG),
         TQDM_DISABLE="1",
         HF_HUB_DISABLE_PROGRESS_BARS="1",
-        **vlm_secrets(p),
+        OPENROUTER_API_KEY=secret("OPENROUTER_API_KEY"),
     )
     with (p.WORK_DIR / "server.out").open("w") as server_out:
         server = subprocess.Popen(
@@ -422,10 +416,14 @@ def run_evaluation(p: Params) -> None:
     else:
         results = Path(p.RESULTS)
     print(f"evaluating {bundle} into {results}")
-    env = dict(os.environ, TQDM_DISABLE="1", HF_HUB_DISABLE_PROGRESS_BARS="1", **vlm_secrets(p))
+    env = dict(
+        os.environ,
+        TQDM_DISABLE="1",
+        HF_HUB_DISABLE_PROGRESS_BARS="1",
+        OPENROUTER_API_KEY=secret("OPENROUTER_API_KEY"),
+    )
     script = p.REPO / "scripts" / "scannetpp_eval" / "run_gpu.py"
     command = [sys.executable, str(script), "--bundle", str(bundle), "--out", str(results)]
-    command += ["--vlm", p.CONFIG.get("vlm_backend", "local")]
     subprocess.run([*command, "--runs", *p.RUNS], check=True, env=env)
     archive = shutil.make_archive(str(p.WORK_DIR / results.name), "zip", results)
     print(f"evaluation ok: {results}, archive {archive}")

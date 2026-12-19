@@ -23,7 +23,7 @@
 Kết hợp các foundation model có sẵn (ước lượng độ sâu và pose, phân đoạn 2D, nhúng ảnh và văn bản, mô hình thị giác–ngôn ngữ) bằng một pipeline hình học và một bộ máy truy vấn tự thiết kế:
 
 - Dựng hình học 3D từ ảnh (Reconstruction Layer) → gộp mask 2D đa góc nhìn thành Instance 3D (Perception Layer).
-- Mỗi Instance được mô tả theo **hai kênh độc lập** (Grounding Layer): embedding hình ảnh đa góc nhìn (SigLIP2) và **Caption có cấu trúc** do VLM sinh ra (Qwen3-VL), Caption được nhúng theo từng khía cạnh (Aspect) bằng Qwen3-Embedding.
+- Mỗi Instance được mô tả theo **hai kênh độc lập** (Grounding Layer): embedding hình ảnh đa góc nhìn (Embed 5 Pro) và **Caption có cấu trúc** do VLM sinh ra (Qwen3-VL), Caption được nhúng theo từng khía cạnh (Aspect) bằng Qwen3-Embedding.
 - Query được VLM phân tích thành một **cấu trúc có kiểu** ép theo JSON Schema (các đối tượng, loại vật, đối tượng đích, các ràng buộc quan hệ). Một **cổng nhãn** quyết định Instance nào liên quan; các Instance qua cổng được xếp hạng bằng kết hợp điểm hai kênh, **điểm thuộc tính tính trên dữ liệu 3D** (màu, kích thước, hình dạng) và **điểm quan hệ không gian tính trên hình học 3D** đã căn trọng lực.
 
 ### 1.3 So sánh với các nghiên cứu liên quan
@@ -37,7 +37,7 @@ Các phương pháp zero-shot 3D visual grounding và open-vocabulary 3D scene g
 | **ZSVG3D** (CVPR 2024) | Point cloud 3D + 3D detector (Mask3D/GT) + ảnh chiếu theo pose | **Có** | **Có** | LLM Visual Programming sinh chuỗi hàm hình học 3D |
 | **VLM-Grounder** (CoRL 2024) | Chuỗi ảnh RGB-D đã hiệu chỉnh kèm pose (ScanNet) | Không (tìm trên 2D rồi chiếu lên 3D) | **Có** | VLM Agent chọn ảnh + Grounded-SAM + chiếu đa góc nhìn ra bbox 3D |
 | **Transcrib3D** (IROS 2024) | Point cloud 3D + 3D detector (Mask3D/GT) | **Có** | Không trực tiếp (đã nằm trong scan 3D) | Chuyển danh sách vật thể 3D sang văn bản, LLM sinh mã giải biểu thức quy chiếu |
-| **SceneTIQ** | **Chỉ cần ảnh RGB chưa hiệu chỉnh** | **Không** (tự dựng bằng DA3 + GeoCalib, đám mây điểm 1,5 cm) | **Không** (tự ước lượng bằng DA3) | SAM2 + MaskClustering; SigLIP2 + Caption VLM theo Aspect; Query Parser ép schema + cổng nhãn + chấm điểm thuộc tính và quan hệ không gian 3D |
+| **SceneTIQ** | **Chỉ cần ảnh RGB chưa hiệu chỉnh** | **Không** (tự dựng bằng DA3 + GeoCalib, đám mây điểm 1,5 cm) | **Không** (tự ước lượng bằng DA3) | SAM2 + MaskClustering; Embed 5 Pro + Caption VLM theo Aspect; Query Parser ép schema + cổng nhãn + chấm điểm thuộc tính và quan hệ không gian 3D |
 
 Điểm khác biệt chính của SceneTIQ là chạy **end-to-end từ ảnh chụp thường không hiệu chỉnh** (run `photos`), đồng thời giữ kiến trúc tách lớp để đánh giá từng tầng trên dữ liệu 3D chuẩn (`gt`, `gt-mesh`, `gt-instances`) khi đối chiếu với các phương pháp trên.
 
@@ -51,11 +51,11 @@ Các phương pháp zero-shot 3D visual grounding và open-vocabulary 3D scene g
 | **GeoCalib** | cvg/GeoCalib | Ước lượng hướng trọng lực trong hệ toạ độ camera của từng ảnh |
 | **Open3D** | 0.20 | RANSAC tìm mặt phẳng khi căn trọng lực |
 | **SAM2** | `sam2.1-hiera-large`, Automatic Mask Generator | Sinh mask 2D không phân lớp cho mọi vật trong từng ảnh |
-| **SigLIP2** | `siglip2-giant-opt-patch16-384` | Nhúng ảnh crop của Instance và nhúng văn bản Query vào cùng không gian |
-| **Qwen3-VL** | `Qwen3-VL-8B-Instruct` | (1) Sinh Caption cho từng Instance; (2) phân tích Query; (3) chọn và xác nhận nhãn; (4) xếp hạng lại ứng viên |
-| **Qwen3-Embedding** | `Qwen3-Embedding-0.6B` | Nhúng Caption và Query (truy hồi văn bản bất đối xứng) |
-| **xgrammar** | 0.2.8 | Constrained decoding: ép đầu ra của Qwen3-VL đúng một JSON Schema |
-| **Hugging Face Transformers, PyTorch** | | Chạy các model trên |
+| **Cohere Embed 5 Pro** | `cohere/embed-5-pro`, qua OpenRouter | Nhúng ảnh crop của Instance và nhúng văn bản Query vào cùng không gian |
+| **Qwen3-VL** | `Qwen3-VL-8B-Instruct`, qua OpenRouter | (1) Sinh Caption cho từng Instance; (2) phân tích Query; (3) chọn và xác nhận nhãn; (4) xếp hạng lại ứng viên |
+| **Qwen3-Embedding** | `Qwen3-Embedding-8B`, qua OpenRouter | Nhúng Caption và Query (truy hồi văn bản bất đối xứng) |
+| **OpenRouter** | SDK `openai` | API chạy ba model trên và ép đầu ra của Qwen3-VL đúng một JSON Schema |
+| **PyTorch** | | Chạy DA3, GeoCalib và SAM2 trên GPU |
 | **FastAPI, Uvicorn, Pydantic, SQLite, loguru** | | Web API, lưu trữ, log |
 | **React, Three.js, react-three-fiber, drei, Vite, Bun** | | Giao diện và render đám mây điểm |
 | **Cloudflare Tunnel** | | Đưa backend trên GPU runtime ra Internet |
@@ -110,8 +110,10 @@ flowchart LR
     MP[ModelPipeline: Reconstruction → Perception → Grounding]
     QE[Query Engine: grounding.query]
     ST[(SQLite + artifact files)]
-    RM[Model thường trú: SigLIP2, Qwen3-VL, Qwen3-Embedding]
+    RM[Adapter model: Qwen3-VL, Embed 5 Pro, Qwen3-Embedding]
   end
+  OR[OpenRouter API]
+  RM --> OR
   P -- "upload từng View" --> API
   API --> JR --> MP --> ST
   Q --> API --> QE
@@ -145,7 +147,7 @@ Phần a: trình duyệt resize ảnh, mở một Capture, upload từng View, t
 | `application/grounding/` | **Grounding Layer:** chọn View (`view_planning.py`), embedding (`instance_embedding.py`), Caption (`captioning.py`), ảnh crop đánh dấu (`instance_crops.py`) → `GroundedScene`; `application/grounding/query/` là Query Engine (parser, cổng nhãn, xếp hạng, thuộc tính, Relation, reranker, `QueryAnswerer`) |
 | `application/jobs/` | `ModelPipeline` nối ba tầng và dựng `Reconstruction` để lưu; `JobRunner` chạy nó ở thread nền, báo tiến độ, huỷ |
 | `application/use_cases/` | Mỗi hành động của API một lớp: tải Capture, tạo hoặc xoá Scene, huỷ job, trả lời Query |
-| `infrastructure/models/` | Wrapper các model (DA3, GeoCalib, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) và Open3D, `ResidentModel` và giải phóng bộ nhớ GPU |
+| `infrastructure/models/` | Wrapper các model (DA3, GeoCalib, SAM2, Embed 5 Pro, Qwen3-VL, Qwen3-Embedding) và Open3D, giải phóng bộ nhớ GPU |
 | `infrastructure/storage/` | SQLite (Scene, job, sự kiện) + định dạng artifact trên đĩa |
 | `presentation/api/` | Route FastAPI + schema Pydantic |
 | `src/scenetiq_eval/` | Chỉ số đánh giá và đầu vào ground truth cho từng tầng (numpy/scipy thuần) |
@@ -179,7 +181,7 @@ Luồng contract: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `Mo
 
 | Pattern | Cách dùng trong SceneTIQ |
 |---|---|
-| Adapter | `infrastructure/models/`: mỗi model hoặc thư viện (DA3, GeoCalib, Open3D, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) được bọc sau một Protocol do nơi dùng khai báo |
+| Adapter | `infrastructure/models/`: mỗi model hoặc thư viện (DA3, GeoCalib, Open3D, SAM2, Embed 5 Pro, Qwen3-VL, Qwen3-Embedding) được bọc sau một Protocol do nơi dùng khai báo |
 | Strategy | `ReconstructionMethod` và `PerceptionMethod` có bản thật và bản ground truth; `RELATION_SCORES` gán mỗi Relation với hàm chấm điểm của nó |
 | Repository | `SceneRepository`, `JobRepository`, `CaptureRepository` và `ReconstructionRepository` (`application/repositories.py`) giấu SQLite và file khỏi các use case |
 | Factory | `bootstrap.build_models` tạo model thật; `create_layer_methods` (`scenetiq_eval/layer_factory.py`) tạo cặp tầng cho mỗi run đánh giá |
@@ -199,7 +201,7 @@ RECONSTRUCTING → FUSING → ALIGNING → MASKING → MERGING → EMBEDDING →
 | ③ Aligning — GeoCalib + RANSAC | Reconstruction | điểm + camera + ảnh | `SceneGeometry`: điểm và camera đã xoay theo trọng lực, cờ `gravity_aligned` |
 | ④ Masking — SAM2 | Perception | ảnh gốc + `ViewData` | các mask 2D ở độ phân giải depth + predicted IoU cho từng ảnh |
 | ⑤ Merging — MaskClustering | Perception | điểm, camera, depth, mask | `InstanceMap`: instance id của mỗi điểm + độ tin cậy |
-| ⑥ Embedding — multi-view SigLIP2 | Grounding | điểm, instance id, ảnh gốc | kế hoạch View + embedding SigLIP2 cho mỗi Instance |
+| ⑥ Embedding — multi-view Embed 5 Pro | Grounding | điểm, instance id, ảnh gốc | kế hoạch View + embedding Embed 5 Pro cho mỗi Instance |
 | ⑦ Captioning — Qwen3-VL | Grounding | kế hoạch View, ảnh gốc | Caption + embedding theo Aspect; dựng Instance và ảnh crop đánh dấu |
 
 **Bất biến về điểm.** Từ sau Stage ② số điểm $N$ và thứ tự điểm cố định tới cuối pipeline, không bị lọc hay sắp lại. Mọi mảng theo điểm (màu, instance id) dùng cùng chỉ số $j$, nên `points.ply` và `instance_ids.bin` ghép với nhau theo vị trí.
@@ -208,16 +210,16 @@ RECONSTRUCTING → FUSING → ALIGNING → MASKING → MERGING → EMBEDDING →
 
 ### 2.6 Quản lý bộ nhớ GPU
 
-Hai loại model:
+Các model chạy ở hai nơi:
 
-- **Model tạm** (DA3, GeoCalib, SAM2): được nạp khi Stage của chúng bắt đầu và được giải phóng trong khối `finally` (kể cả khi lỗi) bằng `free_gpu_memory` (`gc.collect` + `torch.cuda.empty_cache`). Đầu ra của mỗi Stage chỉ chứa dữ liệu CPU.
-- **Model thường trú** (SigLIP2, Qwen3-Embedding, Qwen3-VL; khoảng 20,9 GB khi đã nạp): được tạo một lần trong `bootstrap.build_models`, dùng chung giữa Pipeline và API Query; trọng số được nạp ở lần dùng đầu tiên.
+- **Trên GPU** (DA3, GeoCalib, SAM2): được nạp khi Stage của chúng bắt đầu và được giải phóng trong khối `finally` (kể cả khi lỗi) bằng `free_gpu_memory` (`gc.collect` + `torch.cuda.empty_cache`). Đầu ra của mỗi Stage chỉ chứa dữ liệu CPU, nên giữa các job không còn gì trên GPU.
+- **Qua OpenRouter** (Qwen3-VL, Embed 5 Pro, Qwen3-Embedding): các adapter HTTP được tạo một lần trong `bootstrap.build_models`, dùng chung giữa Pipeline và API Query. Chúng không dùng bộ nhớ GPU; khi còn chạy cục bộ, các model ngôn ngữ và model nhúng chiếm khoảng 20,9 GB.
 
-**Lock.** Mỗi model thường trú nằm sau một `ResidentModel` có `threading.Lock`. Mọi lần dùng đi qua `ResidentModel.use()`, giữ lock trong suốt một lần gọi (một lần encode hay một lần generate), vì Query (thread của API) và job (thread nền) có thể gọi cùng một model. Lock không re-entrant.
+**Chạy đồng thời.** Các adapter không giữ trạng thái nào ngoài HTTP client, nên không cần lock và một Query không phải chờ job đang chạy. Mỗi lần gọi gửi tối đa 8 request cùng lúc (`run_concurrently`).
 
-**Parking.** `ResidentModelPool.parked()` chuyển các model thường trú đã nạp sang CPU trong suốt Reconstruction và Perception rồi đưa về GPU sau đó, kể cả khi lỗi. Lý do: DA3 xử lý mọi View trong một lượt; với 80 View và các model thường trú vẫn trên GPU, đỉnh bộ nhớ lên tới 37,3 GB, quá sát mức 40 GB của GPU A100 để DA3 chạy ổn định. Parking giữ lock của từng model, nên một Query đến trong lúc đó sẽ chờ đến khi Perception xong.
+**Riêng tư và lỗi.** Ảnh crop, Caption và câu Query được gửi ra ngoài, nên mọi request đều yêu cầu nhà cung cấp không lưu dữ liệu (`zdr`, `data_collection: deny`). Lỗi của dịch vụ trả về mã 503.
 
-**Qwen3-VL qua OpenRouter (tuỳ chọn).** Với `vlm_backend = "openrouter"`, `OpenRouterGenerator` gọi cùng model `Qwen3-VL-8B-Instruct` qua API của OpenRouter thay cho bản chạy trên GPU; các model khác vẫn chạy trên GPU. Ảnh crop và câu Query khi đó được gửi ra ngoài, với yêu cầu nhà cung cấp không lưu dữ liệu (`zdr`, `data_collection: deny`). Lỗi của dịch vụ trả về mã 503. Mặc định là `local`, và mọi số liệu trong báo cáo này đo bằng bản `local`.
+**Số liệu trong báo cáo.** Mọi số liệu được đo bằng các model cục bộ trước đây (SigLIP2 giant, Qwen3-Embedding-0.6B, Qwen3-VL với xgrammar). Hệ thống chưa được đánh giá lại từ khi chuyển sang OpenRouter.
 
 ---
 
@@ -364,11 +366,11 @@ với $\mathcal{K}_i$ là các View thoả điều kiện; View không có mask 
 
 > Sơ đồ: [Tổng quan kiến trúc 3 tầng (Tái tạo, Nhận thức, Định vị)](../assets/diagrams/13-mo-ta-3-tang-kien-truc.drawio)
 
-`GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`application/grounding/grounding_layer.py`) chạy hai Stage và trả về `GroundedScene(instance_ids, instances, crops)`. Tầng mô tả mỗi Instance theo hai kênh độc lập để Query tìm được: một vector ảnh trong không gian SigLIP2 và một Caption có cấu trúc được nhúng theo Aspect. Tầng dùng `SceneGeometry.point_spacing` cho bán kính splat, nên chạy được trên cả đám mây điểm từ depth lẫn mesh ground truth.
+`GroundingLayer.run(scene, instance_map, image_paths, reporter)` (`application/grounding/grounding_layer.py`) chạy hai Stage và trả về `GroundedScene(instance_ids, instances, crops)`. Tầng mô tả mỗi Instance theo hai kênh độc lập để Query tìm được: một vector ảnh trong không gian Embed 5 Pro và một Caption có cấu trúc được nhúng theo Aspect. Tầng dùng `SceneGeometry.point_spacing` cho bán kính splat, nên chạy được trên cả đám mây điểm từ depth lẫn mesh ground truth.
 
-### 5.1 Embedding — multi-view SigLIP2 *(C)*
+### 5.1 Embedding — multi-view Embed 5 Pro *(C)*
 
-**Mục đích.** Mỗi Instance 3D có **một vector** $\mathbf{e}_i$ trong không gian chung ảnh–văn bản của SigLIP2, để một câu văn bản bất kỳ so được với nó bằng tích vô hướng. SigLIP2 chỉ hiểu ảnh 2D, nên phải chọn những góc nhìn tốt nhất của vật, cắt đúng vùng ảnh chứa vật và gộp các vector lại.
+**Mục đích.** Mỗi Instance 3D có **một vector** $\mathbf{e}_i$ trong không gian chung ảnh–văn bản của Embed 5 Pro, để một câu văn bản bất kỳ so được với nó bằng tích vô hướng. Model chỉ hiểu ảnh 2D, nên phải chọn những góc nhìn tốt nhất của vật, cắt đúng vùng ảnh chứa vật và gộp các vector lại.
 
 | Thách thức | Giải pháp |
 |---|---|
@@ -380,7 +382,7 @@ với $\mathcal{K}_i$ là các View thoả điều kiện; View không có mask 
 
 > Sơ đồ: [Nhúng thực thể, phần a — kiểm tra hiển thị Z-test và lập lịch góc nhìn](../assets/diagrams/16-view-planning-ztest.drawio)
 
-> Sơ đồ: [Nhúng thực thể, phần b — chiếu splat, cắt ảnh, SigLIP 2 và hợp nhất có trọng số](../assets/diagrams/17-splat-siglip2-embedding.drawio)
+> Sơ đồ: [Nhúng thực thể, phần b — chiếu splat, cắt ảnh, SigLIP 2 và hợp nhất có trọng số](../assets/diagrams/17-splat-siglip2-embedding.drawio) (vẽ theo model cục bộ trước đây)
 
 **Bước 1 — Chiếu điểm và kiểm tra hiển thị** (`visible_pixels` / `project_visible`). Đổi điểm của Instance sang hệ camera của View $k$ (world→camera $=T_k^{-1}$):
 
@@ -425,7 +427,7 @@ $$
 
 trong đó $l_j=u_j-r_j$, $r'_j=u_j+r_j+1$, $t_j=v_j-r_j$, $b_j=v_j+r_j+1$ (đã kẹp vào biên ảnh). Tổng tiền tố hai chiều tại mỗi pixel bằng số hình vuông phủ pixel đó, nên chi phí chỉ còn $O(|\mathcal{P}_i| + HW)$.
 
-**Bước 4 — Crop đa tỉ lệ trên ảnh gốc** (`photo_pixels`, `crop_box`). DA3 làm việc ở độ phân giải nhỏ (cạnh dài 504), còn crop được cắt từ **ảnh gốc độ phân giải đầy đủ** để SigLIP2 thấy chi tiết. Toạ độ được scale theo $s_x = W_{\text{gốc}}/W$, $s_y = H_{\text{gốc}}/H$; mask được resize bilinear lên kích thước ảnh gốc. Mỗi ảnh gốc chỉ được mở một lần cho mọi Instance dùng nó (duyệt theo View, không theo Instance).
+**Bước 4 — Crop đa tỉ lệ trên ảnh gốc** (`photo_pixels`, `crop_box`). DA3 làm việc ở độ phân giải nhỏ (cạnh dài 504), còn crop được cắt từ **ảnh gốc độ phân giải đầy đủ** để Embed 5 Pro thấy chi tiết. Toạ độ được scale theo $s_x = W_{\text{gốc}}/W$, $s_y = H_{\text{gốc}}/H$; mask được resize bilinear lên kích thước ảnh gốc. Mỗi ảnh gốc chỉ được mở một lần cho mọi Instance dùng nó (duyệt theo View, không theo Instance).
 
 Hộp bao của các pixel hiển thị $[u_{\min},u_{\max}+1)\times[v_{\min},v_{\max}+1)$, rộng $w$, cao $h$, được nới với hệ số $\alpha$:
 
@@ -445,7 +447,7 @@ $$
 | $x^{(2)}_{ik}$ | 0,4 | Ảnh gốc | Ngữ cảnh rộng (giúp nhận ra vật nhỏ như cốc, điều khiển) |
 | $x^{(m)}_{ik}$ | 0,1 | Pixel ngoài $M_{ik}$ tô xám $(127,127,127)$ (`MASK_FILL`) | Chỉ có vật, không lẫn vật bên cạnh |
 
-**Bước 5 — Mã hoá và gộp** (`embed_instances`). Tất cả crop của mọi Instance được SigLIP2 mã hoá theo batch 64; mỗi vector đã chuẩn hoá L2: $\phi(x)=\widehat{\text{SigLIP2}_{\text{img}}(x)}$.
+**Bước 5 — Mã hoá và gộp** (`embed_instances`). Tất cả crop của mọi Instance được Embed 5 Pro mã hoá theo batch 16, crop được thu nhỏ còn cạnh dài 512 px; mỗi vector đã chuẩn hoá L2: $\phi(x)=\widehat{\text{Embed}_{\text{img}}(x)}$.
 
 $$
 \mathbf{e}^{\text{ctx}}_i = \widehat{\frac{1}{|\mathcal{C}_i|}\sum_{x\in\mathcal{C}_i}\phi(x)},\qquad
@@ -464,13 +466,13 @@ Trung bình trên nhiều View là một dạng **multi-view pooling**: giảm �
 
 **Bước 6 — Loại Instance không nhìn thấy.** Instance có $\mathcal{V}_i=\varnothing$ không có embedding và bị loại: mọi điểm của nó đổi về $\ell_j=-1$ (quy tắc này áp dụng cả cho Instance ground truth khi đánh giá). Stage ghi chú số Instance tìm được và số bị loại.
 
-**Độ phức tạp.** Lập kế hoạch: $O(N_{\text{inst}}\cdot N_{\text{view}}\cdot |\mathcal{P}_i|)$ phép chiếu (vector hoá bằng numpy). Mã hoá: tối đa $15\,N_{\text{inst}}$ ảnh qua SigLIP2.
+**Độ phức tạp.** Lập kế hoạch: $O(N_{\text{inst}}\cdot N_{\text{view}}\cdot |\mathcal{P}_i|)$ phép chiếu (vector hoá bằng numpy). Mã hoá: tối đa $15\,N_{\text{inst}}$ ảnh qua Embed 5 Pro.
 
 **Đầu ra.** Kế hoạch View cho mỗi Instance; `dict[instance_id → embedding]`; instance id đã lọc.
 
-**Tham số.** 5 View/Instance; tối thiểu 30 điểm nhìn thấy; sai số hiển thị 5%; nới crop 10% và 40%; trọng số crop có mask 0,5; bán kính splat tối đa 12 px; batch SigLIP2 64.
+**Tham số.** 5 View/Instance; tối thiểu 30 điểm nhìn thấy; sai số hiển thị 5%; nới crop 10% và 40%; trọng số crop có mask 0,5; bán kính splat tối đa 12 px; crop thu nhỏ còn cạnh dài 512 px; batch 16.
 
-### 5.2 Captioning — Qwen3-VL structured captions per Aspect *(C, dùng Qwen3-VL + xgrammar + Qwen3-Embedding)*
+### 5.2 Captioning — Qwen3-VL structured captions per Aspect *(C, dùng Qwen3-VL + Qwen3-Embedding)*
 
 **Mục đích.** Embedding ảnh mạnh về hình thức nhưng yếu với những câu hỏi về **công dụng** ("chỗ để ngồi"), **chất liệu** ("đồ bằng gỗ") hay **tên gọi khác** ("couch" và "sofa"). Kênh thứ hai biến mỗi Instance thành **văn bản có cấu trúc**: VLM viết riêng từng khía cạnh của vật, mỗi khía cạnh được nhúng thành một vector riêng. Khi truy vấn, Query chỉ được so với đúng khía cạnh mà nó hỏi tới. Tên và các tên gọi khác trong Caption còn là nhãn rời rạc mà cổng nhãn dùng (mục 6.3).
 
@@ -478,7 +480,7 @@ Trung bình trên nhiều View là một dạng **multi-view pooling**: giảm �
 
 > Sơ đồ: [Tạo mô tả, phần a — gợi ý trực quan trên các góc nhìn tốt nhất](../assets/diagrams/18-visual-prompting-captioning.drawio)
 
-> Sơ đồ: [Tạo mô tả, phần b — giải mã ràng buộc XGrammar và nhúng theo khía cạnh](../assets/diagrams/19-xgrammar-constrained-decoding.drawio)
+> Sơ đồ: [Tạo mô tả, phần b — giải mã ràng buộc XGrammar và nhúng theo khía cạnh](../assets/diagrams/19-xgrammar-constrained-decoding.drawio) (vẽ theo model cục bộ trước đây)
 
 **Bước 1 — Visual prompting** (`boxed_crop`, trong `caption_instances`). VLM cần biết **chính xác vật nào** đang được hỏi, trong khi vẫn thấy đủ ngữ cảnh để gọi đúng tên. Mỗi Instance dùng 3 View đầu tiên của kế hoạch (theo thứ hạng độ hiển thị), và ba kỹ thuật được kết hợp:
 
@@ -510,7 +512,7 @@ Trước khi đưa vào Qwen3-VL, mỗi ảnh được thu nhỏ sao cho $w\cdot
 
 Mọi khoá đều bắt buộc, không có khoá thừa (`additionalProperties: false`). Một Aspect được để chuỗi rỗng nếu ảnh không cho thấy khía cạnh đó, ví dụ không nhìn ra chất liệu; cách này tốt hơn ép VLM bịa thông tin. Bốn **Aspect** (identity, appearance, material, use) là trục chính của hệ thống: Query sau này cũng được gán Aspect để so khớp đúng khía cạnh.
 
-**Bước 4 — Schema-forced generation (constrained decoding).** Ở mỗi bước sinh token $t$, Qwen3-VL cho ra logits $\mathbf{z}_t\in\mathbb{R}^{|\mathcal{V}|}$. xgrammar duy trì trạng thái của một automaton đẩy xuống (pushdown automaton) biên dịch từ JSON Schema, và tính tập token hợp lệ $\mathcal{V}_t^{\text{ok}}$ (những token mà sau khi nối vào vẫn còn là tiền tố của một JSON đúng schema):
+**Bước 4 — Schema-forced generation (constrained decoding).** Ở mỗi bước sinh token $t$, Qwen3-VL cho ra logits $\mathbf{z}_t\in\mathbb{R}^{|\mathcal{V}|}$. Nhà cung cấp duy trì trạng thái của một automaton đẩy xuống (pushdown automaton) biên dịch từ JSON Schema, và tính tập token hợp lệ $\mathcal{V}_t^{\text{ok}}$ (những token mà sau khi nối vào vẫn còn là tiền tố của một JSON đúng schema):
 
 $$
 \tilde z_{t,v} = \begin{cases} z_{t,v} & v\in \mathcal{V}_t^{\text{ok}} \\ -\infty & \text{ngược lại}\end{cases},
@@ -518,13 +520,12 @@ $$
 y_t = \arg\max_v \tilde z_{t,v}\quad(\text{greedy})
 $$
 
-Hệ quả: **đầu ra luôn đúng cú pháp và đúng cấu trúc** (đủ khoá, đúng kiểu, độ dài trong giới hạn), không cần sinh lại hay sửa JSON bằng regex. Các chi tiết kỹ thuật (`infrastructure/models/qwen3_vl.py`), dùng chung cho Captioning, Query Parser, bộ khớp nhãn và bộ xếp hạng lại:
+Hệ quả: khi nhà cung cấp ép đúng schema, **đầu ra luôn đúng cú pháp và đúng cấu trúc** (đủ khoá, đúng kiểu, độ dài trong giới hạn), không cần sinh lại hay sửa JSON bằng regex. Các chi tiết kỹ thuật (`infrastructure/models/openrouter_generator.py`), dùng chung cho Captioning, Query Parser, bộ khớp nhãn và bộ xếp hạng lại:
 
-- Grammar được biên dịch **một lần** và cache theo nội dung schema; `LogitsProcessor` của xgrammar giữ trạng thái nên được tạo mới cho mỗi lần generate.
-- Kích thước vocabulary $|\mathcal{V}|$ lấy theo **lớp output** của model, không theo tokenizer (Qwen đệm thêm hàng vào ma trận embedding).
-- `any_whitespace=False`: nếu cho phép khoảng trắng tuỳ ý giữa các token JSON, model có thể sinh khoảng trắng mãi mà vẫn hợp lệ, và không ngân sách token nào đủ để JSON đóng lại.
-- Chuỗi có `minLength`/`maxLength` không dùng thêm `pattern`, vì xgrammar 0.2.8 khi đó bỏ qua giới hạn độ dài.
-- Greedy decoding (`do_sample=False`) cho kết quả **tái lập được**.
+- Schema được gửi kèm mỗi request (`response_format` kiểu `json_schema`, `strict`); `require_parameters` loại các nhà cung cấp không hỗ trợ.
+- Nhà cung cấp có thể ép schema không chặt, nên reply được kiểm tra lại (Bước 7).
+- Nhà cung cấp có thể thụt lề JSON, tốn thêm token; ngân sách token ở Bước 5 có đủ chỗ cho phần này.
+- Greedy decoding (`temperature=0`) giữ cho reply ổn định, nhưng dịch vụ từ xa không bảo đảm các reply giống hệt nhau.
 
 **Bước 5 — Ngân sách token suy ra từ schema** (`CAPTION_MAX_NEW_TOKENS`), không chọn tay:
 
@@ -534,7 +535,7 @@ $$
 
 Hệ số 12 token/ký tự là trường hợp xấu nhất: một ký tự ngoài BMP bị escape thành cặp surrogate `\uXXXX\uXXXX`. Với ngân sách này, một reply đúng schema luôn có đủ chỗ để đóng ngoặc. Trong thực tế reply ngắn hơn nhiều và dừng ngay khi JSON đóng. Khi schema thay đổi, ngân sách được tính lại từ chính các giới hạn của schema.
 
-**Bước 6 — Sinh theo lô** (`caption_batches`, `Qwen3VL.generate_many`). Các Instance được caption theo lô 32 (`CAPTION_BATCH_SIZE`). Prompt được đệm bên trái để token cuối của mọi hàng thẳng cột; mỗi hàng có một grammar matcher riêng nên mỗi reply vẫn đúng schema. Nếu một lô hết bộ nhớ GPU, lô được chia đôi và chạy lại, và kích thước nhỏ hơn được giữ cho schema đó trong suốt process; một mục đơn lẻ không vừa thì báo lỗi. Một `LogitsProcessor` đo thời điểm bước sinh đầu tiên để tách thời gian prefill khỏi thời gian sinh; `GenerationStats` (số reply, số lô, token prompt, token sinh, thời gian prefill, tổng thời gian) được ghi vào ghi chú của Stage. Mỗi Instance gọi một checkpoint để hỗ trợ huỷ.
+**Bước 6 — Sinh theo lô** (`caption_batches`, `OpenRouterGenerator.generate_many`). Các Instance được caption theo lô 32 (`CAPTION_BATCH_SIZE`), mỗi Instance một request và tối đa 8 request cùng lúc. Lỗi hoặc reply rỗng được thử lại, tổng cộng tối đa ba lần; sau đó job thất bại. `GenerationStats` (số reply, số lô, token prompt, token sinh, tổng thời gian, chi phí) được ghi vào ghi chú của Stage. Mỗi Instance gọi một checkpoint để hỗ trợ huỷ.
 
 **Bước 7 — Kiểm tra lần hai** (`parse_caption`). Dù decoding đã có ràng buộc, reply vẫn được kiểm tra lại (phòng trường hợp bị cắt ở `max_new_tokens`): cắt từ `{` đầu tiên đến `}` cuối cùng, parse JSON, `name` phải khác rỗng, `synonyms` lấy tối đa 3 phần tử, mọi chuỗi được `strip`. Nếu `identity` rỗng thì sinh tự động từ tên:
 
@@ -548,7 +549,7 @@ $$
 \mathbf{c}_{i,a} = \widehat{\mathbf{h}_{\text{last}}\bigl(\text{Qwen3Emb}(d_{i,a})\bigr)}
 $$
 
-(last-token pooling, tokenizer padding bên trái, tối đa 256 token, batch 32). Văn bản tài liệu được nhúng **không có instruction**; Query được nhúng **có instruction** (mục 6.4). Đây là thiết kế truy hồi bất đối xứng mà Qwen3-Embedding được huấn luyện. Mỗi Instance có tối đa 4 vector Caption.
+(batch 64). Văn bản tài liệu được nhúng **không có instruction**; Query được nhúng **có instruction** (mục 6.4). Đây là thiết kế truy hồi bất đối xứng mà Qwen3-Embedding được huấn luyện. Mỗi Instance có tối đa 4 vector Caption.
 
 **Vì sao tách theo Aspect thay vì một câu mô tả dài?**
 
@@ -559,13 +560,13 @@ $$
 | Không giải thích được vì sao khớp | Trả về **Aspect thắng** (`caption_aspect`) cho giao diện |
 | Đầu ra tự do, khó kiểm soát | Schema bảo đảm cấu trúc, độ dài và tên gọi khác |
 
-**Tham số.** 3 View/Instance; nới crop 60%; độ sáng nền 35%; khung đỏ dày $\max(2, \max(w,h)/150)$; tối đa $448^2$ pixel mỗi ảnh; lô 32; ngân sách 11 619 token; Qwen3-Embedding tối đa 256 token.
+**Tham số.** 3 View/Instance; nới crop 60%; độ sáng nền 35%; khung đỏ dày $\max(2, \max(w,h)/150)$; tối đa $448^2$ pixel mỗi ảnh; lô 32; ngân sách 11 619 token.
 
 ### 5.3 Dựng Instance và ảnh crop đánh dấu
 
 Sau Captioning, `GroundingLayer` hoàn tất `GroundedScene`:
 
-- **Dựng Instance** (`build_instances`, `domain/instance.py`): với mỗi Instance còn lại, tính centroid (trung bình điểm), bbox (min/max theo trục) trong hệ đã căn trọng lực, số điểm, độ tin cậy từ `InstanceMap`, và **màu trung vị** của các điểm (`median_color`, theo từng kênh RGB), kèm embedding SigLIP2, Caption và `dict[Aspect → embedding]`.
+- **Dựng Instance** (`build_instances`, `domain/instance.py`): với mỗi Instance còn lại, tính centroid (trung bình điểm), bbox (min/max theo trục) trong hệ đã căn trọng lực, số điểm, độ tin cậy từ `InstanceMap`, và **màu trung vị** của các điểm (`median_color`, theo từng kênh RGB), kèm embedding Embed 5 Pro, Caption và `dict[Aspect → embedding]`.
 - **Ảnh crop đánh dấu** (`marked_crops`, `application/grounding/instance_crops.py`): với View tốt nhất của mỗi Instance, cắt crop nới 40% (tối thiểu 32 px), vẽ khung đỏ quanh bbox nới 5% của vật, thu nhỏ để cạnh dài $\le 448$ px và nén JPEG chất lượng 90. Các crop này được lưu ở `crops/<id>.jpg` và dùng cho bước xếp hạng lại (mục 6.7).
 
 **Đầu ra của Grounding Layer.** `GroundedScene(instance_ids, instances, crops)`; `ModelPipeline` ghép thêm điểm, màu và camera thành `Reconstruction` để lưu.
@@ -574,7 +575,7 @@ Sau Captioning, `GroundingLayer` hoàn tất `GroundedScene`:
 
 ## 6. Query
 
-Query Engine nằm ở `application/grounding/query/` và dùng các model thường trú: Qwen3-VL (parser, bộ khớp nhãn, bộ xếp hạng lại), SigLIP2 (văn bản → kênh ảnh) và Qwen3-Embedding (văn bản → kênh Caption). Toàn bộ tính toán hình học chạy trên dữ liệu đã lưu của Scene (`instances.json`, embedding, camera).
+Query Engine nằm ở `application/grounding/query/` và dùng các adapter model: Qwen3-VL (parser, bộ khớp nhãn, bộ xếp hạng lại), Embed 5 Pro (văn bản → kênh ảnh) và Qwen3-Embedding (văn bản → kênh Caption). Toàn bộ tính toán hình học chạy trên dữ liệu đã lưu của Scene (`instances.json`, embedding, camera).
 
 ### 6.1 Luồng trả lời một Query (`QueryAnswerer.answer`)
 
@@ -621,7 +622,7 @@ Mỗi tổ hợp (phrase, phrase của object, Aspect, categories, có cắt hay
 
 - **Prompt** (`parse_prompt`) mô tả nghĩa của từng Relation và Aspect, số Anchor của mỗi Relation, cách chọn on/under/inside, và quy tắc cho `unsupported`. Câu Query được đặt ở dòng cuối dưới dạng **chuỗi JSON** và được ghi rõ là dữ liệu để phân tích, không phải lệnh (chống prompt injection).
 - **9 ví dụ mẫu** tiếng Anh và tiếng Việt, gồm một câu mô tả kiểu ScanRefer, một câu có thứ tự ("the second chair from the right" → `rightmost` với `ordinal=2`), một câu không có loại vật và một câu có phần `unsupported`. Một unit test đọc lại các ví dụ để chắc chúng vẫn là reply hợp lệ.
-- **Đa ngôn ngữ:** Query tiếng Việt được chuyển thành phrase tiếng Anh, là ngôn ngữ của Caption và của SigLIP2.
+- **Đa ngôn ngữ:** Query tiếng Việt được chuyển thành phrase tiếng Anh, là ngôn ngữ của Caption và của Embed 5 Pro.
 - **Schema-forced generation** như Captioning (mục 5.2, bước 4) với `PARSE_SCHEMA`: enum cho id, relation và aspect; số Anchor tối đa 2; ordinal là số nguyên 1–9; tối đa 1024 token mới.
 
 Ví dụ đầu ra cho "cái đèn gần sofa":
@@ -687,17 +688,11 @@ Cổng áp dụng cho target lẫn Anchor. Không có ứng viên nào qua cổn
 
 > Sơ đồ: [Xếp hạng lai (`rank_instances`) — chuẩn hóa z-score, cổng nhãn và điểm tương đối](../assets/diagrams/20-hybrid-ranking-label-gate.drawio)
 
-**(1) Điểm kênh ảnh.** Văn bản ngắn được bọc template giống cách SigLIP2 được huấn luyện (`siglip_query_text`):
+**(1) Điểm kênh ảnh.** Phrase được nhúng như một câu truy vấn (`input_type: search_query`), còn các crop đã được nhúng như tài liệu (`search_document`):
 
 $$
-\tau(p) = \begin{cases}\texttt{lower}(\text{"This is a photo of } p\text{."}) & 1\le |\text{từ}(p)|\le 4\\ \texttt{lower}(p) & \text{ngược lại}\end{cases}
+\mathbf{q}^{\text{img}} = \widehat{\text{Embed}_{\text{text}}(p)},\qquad s^{\text{img}}_i = \mathbf{e}_i^{\top}\mathbf{q}^{\text{img}}
 $$
-
-$$
-\mathbf{q}^{\text{img}} = \widehat{\text{SigLIP2}_{\text{text}}(\tau(p))}\ (\text{cắt tối đa 64 token}),\qquad s^{\text{img}}_i = \mathbf{e}_i^{\top}\mathbf{q}^{\text{img}}
-$$
-
-Việc cắt 64 token được bật tường minh (`truncation=True, max_length=64`) vì `SiglipProcessor` không tự cắt.
 
 **(2) Điểm kênh Caption, chọn Aspect tốt nhất** (`best_description`). Query được nhúng **có instruction**:
 
@@ -958,12 +953,12 @@ SQLite: bảng Scene (trạng thái, Stage, lỗi, thời gian, số Instance) v
 | `points.ply` | PLY nhị phân little-endian: x, y, z float32 + r, g, b uint8 (tự encode/decode) |
 | `instance_ids.bin` | int32 LE, **một giá trị cho mỗi điểm, cùng thứ tự với PLY** ($-1$ = không thuộc Instance) |
 | `instances.json` | Mỗi Instance: id, centroid, bbox_min, bbox_max, Caption (name, synonyms, 4 Aspect), số điểm, độ tin cậy, màu trung vị |
-| `embeddings.npy` | $(N_{\text{inst}}, D)$ embedding SigLIP2 |
+| `embeddings.npy` | $(N_{\text{inst}}, D)$ embedding Embed 5 Pro |
 | `caption_embeddings.npy` | $(N_{\text{inst}}, 4, D')$: mỗi Instance một hàng cho mỗi Aspect **theo đúng thứ tự enum** identity, appearance, material, use; hàng toàn 0 nghĩa là Aspect trống. Thứ tự này là một phần của định dạng lưu trữ |
 | `cameras.npz` | `cam_to_world` của mọi camera chụp, dùng cho viewer mặc định |
 | `crops/<id>.jpg` | Ảnh crop đánh dấu của mỗi Instance, dùng cho bước xếp hạng lại |
 
-Một Scene đã lưu giữ embedding của các model đã dựng nó; vì vậy model SigLIP2 và Qwen3-Embedding phải giữ nguyên giữa lúc dựng Scene và lúc truy vấn.
+Một Scene đã lưu giữ embedding của các model đã dựng nó; Query trên một Scene có vector khác độ dài bị từ chối, kèm yêu cầu tạo lại Scene.
 
 ### 7.4 API
 
@@ -988,7 +983,7 @@ Một Scene đã lưu giữ embedding của các model đã dựng nó; vì vậ
 ## 8. Kiểm thử
 
 - Unit test (`tests/unit/`) chỉ chứa logic thuần: không filesystem, SQLite, thread, FastAPI, `torch` hay `open3d`. Test không bao giờ nạp model hay tải trọng số: model được truy cập qua các Protocol mà nơi dùng khai báo, và các fake trong `tests/support/fakes.py` tuân theo các Protocol đó nên được type checker kiểm tra. Test chạy trên CI không cần GPU.
-- Các phần được test: domain (Scene, Instance, ParsedQuery), Reconstruction (đổi camera, lọc depth, đám mây điểm, căn trọng lực: đồng thuận, chọn mặt phẳng, phép xoay), Perception (chọn mask, MaskClustering, độ tin cậy, chọn View phủ), Grounding (lập kế hoạch View, splat/crop, parse Caption, Captioning theo lô), Query (parser và các ví dụ trong prompt, cổng nhãn, LRU cache, ranking, thuộc tính, spatial, rerank, answer), model wrapper (Qwen3-VL theo lô, `ResidentModel`, SigLIP2), cấu hình, và các module đánh giá (căn hệ toạ độ, AP, depth, sinh Query, ScanRefer/Nr3D, replay).
+- Các phần được test: domain (Scene, Instance, ParsedQuery), Reconstruction (đổi camera, lọc depth, đám mây điểm, căn trọng lực: đồng thuận, chọn mặt phẳng, phép xoay), Perception (chọn mask, MaskClustering, độ tin cậy, chọn View phủ), Grounding (lập kế hoạch View, splat/crop, parse Caption, Captioning theo lô), Query (parser và các ví dụ trong prompt, cổng nhãn, LRU cache, ranking, thuộc tính, spatial, rerank, answer), model wrapper (các adapter OpenRouter), cấu hình, và các module đánh giá (căn hệ toạ độ, AP, depth, sinh Query, ScanRefer/Nr3D, replay).
 - Kiểm tra tĩnh: ruff (lint + format), ty (type checker), ESLint, Prettier, typecheck TypeScript; mọi warning khi chạy test đều là lỗi (`filterwarnings = ["error"]`).
 
 ---
@@ -1101,7 +1096,7 @@ Chi tiết:
 - Nhãn màu trong bộ Query tự động được sinh từ màu điểm 3D, nên kết quả nhóm thuộc tính có thể khác với câu do người viết.
 - Bộ đánh giá chỉ gồm Query tiếng Anh; Query tiếng Việt được parser chuyển thành phrase tiếng Anh nhưng không có bộ Query tiếng Việt để đo.
 - Các hằng số xếp hạng và spatial (tỉ lệ điểm, số mũ phrase, hệ số nhãn khớp lỏng, độ suy giảm, biên ứng viên) được chọn theo kinh nghiệm và được kiểm tra bằng chế độ replay trên CPU.
-- Một Scene đã lưu gắn với các model nhúng đã dựng nó; đổi model SigLIP2 hoặc Qwen3-Embedding đòi hỏi dựng lại Scene.
+- Một Scene đã lưu gắn với các model nhúng đã dựng nó; đổi model Embed 5 Pro hoặc Qwen3-Embedding đòi hỏi dựng lại Scene.
 
 ---
 
@@ -1116,14 +1111,14 @@ Chi tiết:
 | Masking | cạnh dài ảnh / lưới điểm / pred IoU / stability / diện tích tối thiểu / số mask tối đa | 1024 px / 48² / 0,8 / 0,9 / 0,1% / 255 |
 | Merging | sai số hiển thị / tỉ lệ thấy / tỉ lệ chứa / tỉ lệ đồng thuận / View quan sát tối thiểu / điểm mỗi mask / mask mỗi cụm / phiếu tối thiểu / điểm mỗi Instance | 5% / 0,3 / 0,3 / 0,3 / 2 / 20 / 2 / 1 / 50 |
 | Độ tin cậy | điểm nhìn thấy tối thiểu mỗi View | 20 |
-| Embedding | View/Instance / điểm tối thiểu / nới crop / trọng số crop có mask / bán kính splat tối đa / batch SigLIP2 | 5 / 30 / 10%, 40% / 0,5 / 12 px / 64 |
+| Embedding | View/Instance / điểm tối thiểu / nới crop / trọng số crop có mask / bán kính splat tối đa / batch | 5 / 30 / 10%, 40% / 0,5 / 12 px / 16 |
 | Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô / ngân sách token | 3 / 60% / 35% / 448² / 32 / 11 619 |
 | Caption schema | name / synonyms / mỗi Aspect | 1–40 ký tự / ≤ 3 × 40 ký tự / ≤ 200 ký tự |
-| Qwen3-Embedding | độ dài tối đa / batch | 256 token / 32 |
+| Qwen3-Embedding | batch | 64 |
 | Ảnh crop đánh dấu | nới crop / nới khung / cạnh dài / JPEG | 40% / 5% / 448 px / 90 |
 | Query Parser | object / ràng buộc / categories / ordinal / token mới / lô / cache | 4 / 4 / 3 / 1–9 / 1024 / 32 / 256 câu |
 | Cổng nhãn | hệ số khớp lỏng / cache bộ khớp nhãn / token xác nhận | 0,9 / 512 / 16 |
-| Ranking | template SigLIP2 (≤ 4 từ) / token văn bản SigLIP2 / tỉ lệ điểm (object không có categories) | "This is a photo of {}." / 64 / 0,5 |
+| Ranking | tỉ lệ điểm (object không có categories) | 0,5 |
 | Thuộc tính | trọng số / σ màu trong Lab / điểm màu khi không có màu | 0,5 / 20 / 0,5 |
 | Spatial | falloff $\gamma$ / ứng viên Anchor / biên Caption / biên ảnh / tỉ lệ Relation / tỉ lệ cắt target không có categories | 0,1·D / 5 / 0,1 / 0,05 / 0,5 / 0,5 |
 | Spatial | số mũ điểm phrase của target / Anchor | 1 / 0,5 |
@@ -1135,7 +1130,7 @@ Chi tiết:
 
 | Câu hỏi | Ý trả lời |
 |---|---|
-| Vì sao cần hai kênh, không dùng mỗi SigLIP2? | SigLIP2 mạnh về hình thức nhưng yếu với công dụng, chất liệu, tên gọi khác; Caption theo Aspect bù phần đó. z-score trong Scene cho phép hợp nhất hai thang khác nhau mà không cần tinh chỉnh. |
+| Vì sao cần hai kênh, không dùng mỗi Embed 5 Pro? | Embed 5 Pro mạnh về hình thức nhưng yếu với công dụng, chất liệu, tên gọi khác; Caption theo Aspect bù phần đó. z-score trong Scene cho phép hợp nhất hai thang khác nhau mà không cần tinh chỉnh. |
 | Vì sao không dùng top-k? | Số lượng không nói lên mức liên quan: 10 cái ghế thì phải trả về 10. Thay bằng cổng nhãn (loại vật trong Caption) và tỉ lệ điểm. |
 | Vì sao lọc bằng tên trong Caption mà không dùng ngưỡng điểm? | Điểm thô của vật đúng, vật sai và vật không có trong cảnh chồng lấn nhau, còn tên là tín hiệu rời rạc. Khi tên không khớp chữ, Qwen3-VL chọn trong danh sách tên của cảnh và xác nhận từng tên bằng câu hỏi yes/no, nên từ đồng nghĩa ("couch"/"sofa") vẫn được nhận mà vật vắng mặt vẫn bị từ chối (78% trên 50 Query vật vắng mặt). |
 | Constrained decoding có làm giảm chất lượng không? | Grammar chỉ loại các token làm JSON sai; trong những token còn lại, model vẫn chọn theo phân phối của nó. Đổi lại không bao giờ phải sinh lại vì JSON hỏng, và ngân sách token suy ra từ schema bảo đảm reply luôn đóng được. |

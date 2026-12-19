@@ -27,7 +27,7 @@ Mỗi **run** cấp cho các tầng một loại đầu vào, để mỗi tầng
 ## 1. Cần có
 
 - `uv` trên máy (Windows PowerShell trong các lệnh bên dưới).
-- Google Drive và một GPU runtime chạy được Jupyter với Python 3.13: Colab (A100 hoặc L4) hoặc Kaggle. Qwen3-VL 8B, SigLIP2 và Qwen3-Embedding cùng nằm trên GPU, nên T4 nhiều khả năng không đủ bộ nhớ.
+- Google Drive và một GPU runtime chạy được Jupyter với Python 3.13: Colab (A100 hoặc L4) hoặc Kaggle. GPU chỉ chạy DA3, GeoCalib và SAM2; Qwen3-VL và hai model nhúng chạy qua OpenRouter, nên cần secret `OPENROUTER_API_KEY`. Chưa đo lại mức bộ nhớ tối thiểu.
 - Dữ liệu gốc:
 
 | Dữ liệu | Ví dụ vị trí | Upload? |

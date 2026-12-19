@@ -7,7 +7,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 1. The viewer (`frontend/`) shrinks each photo in the browser (`features/upload/photos.ts`) and uploads a Capture one View per request (`presentation/api/routes/captures.py`).
 2. `POST /scenes` runs the `CreateScene` use case, which hands the Capture to `application.jobs.JobRunner`: one job at a time, on a background thread, reporting Stages and notes to SQLite through `StoreJobReporter`; the viewer polls `/jobs/{id}`.
 3. The job runs `application.jobs.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `JobRunner` writes to the Scene directory through the `ReconstructionRepository`.
-4. `POST /scenes/{id}/query` runs the `QueryScene` use case, which loads the stored Instances and calls `QueryAnswerer.answer` (`application.grounding.query`) with the resident models; the viewer colours the matches.
+4. `POST /scenes/{id}/query` runs the `QueryScene` use case, which loads the stored Instances and calls `QueryAnswerer.answer` (`application.grounding.query`) with the shared model adapters; the viewer colours the matches.
 
 ## Packages
 
@@ -18,7 +18,7 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 | `domain/` | Plain types and the rules on them, one module per concept, also the types passed between layers (`SceneGeometry`, `ViewData`, `InstanceMap`, `ViewMasks`, `Match`, `Answer`); no framework imports |
 | `application/reconstruction/`, `application/perception/`, `application/grounding/` | The three layers, each with its `<layer>_layer.py` and the Protocols it needs in `ports.py` |
 | `application/grounding/query/` | Query answering: `QueryAnswerer`, parser, label gate, ranking, attributes, Relation solver, reranker |
-| `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding), Qwen3-VL through OpenRouter, `ResidentModel`, GPU memory release |
+| `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2), the OpenRouter adapters (Qwen3-VL, both embedding models), GPU memory release |
 | `application/jobs/` | `ModelPipeline` chains the layers, `JobRunner` runs it as a job |
 | `application/use_cases/` | One class per action of the API that changes or combines state (`StartCapture`, `AddView`, `CreateScene`, `DeleteScene`, `CancelJob`, `QueryScene`) |
 | `application/repositories.py` | The Protocols the use cases and the job store and load through: `SceneRepository` and `JobRepository` (both `SqliteSceneRepository`, since a job is a row of its Scene), `CaptureRepository`, `ReconstructionRepository` |
@@ -37,7 +37,7 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 |---|---|---|---|
 | `ReconstructionLayer` | Views | `SceneGeometry` (points, colours, triangles, `ViewData`, point spacing, gravity flag) | Reconstructing — DA3, Fusing — depth point cloud, Aligning — GeoCalib + RANSAC |
 | `PerceptionLayer` | `SceneGeometry`, photos | `InstanceMap` (Instance id per point, confidence per Instance) | Masking — SAM2, Merging — MaskClustering |
-| `GroundingLayer` | `SceneGeometry`, `InstanceMap`, photos | `GroundedScene` (Instances with image embedding, Caption, Aspect embeddings, crops) | Embedding — SigLIP2, Captioning — Qwen3-VL |
+| `GroundingLayer` | `SceneGeometry`, `InstanceMap`, photos | `GroundedScene` (Instances with image embedding, Caption, Aspect embeddings, crops) | Embedding — Embed 5 Pro, Captioning — Qwen3-VL |
 
 `ModelPipeline` takes the first two through Protocols, so the evaluation swaps in ground truth behind them:
 
@@ -64,7 +64,7 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 | `points.ply` | binary little-endian xyz float32 + rgb uint8 | point order and count fixed from Fusing on |
 | `instance_ids.bin` | int32 per point, −1 for none | same order as `points.ply` |
 | `instances.json` | id, point count, centroid, box, confidence, colour, Caption | |
-| `embeddings.npy` | SigLIP2 embedding per Instance | |
+| `embeddings.npy` | image embedding per Instance | |
 | `caption_embeddings.npy` | one row per `Aspect`, in enum order, zeros for an empty Aspect | `Aspect` member names and order fixed |
 | `cameras.npz`, `crops/<id>.jpg` | capture cameras (default viewers); marked crop per Instance (reranker) | |
 

@@ -16,8 +16,6 @@ FRAMEWORKS = frozenset(
         "sqlite3",
         "starlette",
         "torch",
-        "transformers",
-        "xgrammar",
     }
 )
 
