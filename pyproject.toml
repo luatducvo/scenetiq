@@ -41,6 +41,7 @@ optional-dependencies.gpu = [
 
 [dependency-groups]
 dev = [
+  "httpx2>=2",
   "pre-commit>=4.7",
   "pytest>=9.2",
   "ruff>=0.12",
@@ -108,7 +109,10 @@ analysis.allowed-unresolved-imports = [
 [tool.pytest]
 addopts = [ "-ra", "--strict-markers", "--strict-config", "--import-mode=importlib" ]
 filterwarnings = [ "error" ]
-markers = [ "unit: pure logic, no filesystem, SQLite, threads, FastAPI, open3d or torch" ]
+markers = [
+  "unit: pure logic, no filesystem, SQLite, threads, FastAPI, open3d or torch",
+  "integration: the API over a temporary storage root with fake models, no open3d or torch",
+]
 pythonpath = [ "." ]
 testpaths = [ "tests" ]
 xfail_strict = true
