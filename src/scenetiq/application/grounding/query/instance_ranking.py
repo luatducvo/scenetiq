@@ -31,7 +31,7 @@ def standardize(values: Sequence[float]) -> list[float]:
     return ((array - array.mean()) / deviation).tolist()
 
 
-def run_query(
+def rank_instances(
     instances: list[Instance],
     image_query: FloatArray,
     caption_query: FloatArray,
@@ -41,7 +41,7 @@ def run_query(
 ) -> list[Match]:
     if not instances:
         return []
-    embeddings = [inst.embedding for inst in instances]
+    embeddings = [inst.image_embedding for inst in instances]
     if any(e is None for e in embeddings):
         raise MissingEmbeddingsError("Scene Instances have no embeddings yet")
     ids = [inst.instance_id for inst in instances]

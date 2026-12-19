@@ -16,7 +16,7 @@ class FakeTextEncoder:
         self.vectors = vectors
         self.calls: list[str] = []
 
-    def encode(self, text: str) -> FloatArray:
+    def encode_text(self, text: str) -> FloatArray:
         self.calls.append(text)
         return self.vectors[text]
 

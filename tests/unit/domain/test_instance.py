@@ -27,12 +27,12 @@ def test_build_instances_groups_points_by_id() -> None:
     np.testing.assert_allclose(first.bbox_min, [0.0, 0.0, 0.0])
     np.testing.assert_allclose(first.bbox_max, [2.0, 4.0, 6.0])
     assert first.centroid.dtype == np.float32
-    assert first.embedding is embedding
+    assert first.image_embedding is embedding
     assert first.caption == cup.caption
     assert first.caption_embeddings == cup.embeddings
 
     assert second.instance_id == 1
-    assert second.embedding is None
+    assert second.image_embedding is None
     assert second.caption == lamp.caption
 
 

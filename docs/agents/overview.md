@@ -58,7 +58,8 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 ## Rules
 
-- A layer imports only from `scenetiq.domain` and itself, never from another layer or from `infrastructure`; it reaches models through the Protocols in its `ports.py`: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A type or helper two layers need belongs to `domain` (`project_visible` is in `domain.camera`).
+- `domain` imports nothing else from the project; `application` imports only `domain`; `infrastructure` imports `domain` and the `ports.py` and `errors.py` of `application`; `api` imports `application`, `domain` and `config`. `tests/architecture/` checks this, and that `domain` and `application` import no web, database or GPU library.
+- A layer imports only from `scenetiq.domain`, `application.errors` and itself, never from another layer or from `infrastructure`; it reaches models through the Protocols in its `ports.py`: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A type or helper two layers need belongs to `domain` (`project_visible` is in `domain.camera`).
 - A use case raises an `ApplicationError`, never an `HTTPException`; a new kind of failure gets its own subclass, so `api/error_handlers.py` stays the only place with status codes.
 - `ModelPipeline` only chains the layers and builds the `Reconstruction`; Stage logic lives in a layer.
 - Points keep the order and count of the Fusing output to the end; never reorder or filter them.

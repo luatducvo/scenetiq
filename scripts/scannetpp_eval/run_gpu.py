@@ -244,7 +244,7 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
         tick = time.monotonic()
         plain = no_parser.answer(text, plain_scene)
         plain_seconds = time.monotonic() - tick
-        image_vectors.append(models.query.text_encoder.encode(text))
+        image_vectors.append(models.query.text_encoder.encode_text(text))
         caption_vectors.append(models.query.caption_encoder.encode_query(text))
         answers.append(
             {

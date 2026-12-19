@@ -110,6 +110,7 @@ analysis.allowed-unresolved-imports = [
 addopts = [ "-ra", "--strict-markers", "--strict-config", "--import-mode=importlib" ]
 filterwarnings = [ "error" ]
 markers = [
+  "architecture: which package may import which, read from the source",
   "unit: pure logic, no filesystem, SQLite, threads, FastAPI, open3d or torch",
   "integration: the API over a temporary storage root with fake models, no open3d or torch",
 ]

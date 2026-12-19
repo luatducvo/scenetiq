@@ -49,7 +49,7 @@ def test_recording_plays_back_what_it_recorded() -> None:
         )
     )
     assert models.label_matcher is not None
-    models.text_encoder.encode("chair")
+    models.text_encoder.encode_text("chair")
     models.caption_encoder.encode_query("table")
     models.query_parser.parse("the black chair left of the table")
     models.label_matcher.matching_labels("seat", ["desk", "stool"])
@@ -59,12 +59,12 @@ def test_recording_plays_back_what_it_recorded() -> None:
     text, caption = played.text_encoder, played.caption_encoder
     parser, matcher = played.query_parser, played.label_matcher
     assert matcher is not None
-    assert text.encode("chair") == pytest.approx(known["chair"])
+    assert text.encode_text("chair") == pytest.approx(known["chair"])
     assert caption.encode_query("table") == pytest.approx(known["table"])
     assert parser.parse("the black chair left of the table") == PARSED
     assert matcher.matching_labels("seat", ["desk", "stool"]) == {"stool"}
     with pytest.raises(ReplayMissError):
-        text.encode("sofa")
+        text.encode_text("sofa")
     with pytest.raises(ReplayMissError):
         matcher.matching_labels("seat", ["stool"])
 

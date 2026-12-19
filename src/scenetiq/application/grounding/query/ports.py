@@ -7,11 +7,11 @@ from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.query import ParsedQuery
 
 
-class TextEncoder(Protocol):
-    def encode(self, text: str) -> FloatArray: ...
+class ImageTextEncoder(Protocol):
+    def encode_text(self, text: str) -> FloatArray: ...
 
 
-class QueryEncoder(Protocol):
+class CaptionQueryEncoder(Protocol):
     def encode_query(self, text: str) -> FloatArray: ...
 
 

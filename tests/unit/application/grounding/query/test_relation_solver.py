@@ -24,8 +24,8 @@ from scenetiq.application.grounding.query.relation_solver import (
     nearest_to,
     on,
     ordering_score,
+    rank_by_relations,
     right_of,
-    run_spatial_query,
     scene_extent,
     smallest,
     solve,
@@ -173,7 +173,7 @@ def test_spatial_query_returns_the_match_with_its_anchors() -> None:
         ],
         "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
-    matches = run_spatial_query(
+    matches = rank_by_relations(
         [TABLE, CUP, FLOOR_CUP], cup_on_table(), {"a": rankings["cup"], "b": rankings["table"]}
     )
     assert matches is not None
@@ -191,7 +191,7 @@ def test_spatial_query_without_any_assignment() -> None:
         constraints=(Constraint(Relation.NEAR, "a", ("b",)),),
     )
     only_cup = [Match(CUP.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)]
-    assert run_spatial_query([CUP], parsed, {"a": only_cup, "b": only_cup}) is None
+    assert rank_by_relations([CUP], parsed, {"a": only_cup, "b": only_cup}) is None
 
 
 def test_spatial_query_keeps_every_target_that_fits_the_relations() -> None:
@@ -202,7 +202,7 @@ def test_spatial_query_keeps_every_target_that_fits_the_relations() -> None:
         "a": [Match(c.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY) for c in cups],
         "b": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
-    matches = run_spatial_query([TABLE, *cups], cup_on_table(), rankings)
+    matches = rank_by_relations([TABLE, *cups], cup_on_table(), rankings)
     assert matches is not None
     assert sorted(m.instance_id for m in matches) == [c.instance_id for c in cups]
 
@@ -215,7 +215,7 @@ def test_spatial_query_drops_targets_far_below_the_best_relation_score() -> None
         ],
         "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
-    matches = run_spatial_query(
+    matches = rank_by_relations(
         [TABLE, CUP, FLOATING_CUP],
         cup_on_table(),
         {"a": rankings["cup"], "b": rankings["table"]},
@@ -230,7 +230,7 @@ def test_spatial_query_where_no_target_fits_the_relations() -> None:
         "table": [Match(TABLE.instance_id, 1.0, 0.90, 0.0, Aspect.IDENTITY)],
     }
     assert (
-        run_spatial_query(
+        rank_by_relations(
             [TABLE, FLOOR_CUP], cup_on_table(), {"a": rankings["cup"], "b": rankings["table"]}
         )
         is None
@@ -323,12 +323,12 @@ def test_solve_weighs_assignments_by_phrase_scores() -> None:
 
 def test_spatial_query_without_anchor_candidates_is_not_applied() -> None:
     rankings = {"a": [Match(CUP.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)], "b": []}
-    assert run_spatial_query([TABLE, CUP], cup_on_table(), rankings) is None
+    assert rank_by_relations([TABLE, CUP], cup_on_table(), rankings) is None
 
 
 def test_spatial_query_returns_nothing_when_the_target_has_no_candidate() -> None:
     rankings = {"a": [], "b": [Match(TABLE.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)]}
-    assert run_spatial_query([TABLE, CUP], cup_on_table(), rankings) == []
+    assert rank_by_relations([TABLE, CUP], cup_on_table(), rankings) == []
 
 
 def test_spatial_query_cuts_unnamed_targets_by_phrase_score() -> None:
@@ -340,7 +340,7 @@ def test_spatial_query_cuts_unnamed_targets_by_phrase_score() -> None:
         for c, score in zip(cups, (1.0, 0.6, 0.3), strict=True)
     ]
     table = [Match(TABLE.instance_id, 1.0, 0.9, 0.0, Aspect.IDENTITY)]
-    matches = run_spatial_query([TABLE, *cups], cup_on_table(), {"a": ranked, "b": table})
+    matches = rank_by_relations([TABLE, *cups], cup_on_table(), {"a": ranked, "b": table})
     assert matches is not None
     assert [m.instance_id for m in matches] == [10, 11]
     assert [m.score for m in matches] == pytest.approx([1.0, 0.6])

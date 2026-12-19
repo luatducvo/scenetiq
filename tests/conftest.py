@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-LAYERS = ("unit", "integration")
+LAYERS = ("unit", "integration", "architecture")
 
 _TESTS_ROOT = Path(__file__).parent
 

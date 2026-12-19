@@ -107,8 +107,8 @@ def ranking_scores(
 ) -> dict[str, dict[int, float]]:
     ids = [inst.instance_id for inst in instances]
     image = [
-        float(np.asarray(inst.embedding, np.float32) @ image_query)
-        if inst.embedding is not None
+        float(np.asarray(inst.image_embedding, np.float32) @ image_query)
+        if inst.image_embedding is not None
         else 0.0
         for inst in instances
     ]

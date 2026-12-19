@@ -461,7 +461,7 @@ def apply_candidate_margin(
     ]
 
 
-def run_spatial_query(
+def rank_by_relations(
     instances: Sequence[Instance],
     parsed: ParsedQuery,
     rankings: Mapping[str, Sequence[Match]],

@@ -52,9 +52,11 @@ def save_reconstruction(directory: Path, reconstruction: Reconstruction) -> None
             directory / CAMERAS_FILE,
             cam_to_world=np.stack([c.cam_to_world for c in reconstruction.cameras]),
         )
-    with_embedding = [inst.embedding for inst in instances if inst.embedding is not None]
-    if instances and len(with_embedding) == len(instances):
-        np.save(directory / EMBEDDINGS_FILE, np.stack(with_embedding).astype(np.float32))
+    image_embeddings = [
+        inst.image_embedding for inst in instances if inst.image_embedding is not None
+    ]
+    if instances and len(image_embeddings) == len(instances):
+        np.save(directory / EMBEDDINGS_FILE, np.stack(image_embeddings).astype(np.float32))
     if instances:
         width = len(next(iter(instances[0].caption_embeddings.values())))
         stored = np.zeros((len(instances), len(Aspect), width), dtype=np.float32)
@@ -82,7 +84,7 @@ def load_instances(directory: Path) -> list[Instance]:
                 centroid=np.asarray(row["centroid"], dtype=np.float32),
                 bbox_min=np.asarray(row["bbox_min"], dtype=np.float32),
                 bbox_max=np.asarray(row["bbox_max"], dtype=np.float32),
-                embedding=None if embeddings is None else embeddings[i],
+                image_embedding=None if embeddings is None else embeddings[i],
                 caption=_caption_from_json(row["caption"]),
                 caption_embeddings=_description_embeddings(caption_embeddings[i]),
                 point_count=int(row.get("point_count", 0)),

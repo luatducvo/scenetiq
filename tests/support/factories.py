@@ -28,5 +28,5 @@ def make_instance(
         bbox_max=high,
         caption=Caption("object", identity="An object.") if caption is None else caption,
         caption_embeddings=caption_embeddings,
-        embedding=embedding,
+        image_embedding=embedding,
     )

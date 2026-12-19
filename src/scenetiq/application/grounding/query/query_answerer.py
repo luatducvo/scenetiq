@@ -10,16 +10,16 @@ from scenetiq.application.grounding.query.attribute_scoring import (
     attribute_factors,
     phrase_attributes,
 )
-from scenetiq.application.grounding.query.instance_ranking import run_query
+from scenetiq.application.grounding.query.instance_ranking import rank_instances
 from scenetiq.application.grounding.query.label_gate import gate_instances
 from scenetiq.application.grounding.query.ports import (
+    CaptionQueryEncoder,
+    ImageTextEncoder,
     LabelMatcher,
-    QueryEncoder,
     QueryParser,
     Reranker,
-    TextEncoder,
 )
-from scenetiq.application.grounding.query.relation_solver import run_spatial_query
+from scenetiq.application.grounding.query.relation_solver import rank_by_relations
 from scenetiq.application.grounding.query.reranker import RERANK_COUNT, wants_rerank
 from scenetiq.domain.camera import Viewer
 from scenetiq.domain.instance import Aspect, Instance
@@ -30,8 +30,8 @@ _QUERY_SCORE_RATIO = 0.5
 
 @dataclass(frozen=True)
 class QueryModels:
-    text_encoder: TextEncoder
-    caption_encoder: QueryEncoder
+    text_encoder: ImageTextEncoder
+    caption_encoder: CaptionQueryEncoder
     query_parser: QueryParser
     label_matcher: LabelMatcher | None = None
     reranker: Reranker | None = None
@@ -61,7 +61,7 @@ class QueryAnswerer:
             parsed, unsupported = _without_viewer_relations(parsed, unsupported)
         matches = None
         if parsed is not None and parsed.constraints:
-            matches = run_spatial_query(
+            matches = rank_by_relations(
                 scene.instances,
                 parsed,
                 {o.object_id: ranker.rank(o.phrase, o, False) for o in parsed.objects},
@@ -101,9 +101,9 @@ class _PhraseRanker:
         if key not in self._rankings:
             allowed = self._allowed(wanted, parsed)
             self._rankings[key] = (
-                run_query(
+                rank_instances(
                     self._instances,
-                    self._models.text_encoder.encode(phrase),
+                    self._models.text_encoder.encode_text(phrase),
                     self._models.caption_encoder.encode_query(phrase),
                     _QUERY_SCORE_RATIO if cut and not wanted.categories else None,
                     wanted.aspects,

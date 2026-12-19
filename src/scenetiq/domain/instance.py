@@ -46,7 +46,7 @@ class Instance:
     bbox_max: FloatArray
     caption: Caption
     caption_embeddings: dict[Aspect, FloatArray]
-    embedding: FloatArray | None = None
+    image_embedding: FloatArray | None = None
     point_count: int = 0
     confidence: float = 1.0
     color: tuple[int, int, int] | None = None
@@ -79,7 +79,7 @@ def build_instances(
                 centroid=member.mean(axis=0).astype(np.float32),
                 bbox_min=member.min(axis=0).astype(np.float32),
                 bbox_max=member.max(axis=0).astype(np.float32),
-                embedding=embeddings.get(int(iid)),
+                image_embedding=embeddings.get(int(iid)),
                 caption=embedded.caption,
                 caption_embeddings=dict(embedded.embeddings),
                 point_count=len(member),

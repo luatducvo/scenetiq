@@ -64,7 +64,7 @@ class SigLIP2:
             return np.zeros((0, 0), dtype=np.float32)
         return np.concatenate(out).astype(np.float32)
 
-    def encode(self, text: str) -> FloatArray:
+    def encode_text(self, text: str) -> FloatArray:
         with self._resident.use() as (model, processor):
             return self._encode_text(model, processor, text)
 

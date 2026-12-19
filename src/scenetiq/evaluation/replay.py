@@ -8,10 +8,10 @@ from typing import Any
 import numpy as np
 
 from scenetiq.application.grounding.query.ports import (
+    CaptionQueryEncoder,
+    ImageTextEncoder,
     LabelMatcher,
-    QueryEncoder,
     QueryParser,
-    TextEncoder,
 )
 from scenetiq.application.grounding.query.query_answerer import QueryModels
 from scenetiq.domain.arrays import FloatArray
@@ -171,10 +171,10 @@ def _played(store: dict, key: str, what: str):
 @dataclass
 class _RecordingTextEncoder:
     recording: Recording
-    inner: TextEncoder
+    inner: ImageTextEncoder
 
-    def encode(self, text: str) -> FloatArray:
-        vector = self.inner.encode(text)
+    def encode_text(self, text: str) -> FloatArray:
+        vector = self.inner.encode_text(text)
         self.recording.image[text] = np.asarray(vector, dtype=np.float32)
         return vector
 
@@ -182,7 +182,7 @@ class _RecordingTextEncoder:
 @dataclass
 class _RecordingQueryEncoder:
     recording: Recording
-    inner: QueryEncoder
+    inner: CaptionQueryEncoder
 
     def encode_query(self, text: str) -> FloatArray:
         vector = self.inner.encode_query(text)
@@ -220,7 +220,7 @@ class _RecordingMatcher:
 class _PlayedTextEncoder:
     recording: Recording
 
-    def encode(self, text: str) -> FloatArray:
+    def encode_text(self, text: str) -> FloatArray:
         return _played(self.recording.image, text, "image text embedding")
 
 
