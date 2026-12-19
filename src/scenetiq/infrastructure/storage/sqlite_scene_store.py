@@ -1,22 +1,14 @@
 from __future__ import annotations
 
-import shutil
 import sqlite3
 import threading
-import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
 from scenetiq.domain.job import JobEvent, JobEventKind, JobStatus
-from scenetiq.domain.reconstruction import Reconstruction
 from scenetiq.domain.scene_record import SceneRecord
-from scenetiq.storage.artifacts import save_reconstruction
 
 INTERRUPTED_REASON = "interrupted by restart"
-_TEMP_SUFFIX = ".tmp"
-
-
-class UnknownCaptureError(LookupError): ...
 
 
 _SCHEMA = """
@@ -53,9 +45,8 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-class SceneStore:
+class SqliteSceneStore:
     def __init__(self, root: Path) -> None:
-        self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         self._db = sqlite3.connect(root / "scenetiq.db", check_same_thread=False)
@@ -70,23 +61,7 @@ class SceneStore:
     def close(self) -> None:
         self._db.close()
 
-    def scene_dir(self, scene_id: str) -> Path:
-        return self.root / "scenes" / scene_id
-
-    def views_dir(self, scene_id: str) -> Path:
-        return self.scene_dir(scene_id) / "views"
-
-    def create_scene(self, name: str) -> SceneRecord:
-        record = SceneRecord(
-            scene_id=uuid.uuid4().hex,
-            job_id=uuid.uuid4().hex,
-            name=name,
-            created_at=_now(),
-            status=JobStatus.QUEUED,
-            stage=None,
-            error=None,
-        )
-        self.views_dir(record.scene_id).mkdir(parents=True)
+    def add_scene(self, record: SceneRecord) -> None:
         with self._lock, self._db:
             self._db.execute(
                 "INSERT INTO scenes (scene_id, job_id, name, created_at, status)"
@@ -99,55 +74,6 @@ class SceneStore:
                     record.status.value,
                 ),
             )
-        return record
-
-    def start_capture(self, view_count: int) -> str:
-        shutil.rmtree(self._captures_dir(), ignore_errors=True)
-        capture_id = uuid.uuid4().hex
-        directory = self._capture_dir(capture_id)
-        (directory / "views").mkdir(parents=True)
-        (directory / "view_count").write_text(str(view_count))
-        return capture_id
-
-    def capture_view_count(self, capture_id: str) -> int:
-        try:
-            return int((self._capture_dir(capture_id) / "view_count").read_text())
-        except FileNotFoundError as exc:
-            raise UnknownCaptureError(capture_id) from exc
-
-    def save_view(self, capture_id: str, index: int, suffix: str, data: bytes) -> None:
-        views = self._capture_dir(capture_id) / "views"
-        try:
-            temp = views / f"{uuid.uuid4().hex}{_TEMP_SUFFIX}"
-            temp.write_bytes(data)
-            for earlier in views.glob(f"{index:04d}.*"):
-                earlier.unlink(missing_ok=True)
-            temp.replace(views / f"{index:04d}{suffix}")
-        except FileNotFoundError as exc:
-            raise UnknownCaptureError(capture_id) from exc
-
-    def received_view_count(self, capture_id: str) -> int:
-        directory = self._capture_dir(capture_id) / "views"
-        if not directory.is_dir():
-            raise UnknownCaptureError(capture_id)
-        return len(_view_paths(directory))
-
-    def create_scene_from_capture(
-        self, name: str, capture_id: str
-    ) -> tuple[SceneRecord, list[Path]]:
-        staged = self._capture_dir(capture_id) / "views"
-        if not staged.is_dir():
-            raise UnknownCaptureError(capture_id)
-        record = self.create_scene(name)
-        target = self.views_dir(record.scene_id)
-        try:
-            target.rmdir()
-            shutil.move(staged, target)
-        except BaseException:
-            self.delete_scene(record.scene_id)
-            raise
-        shutil.rmtree(self._capture_dir(capture_id), ignore_errors=True)
-        return record, _view_paths(target)
 
     def start_job(self, job_id: str) -> None:
         with self._lock, self._db:
@@ -206,9 +132,6 @@ class SceneStore:
             ).fetchall()
         return [_record(r) for r in rows]
 
-    def discard_scene_data(self, scene_id: str) -> None:
-        shutil.rmtree(self.scene_dir(scene_id), ignore_errors=True)
-
     def delete_scene(self, scene_id: str) -> None:
         with self._lock, self._db:
             self._db.execute(
@@ -217,7 +140,6 @@ class SceneStore:
                 (scene_id,),
             )
             self._db.execute("DELETE FROM scenes WHERE scene_id = ?", (scene_id,))
-        shutil.rmtree(self.scene_dir(scene_id), ignore_errors=True)
 
     def fail_unfinished_jobs(self) -> int:
         with self._lock, self._db:
@@ -232,32 +154,17 @@ class SceneStore:
             )
         return cur.rowcount
 
-    def save_reconstruction(self, scene_id: str, reconstruction: Reconstruction) -> None:
-        save_reconstruction(self.scene_dir(scene_id) / "reconstruction", reconstruction)
+    def set_instance_count(self, scene_id: str, count: int) -> None:
         with self._lock, self._db:
             self._db.execute(
                 "UPDATE scenes SET instance_count = ? WHERE scene_id = ?",
-                (len(reconstruction.instances), scene_id),
+                (count, scene_id),
             )
-
-    def reconstruction_dir(self, scene_id: str) -> Path:
-        return self.scene_dir(scene_id) / "reconstruction"
-
-    def _captures_dir(self) -> Path:
-        return self.root / "captures"
-
-    def _capture_dir(self, capture_id: str) -> Path:
-        return self._captures_dir() / capture_id
 
     def _one(self, sql: str, arg: str) -> SceneRecord | None:
         with self._lock:
             row = self._db.execute(sql, (arg,)).fetchone()
         return _record(row) if row else None
-
-
-def _view_paths(directory: Path) -> list[Path]:
-    views = (p for p in directory.iterdir() if p.suffix != _TEMP_SUFFIX)
-    return sorted(views, key=lambda p: int(p.stem))
 
 
 def _record(row: sqlite3.Row) -> SceneRecord:

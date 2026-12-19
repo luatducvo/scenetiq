@@ -17,3 +17,7 @@ class SceneRecord:
     started_at: str | None = None
     finished_at: str | None = None
     instance_count: int | None = None
+
+    @property
+    def unfinished(self) -> bool:
+        return self.status in (JobStatus.QUEUED, JobStatus.RUNNING)

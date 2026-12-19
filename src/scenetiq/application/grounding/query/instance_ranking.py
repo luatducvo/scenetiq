@@ -2,12 +2,10 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
+from scenetiq.application.errors import MissingEmbeddingsError
 from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.instance import Aspect, Instance
 from scenetiq.domain.query import Match
-
-
-class MissingEmbeddingsError(ValueError): ...
 
 
 def best_description(

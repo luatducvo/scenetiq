@@ -15,7 +15,7 @@ from scenetiq.evaluation.replay import (
     answer_json,
     viewer_from_json,
 )
-from scenetiq.storage.artifacts import load_instances, load_viewers
+from scenetiq.infrastructure.storage.scene_directory import load_instances, load_viewers
 
 COPIED = (
     "cameras.npz",

@@ -1,33 +1,16 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter
 
-from scenetiq.api.dependencies import ModelsDep, StoreDep, ready_reconstruction_dir
+from scenetiq.api.dependencies import BackendDep
 from scenetiq.api.schemas import AnchorOut, MatchOut, QueryIn, QueryOut
-from scenetiq.application.grounding.query.instance_ranking import MissingEmbeddingsError
-from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, SearchableScene
 from scenetiq.domain.camera import Viewer
-from scenetiq.storage.artifacts import load_crop, load_instances, load_viewers
 
 router = APIRouter()
 
 
 @router.post("/scenes/{scene_id}/query")
-def query_scene(store: StoreDep, models: ModelsDep, scene_id: str, body: QueryIn) -> QueryOut:
-    directory = ready_reconstruction_dir(store, scene_id)
-    text = body.text.strip()
-    if not text:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Query text is empty")
-    try:
-        answer = QueryAnswerer(models.query).answer(
-            text,
-            SearchableScene(
-                load_instances(directory),
-                load_viewers(directory),
-                lambda instance_id: load_crop(directory, instance_id),
-            ),
-            None if body.viewer is None else Viewer(body.viewer.position, body.viewer.forward),
-        )
-    except MissingEmbeddingsError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+def query_scene(backend: BackendDep, scene_id: str, body: QueryIn) -> QueryOut:
+    viewer = None if body.viewer is None else Viewer(body.viewer.position, body.viewer.forward)
+    answer = backend.query_scene.run(scene_id, body.text, viewer)
     return QueryOut(
         matches=[
             MatchOut(

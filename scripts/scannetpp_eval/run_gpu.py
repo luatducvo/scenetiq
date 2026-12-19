@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scenetiq.api.dependencies import Models
 from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, SearchableScene
 from scenetiq.application.grounding.query.query_parser import VLMQueryParser
 from scenetiq.application.jobs.model_pipeline import ModelPipeline
@@ -17,6 +16,7 @@ from scenetiq.application.perception.perception_layer import PerceptionLayer
 from scenetiq.application.perception.ports import PerceptionMethod
 from scenetiq.application.reconstruction.ports import ReconstructionMethod
 from scenetiq.application.reconstruction.reconstruction_layer import ReconstructionLayer
+from scenetiq.bootstrap import Models, build_models
 from scenetiq.domain.camera import Camera, Viewer, camera_viewer
 from scenetiq.domain.capture import View
 from scenetiq.domain.job import Stage
@@ -33,7 +33,7 @@ from scenetiq.evaluation.replay import (
     viewer_to_json,
 )
 from scenetiq.evaluation.truth_layers import TruthPerception, TruthReconstruction
-from scenetiq.storage.artifacts import save_reconstruction
+from scenetiq.infrastructure.storage.scene_directory import save_reconstruction
 
 GT_WIDTH = 640
 GT_HEIGHT = 480
@@ -295,8 +295,6 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
 
 
 def main() -> None:
-    from scenetiq.main import build_models
-
     args = parse_args()
     manifest = json.loads((args.bundle / "manifest.json").read_text())
     scenes = args.scenes or manifest["scenes"]

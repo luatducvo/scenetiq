@@ -5,20 +5,18 @@ import time
 
 from loguru import logger
 
+from scenetiq.application.errors import JobBusyError
 from scenetiq.application.jobs.job_reporter import StoreJobReporter
-from scenetiq.application.jobs.ports import Pipeline
+from scenetiq.application.jobs.ports import JobOutput, JobStore, Pipeline
 from scenetiq.domain.capture import Capture
 from scenetiq.domain.job import JobCancelledError, JobStatus
 from scenetiq.domain.scene_record import SceneRecord
-from scenetiq.storage.scene_store import SceneStore
-
-
-class JobBusyError(RuntimeError): ...
 
 
 class JobRunner:
-    def __init__(self, store: SceneStore, pipeline: Pipeline) -> None:
+    def __init__(self, store: JobStore, output: JobOutput, pipeline: Pipeline) -> None:
         self._store = store
+        self._output = output
         self._pipeline = pipeline
         self._lock = threading.Lock()
         self._active = False
@@ -34,7 +32,7 @@ class JobRunner:
     def reserve(self) -> None:
         with self._lock:
             if self._active:
-                raise JobBusyError("another job is running")
+                raise JobBusyError
             self._active = True
 
     def release(self) -> None:
@@ -89,11 +87,12 @@ class JobRunner:
             reconstruction = self._pipeline.run(capture, reporter)
             reporter.checkpoint()
             reporter.close_stage()
-            store.save_reconstruction(record.scene_id, reconstruction)
+            self._output.save_reconstruction(record.scene_id, reconstruction)
+            store.set_instance_count(record.scene_id, len(reconstruction.instances))
             outcome, error = JobStatus.SUCCEEDED, None
             logger.success("Job succeeded in {:.1f}s", time.monotonic() - started)
         except JobCancelledError:
-            store.discard_scene_data(record.scene_id)
+            self._output.delete_scene(record.scene_id)
             outcome, error = JobStatus.CANCELLED, None
             logger.info("Job cancelled at Stage {}", reporter.current_stage)
         except Exception as exc:

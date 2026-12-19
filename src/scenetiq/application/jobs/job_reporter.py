@@ -7,12 +7,12 @@ from collections.abc import Callable
 
 from loguru import logger
 
+from scenetiq.application.jobs.ports import JobStore
 from scenetiq.domain.job import JobCancelledError, Stage
-from scenetiq.storage.scene_store import SceneStore
 
 
 class StoreJobReporter:
-    def __init__(self, store: SceneStore, job_id: str, cancel: threading.Event) -> None:
+    def __init__(self, store: JobStore, job_id: str, cancel: threading.Event) -> None:
         self._store = store
         self._job_id = job_id
         self._cancel = cancel

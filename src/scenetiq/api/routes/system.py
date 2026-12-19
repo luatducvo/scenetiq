@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from scenetiq.api.dependencies import RunnerDep, SettingsDep
+from scenetiq.api.dependencies import BackendDep, SettingsDep
 from scenetiq.api.schemas import HealthOut, OptionsOut
 
 _UPLOAD_MAX_SIDE = 2048
@@ -10,8 +10,8 @@ router = APIRouter()
 
 
 @router.get("/health")
-def health(runner: RunnerDep) -> HealthOut:
-    return HealthOut(status="ok", job_running=runner.busy)
+def health(backend: BackendDep) -> HealthOut:
+    return HealthOut(status="ok", job_running=backend.runner.busy)
 
 
 @router.get("/options")

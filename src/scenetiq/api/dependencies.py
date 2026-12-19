@@ -1,43 +1,44 @@
 import secrets
-from pathlib import Path
-from typing import Annotated, NamedTuple
+from dataclasses import dataclass
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from scenetiq.application.grounding.query.query_answerer import QueryModels
 from scenetiq.application.jobs.job_runner import JobRunner
-from scenetiq.application.jobs.ports import Pipeline
+from scenetiq.application.use_cases.cancel_job import CancelJob
+from scenetiq.application.use_cases.create_scene import CreateScene
+from scenetiq.application.use_cases.delete_scene import DeleteScene
+from scenetiq.application.use_cases.ports import SceneReader, SceneStore
+from scenetiq.application.use_cases.query_scene import QueryScene
+from scenetiq.application.use_cases.ready_scene import require_ready_scene
+from scenetiq.application.use_cases.upload_capture import AddView, StartCapture
 from scenetiq.config import Settings
-from scenetiq.domain.job import JobStatus
-from scenetiq.storage.scene_store import SceneStore
 
 
-class Models(NamedTuple):
-    pipeline: Pipeline
-    query: QueryModels
+@dataclass(frozen=True)
+class Backend:
+    store: SceneStore
+    scenes: SceneReader
+    runner: JobRunner
+    start_capture: StartCapture
+    add_view: AddView
+    create_scene: CreateScene
+    delete_scene: DeleteScene
+    cancel_job: CancelJob
+    query_scene: QueryScene
 
 
 def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def get_models(request: Request) -> Models:
-    return request.app.state.models
-
-
-def get_store(request: Request) -> SceneStore:
-    return request.app.state.store
-
-
-def get_runner(request: Request) -> JobRunner:
-    return request.app.state.runner
+def get_backend(request: Request) -> Backend:
+    return request.app.state.backend
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
-ModelsDep = Annotated[Models, Depends(get_models)]
-StoreDep = Annotated[SceneStore, Depends(get_store)]
-RunnerDep = Annotated[JobRunner, Depends(get_runner)]
+BackendDep = Annotated[Backend, Depends(get_backend)]
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -50,13 +51,6 @@ def require_token(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing or invalid token")
 
 
-def ready_reconstruction_dir(store: SceneStore, scene_id: str) -> Path:
-    record = store.get_scene(scene_id)
-    if record is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown Scene")
-    if record.status is not JobStatus.SUCCEEDED:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            f"Scene is not ready: its job is {record.status.value}",
-        )
-    return store.reconstruction_dir(scene_id)
+def ready_scenes(backend: Backend, scene_id: str) -> SceneReader:
+    require_ready_scene(backend.store, scene_id)
+    return backend.scenes

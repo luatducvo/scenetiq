@@ -12,7 +12,12 @@ from scenetiq.evaluation.alignment import refine_icp, trajectory_error, umeyama
 from scenetiq.evaluation.geometry import subsample
 from scenetiq.evaluation.overlap import Overlap, overlap_from_labels, transfer_labels
 from scenetiq.evaluation.query_set import EvalQuery
-from scenetiq.storage.artifacts import INSTANCE_IDS_FILE, POINTS_FILE, decode_ply, load_instances
+from scenetiq.infrastructure.storage.ply_codec import decode_ply
+from scenetiq.infrastructure.storage.scene_directory import (
+    INSTANCE_IDS_FILE,
+    POINTS_FILE,
+    load_instances,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 CLASSES_FILE = REPO / "datasets" / "scannetpp" / "open3dis_classes.json"

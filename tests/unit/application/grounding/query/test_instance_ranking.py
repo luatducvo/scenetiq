@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
+from scenetiq.application.errors import MissingEmbeddingsError
 from scenetiq.application.grounding.query.instance_ranking import (
-    MissingEmbeddingsError,
     best_description,
     run_query,
     standardize,

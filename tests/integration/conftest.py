@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from scenetiq.api.dependencies import Models
 from scenetiq.application.grounding.query.query_answerer import QueryModels
+from scenetiq.bootstrap import Models
 from scenetiq.config import Settings
 from scenetiq.domain.query import ParsedQuery, QueryObject
 from scenetiq.main import create_app

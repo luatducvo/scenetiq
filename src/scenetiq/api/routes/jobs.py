@@ -1,18 +1,19 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 
-from scenetiq.api.dependencies import RunnerDep, StoreDep
+from scenetiq.api.dependencies import BackendDep
 from scenetiq.api.schemas import CancelOut, JobOut, NoteOut, StageOut
-from scenetiq.domain.job import JobEvent, JobEventKind, JobStatus
+from scenetiq.application.errors import UnknownJobError
+from scenetiq.domain.job import JobEvent, JobEventKind
 
 router = APIRouter()
 
 
 @router.get("/jobs/{job_id}")
-def get_job(store: StoreDep, runner: RunnerDep, job_id: str) -> JobOut:
-    record = store.get_job(job_id)
+def get_job(backend: BackendDep, job_id: str) -> JobOut:
+    record = backend.store.get_job(job_id)
     if record is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job")
-    events = store.job_events(job_id)
+        raise UnknownJobError
+    events = backend.store.job_events(job_id)
     return JobOut(
         job_id=record.job_id,
         scene_id=record.scene_id,
@@ -21,8 +22,7 @@ def get_job(store: StoreDep, runner: RunnerDep, job_id: str) -> JobOut:
         error=record.error,
         started_at=record.started_at,
         finished_at=record.finished_at,
-        cancel_requested=runner.cancel_requested(job_id)
-        and record.status in (JobStatus.QUEUED, JobStatus.RUNNING),
+        cancel_requested=backend.runner.cancel_requested(job_id) and record.unfinished,
         stages=_stage_timings(events, record.finished_at),
         notes=[
             NoteOut(at=e.at, stage=e.stage, message=e.message)
@@ -33,14 +33,8 @@ def get_job(store: StoreDep, runner: RunnerDep, job_id: str) -> JobOut:
 
 
 @router.post("/jobs/{job_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
-def cancel_job(store: StoreDep, runner: RunnerDep, job_id: str) -> CancelOut:
-    record = store.get_job(job_id)
-    if record is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown job")
-    if record.status not in (JobStatus.QUEUED, JobStatus.RUNNING):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"job is {record.status.value}")
-    if not runner.cancel(job_id):
-        raise HTTPException(status.HTTP_409_CONFLICT, "job is already finishing")
+def cancel_job(backend: BackendDep, job_id: str) -> CancelOut:
+    backend.cancel_job.run(job_id)
     return CancelOut(job_id=job_id, status="cancelling")
 
 
