@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SceneSummary } from '../../api/client'
 import { StatusBadge } from './StatusBadge'
-import pointCloudSvg from '../../assets/icons/point-cloud-preview.svg'
+import pointCloudImage from '../../assets/icons/point-cloud-preview.webp'
 import iconMoreSvg from '../../assets/icons/icon-more.svg'
 import iconLoaderSvg from '../../assets/icons/icon-loader.svg'
 import iconAlertSvg from '../../assets/icons/icon-alert.svg'
@@ -58,7 +58,7 @@ export function SceneCard({ scene, onOpen, onOpenJob, onDelete, onCancel }: Scen
       onClick={handleClick}
     >
       <div className={`scene-card-thumb ${!isReady ? 'thumb-subtle' : ''}`}>
-        {isReady && <img src={pointCloudSvg} alt="" className="scene-thumb-img" loading="lazy" />}
+        {isReady && <img src={pointCloudImage} alt="" className="scene-thumb-img" loading="lazy" />}
         {isProcessing && (
           <div className="scene-thumb-status">
             <img
