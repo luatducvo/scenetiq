@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { cancelJob, deleteScene, listScenes, type BackendConfig, type SceneSummary } from '../api'
+import {
+  cancelJob,
+  deleteScene,
+  listScenes,
+  type BackendConfig,
+  type SceneSummary,
+} from '../../api/client'
 import { SceneCard } from './SceneCard'
-import iconPlusLargeSvg from '../assets/icons/icon-plus-large.svg'
-import iconSlidersSvg from '../assets/icons/icon-sliders.svg'
+import iconPlusLargeSvg from '../../assets/icons/icon-plus-large.svg'
+import iconSlidersSvg from '../../assets/icons/icon-sliders.svg'
 
 interface Props {
   config: BackendConfig

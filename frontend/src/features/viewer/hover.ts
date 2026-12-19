@@ -1,4 +1,4 @@
-import type { InstanceInfo } from './api'
+import type { InstanceInfo } from '../../api/client'
 
 export function nameAtPoint(
   pointIndex: number,

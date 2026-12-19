@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { cancelJob, getJob, type BackendConfig, type Job } from '../api'
-import { formatDuration, secondsBetween } from '../duration'
-import iconArrowLeftSvg from '../assets/icons/icon-arrow-left.svg'
-import iconCheckSvg from '../assets/icons/icon-check.svg'
-import iconLoaderSvg from '../assets/icons/icon-loader.svg'
-import iconEyeSvg from '../assets/icons/icon-eye.svg'
-import iconTagSvg from '../assets/icons/icon-tag.svg'
-import iconCloudSvg from '../assets/icons/icon-cloud.svg'
+import { cancelJob, getJob, type BackendConfig, type Job } from '../../api/client'
+import { formatDuration, secondsBetween } from '../../shared/duration'
+import iconArrowLeftSvg from '../../assets/icons/icon-arrow-left.svg'
+import iconCheckSvg from '../../assets/icons/icon-check.svg'
+import iconLoaderSvg from '../../assets/icons/icon-loader.svg'
+import iconEyeSvg from '../../assets/icons/icon-eye.svg'
+import iconTagSvg from '../../assets/icons/icon-tag.svg'
+import iconCloudSvg from '../../assets/icons/icon-cloud.svg'
 
 interface Props {
   config: BackendConfig

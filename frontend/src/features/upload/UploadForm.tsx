@@ -6,13 +6,13 @@ import {
   type BackendConfig,
   type BackendOptions,
   type UploadProgress,
-} from '../api'
-import { formatBytes, preparePhotos, releasePhoto, type PreparedPhoto } from '../photos'
-import iconArrowLeftSvg from '../assets/icons/icon-arrow-left.svg'
-import iconUploadSvg from '../assets/icons/icon-upload.svg'
-import iconXSvg from '../assets/icons/icon-x.svg'
-import iconEyeSvg from '../assets/icons/icon-eye.svg'
-import iconCheckSvg from '../assets/icons/icon-check.svg'
+} from '../../api/client'
+import { formatBytes, preparePhotos, releasePhoto, type PreparedPhoto } from './photos'
+import iconArrowLeftSvg from '../../assets/icons/icon-arrow-left.svg'
+import iconUploadSvg from '../../assets/icons/icon-upload.svg'
+import iconXSvg from '../../assets/icons/icon-x.svg'
+import iconEyeSvg from '../../assets/icons/icon-eye.svg'
+import iconCheckSvg from '../../assets/icons/icon-check.svg'
 
 interface Props {
   config: BackendConfig

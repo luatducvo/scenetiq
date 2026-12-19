@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { MatchInfo } from './api'
+import type { MatchInfo } from '../../api/client'
 
 const COOLEST_HUE = 0.66
 

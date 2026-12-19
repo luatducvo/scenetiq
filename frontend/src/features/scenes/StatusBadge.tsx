@@ -1,7 +1,7 @@
-import statusReadySvg from '../assets/icons/status-ready.svg'
-import statusProcessingSvg from '../assets/icons/status-processing.svg'
-import statusQueuedSvg from '../assets/icons/status-queued.svg'
-import statusFailedSvg from '../assets/icons/status-failed.svg'
+import statusReadySvg from '../../assets/icons/status-ready.svg'
+import statusProcessingSvg from '../../assets/icons/status-processing.svg'
+import statusQueuedSvg from '../../assets/icons/status-queued.svg'
+import statusFailedSvg from '../../assets/icons/status-failed.svg'
 
 export type StatusType =
   'ready' | 'processing' | 'queued' | 'failed' | 'succeeded' | 'running' | 'cancelled'

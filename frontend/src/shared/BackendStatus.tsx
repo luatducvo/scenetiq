@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { pingBackend, type BackendConfig, type BackendHealth } from '../api'
+import { pingBackend, type BackendConfig, type BackendHealth } from '../api/client'
 
 interface Props {
   config: BackendConfig

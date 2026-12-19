@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { SceneSummary } from '../api'
+import type { SceneSummary } from '../../api/client'
 import { StatusBadge } from './StatusBadge'
-import pointCloudSvg from '../assets/icons/point-cloud-preview.svg'
-import iconMoreSvg from '../assets/icons/icon-more.svg'
-import iconLoaderSvg from '../assets/icons/icon-loader.svg'
-import iconAlertSvg from '../assets/icons/icon-alert.svg'
+import pointCloudSvg from '../../assets/icons/point-cloud-preview.svg'
+import iconMoreSvg from '../../assets/icons/icon-more.svg'
+import iconLoaderSvg from '../../assets/icons/icon-loader.svg'
+import iconAlertSvg from '../../assets/icons/icon-alert.svg'
 
 interface SceneCardProps {
   scene: SceneSummary

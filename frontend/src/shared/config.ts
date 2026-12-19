@@ -1,4 +1,4 @@
-import type { BackendConfig } from './api'
+import type { BackendConfig } from '../api/client'
 
 export const backendConfig: BackendConfig = {
   url: (import.meta.env.VITE_BACKEND_URL ?? '').trim(),

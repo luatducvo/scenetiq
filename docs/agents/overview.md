@@ -4,7 +4,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 ## Request flow
 
-1. The viewer (`frontend/`) shrinks each photo in the browser (`photos.ts`) and uploads a Capture one View per request (`api/routes/captures.py`).
+1. The viewer (`frontend/`) shrinks each photo in the browser (`features/upload/photos.ts`) and uploads a Capture one View per request (`api/routes/captures.py`).
 2. `POST /scenes` runs the `CreateScene` use case, which hands the Capture to `application.jobs.JobRunner`: one job at a time, on a background thread, reporting Stages and notes to SQLite through `StoreJobReporter`; the viewer polls `/jobs/{id}`.
 3. The job runs `application.jobs.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `JobRunner` writes to the Scene directory through its `JobOutput` port.
 4. `POST /scenes/{id}/query` runs the `QueryScene` use case, which loads the stored Instances and calls `QueryAnswerer.answer` (`application.grounding.query`) with the resident models; the viewer colours the matches.
