@@ -11,14 +11,13 @@ from scenetiq.grounding.captioning import (
     MAX_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_SYNONYMS,
-    Described,
-    GenerationStats,
     UnusableReplyError,
     caption_batches,
     embed_descriptions,
     parse_caption,
     read_caption,
 )
+from scenetiq.grounding.ports import GenerationResult, GenerationStats
 from tests.support.fakes import FakeCaptioner, FakeDocumentEncoder
 
 
@@ -143,8 +142,8 @@ def test_caption_batches_names_the_instance_of_an_unusable_reply() -> None:
 
 def test_caption_batches_refuses_a_short_batch() -> None:
     class Short:
-        def describe_many(self, image_sets: list[list[Any]]) -> Described:
-            return Described([], GenerationStats())
+        def describe_many(self, image_sets: list[list[Any]]) -> GenerationResult:
+            return GenerationResult([], GenerationStats())
 
     with pytest.raises(UnusableReplyError, match="asked for 1 Captions, got 0"):
         caption_batches({1: ["a"]}, Short(), 8, lambda: None)

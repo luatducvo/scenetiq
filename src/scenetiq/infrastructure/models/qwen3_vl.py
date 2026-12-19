@@ -1,5 +1,4 @@
 import json
-import math
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -8,25 +7,11 @@ from typing import Any
 
 from loguru import logger
 
-from scenetiq.grounding.captioning import (
-    CAPTION_MAX_NEW_TOKENS,
-    CAPTION_PROMPT,
-    CAPTION_SCHEMA,
-    Described,
-    GenerationStats,
-)
-from scenetiq.models.gpu_memory import free_gpu_memory
-from scenetiq.models.resident_model import ResidentModel
+from scenetiq.grounding.ports import GenerationResult, GenerationStats
+from scenetiq.infrastructure.models.gpu_memory import free_gpu_memory
+from scenetiq.infrastructure.models.resident_model import ResidentModel
 
 _MODEL_ID = "Qwen/Qwen3-VL-8B-Instruct"
-_MAX_PIXELS = 448 * 448
-
-
-def fit_pixels(width: int, height: int, max_pixels: int) -> tuple[int, int]:
-    if width * height <= max_pixels:
-        return width, height
-    scale = math.sqrt(max_pixels / (width * height))
-    return max(1, math.floor(width * scale)), max(1, math.floor(height * scale))
 
 
 @dataclass
@@ -76,16 +61,16 @@ class Qwen3VL:
 
     def generate_many(
         self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
-    ) -> list[str]:
-        return self._generate_fitting(contents, schema, max_new_tokens).replies
+    ) -> GenerationResult:
+        return self._generate_fitting(contents, schema, max_new_tokens)
 
     def _generate_fitting(
         self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
-    ) -> Described:
+    ) -> GenerationResult:
         import torch
 
         if not contents:
-            return Described([], GenerationStats())
+            return GenerationResult([], GenerationStats())
         key = json.dumps(schema, sort_keys=True)
         limit = self._batch_limits.get(key, len(contents))
         if len(contents) > limit:
@@ -93,7 +78,7 @@ class Qwen3VL:
                 self._generate_fitting(contents[i : i + limit], schema, max_new_tokens)
                 for i in range(0, len(contents), limit)
             ]
-            return Described(
+            return GenerationResult(
                 [r for p in parts for r in p.replies],
                 sum((p.stats for p in parts), GenerationStats()),
             )
@@ -110,7 +95,7 @@ class Qwen3VL:
                 len(contents) // 2,
             )
             return self._generate_fitting(contents, schema, max_new_tokens)
-        return Described(replies, stats)
+        return GenerationResult(replies, stats)
 
     def _generate(
         self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
@@ -146,21 +131,6 @@ class Qwen3VL:
         return replies, GenerationStats(
             len(replies), 1, prompt_tokens, new_tokens, prefill, seconds
         )
-
-    def describe_many(self, image_sets: list[list[Any]]) -> Described:
-        if not image_sets:
-            return Described([], GenerationStats())
-        contents: list[list[dict[str, Any]]] = [
-            [
-                *(
-                    {"type": "image", "image": image.resize(fit_pixels(*image.size, _MAX_PIXELS))}
-                    for image in images
-                ),
-                {"type": "text", "text": CAPTION_PROMPT},
-            ]
-            for images in image_sets
-        ]
-        return self._generate_fitting(contents, CAPTION_SCHEMA, CAPTION_MAX_NEW_TOKENS)
 
 
 def _move(loaded: _LoadedModel, device: str) -> None:

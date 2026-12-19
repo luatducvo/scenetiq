@@ -8,7 +8,7 @@ from PIL import Image
 
 from scenetiq.domain.instance_map import ViewMasks
 from scenetiq.domain.scene_geometry import ViewData
-from scenetiq.models.gpu_memory import free_gpu_memory
+from scenetiq.infrastructure.models.gpu_memory import free_gpu_memory
 
 MAX_MASKS_PER_VIEW = 255
 

@@ -7,7 +7,7 @@ from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.camera import Camera, w2c_to_c2w
 from scenetiq.domain.capture import View
 from scenetiq.domain.scene_geometry import ViewData
-from scenetiq.models.gpu_memory import free_gpu_memory
+from scenetiq.infrastructure.models.gpu_memory import free_gpu_memory
 
 _MODEL_ID = "depth-anything/DA3NESTED-GIANT-LARGE-1.1"
 _PROCESS_RES = 504

@@ -2,7 +2,7 @@ import dataclasses
 import json
 import re
 from collections.abc import Iterable, Sequence
-from typing import Any, Protocol
+from typing import Any
 
 from scenetiq.domain.instance import Aspect
 from scenetiq.domain.query import (
@@ -16,6 +16,8 @@ from scenetiq.domain.query import (
     QueryParseError,
     Relation,
 )
+from scenetiq.grounding.json_reply import InvalidJsonError, JsonReplyError, read_json_object
+from scenetiq.grounding.ports import SchemaGenerator
 from scenetiq.grounding.query.memo import LruCache
 
 OBJECT_IDS = tuple("abcdefghijklmnopqrstuvwxyz"[:MAX_QUERY_OBJECTS])
@@ -305,15 +307,12 @@ def read_parsed_query(reply: str) -> ParsedQuery:
 
 
 def _read(reply: str) -> ParsedQuery:
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
-        raise QueryParseError("no JSON object (the reply may be cut off)")
     try:
-        raw = json.loads(reply[start : end + 1])
-    except json.JSONDecodeError as exc:
+        raw = read_json_object(reply)
+    except InvalidJsonError as exc:
         raise QueryParseError(f"not complete JSON (the reply may be cut off): {exc}") from exc
-    if not isinstance(raw, dict):
-        raise QueryParseError("no JSON object (the reply may be cut off)")
+    except JsonReplyError as exc:
+        raise QueryParseError(str(exc)) from exc
     objects = _unique_objects(_object(item) for item in _list(raw, "objects"))
     if not objects:
         raise QueryParseError("the reply names no object")
@@ -402,16 +401,6 @@ def _constraint(item: object) -> Constraint:
     return Constraint(relation, subject, tuple(anchors), min(max(ordinal, 1), MAX_ORDINAL))
 
 
-class SchemaGenerator(Protocol):
-    def generate(
-        self, content: list[dict[str, Any]], schema: dict[str, Any], max_new_tokens: int
-    ) -> str: ...
-
-    def generate_many(
-        self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
-    ) -> list[str]: ...
-
-
 _RELATION_WORDS: dict[Relation, frozenset[str]] = {
     Relation.ABOVE: frozenset({"above", "over"}),
     Relation.BELOW: frozenset({"below", "beneath"}),
@@ -495,7 +484,7 @@ class VLMQueryParser:
             chunk = missing[start : start + _PARSE_BATCH_SIZE]
             replies = self.model.generate_many(
                 [_parse_content(t) for t in chunk], PARSE_SCHEMA, _MAX_NEW_TOKENS
-            )
+            ).replies
             for text, reply in zip(chunk, replies, strict=True):
                 try:
                     self._cache.put(text, clean_unsupported(text, read_parsed_query(reply)))

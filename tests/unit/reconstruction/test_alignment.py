@@ -3,10 +3,8 @@ import pytest
 
 from scenetiq.domain.camera import Camera
 from scenetiq.domain.scene_geometry import FusedGeometry, ViewData
-from scenetiq.reconstruction import alignment
 from scenetiq.reconstruction.alignment import (
     CONVENTIONAL_UP,
-    PlaneCandidate,
     apply_rotation,
     evenly_spaced_views,
     find_up_consensus,
@@ -14,7 +12,8 @@ from scenetiq.reconstruction.alignment import (
     rotation_between,
     select_plane,
 )
-from tests.support.fakes import FakeUpEstimator
+from scenetiq.reconstruction.ports import PlaneCandidate
+from tests.support.fakes import FakePlaneFinder, FakeUpEstimator
 
 QUARTER_TURN_Z = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
 
@@ -107,26 +106,22 @@ def test_apply_rotation_moves_points_and_cameras() -> None:
     assert moved.depth is view_data.depth
 
 
-def test_gravity_align_rotates_the_agreed_up_to_conventional_up(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(alignment, "find_planes", lambda _: [])
+def test_gravity_align_rotates_the_agreed_up_to_conventional_up() -> None:
     geometry, view_data = scene(2)
     estimator = FakeUpEstimator([[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
-    aligned_geometry, _, aligned = gravity_align(geometry, view_data, estimator)
+    aligned_geometry, _, aligned = gravity_align(geometry, view_data, estimator, FakePlaneFinder())
     assert aligned
     np.testing.assert_allclose(aligned_geometry.vertices, [CONVENTIONAL_UP], atol=1e-6)
     ((_, focals),) = estimator.calls
     np.testing.assert_allclose(focals, [110.0, 110.0])
 
 
-def test_gravity_align_leaves_a_scene_without_consensus(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(alignment, "find_planes", lambda _: [])
+def test_gravity_align_leaves_a_scene_without_consensus() -> None:
     geometry, view_data = scene(2)
     estimator = FakeUpEstimator([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
-    same_geometry, same_views, aligned = gravity_align(geometry, view_data, estimator)
+    same_geometry, same_views, aligned = gravity_align(
+        geometry, view_data, estimator, FakePlaneFinder()
+    )
     assert not aligned
     assert same_geometry is geometry
     assert same_views is view_data

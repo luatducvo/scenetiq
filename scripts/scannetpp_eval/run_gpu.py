@@ -15,6 +15,7 @@ from scenetiq.domain.job import Stage
 from scenetiq.domain.reconstruction import Reconstruction
 from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.evaluation.alignment import Similarity, umeyama
+from scenetiq.evaluation.layer_snapshots import pack_masks, pack_views
 from scenetiq.evaluation.query_set import EvalQuery
 from scenetiq.evaluation.replay import (
     NoParser,
@@ -26,11 +27,11 @@ from scenetiq.evaluation.replay import (
 from scenetiq.evaluation.truth_layers import TruthPerception, TruthReconstruction
 from scenetiq.grounding.query.answer import answer_query
 from scenetiq.grounding.query.parser import VLMQueryParser
-from scenetiq.perception.layer import PerceptionLayer, PerceptionMethod
-from scenetiq.perception.mask_snapshot import pack_masks
+from scenetiq.perception.layer import PerceptionLayer
+from scenetiq.perception.ports import PerceptionMethod
 from scenetiq.pipeline import ModelPipeline
-from scenetiq.reconstruction.layer import ReconstructionLayer, ReconstructionMethod
-from scenetiq.reconstruction.snapshot import pack_views
+from scenetiq.reconstruction.layer import ReconstructionLayer
+from scenetiq.reconstruction.ports import ReconstructionMethod
 from scenetiq.storage.artifacts import save_reconstruction
 
 GT_WIDTH = 640
@@ -149,10 +150,12 @@ def build_methods(
     assert isinstance(base, ReconstructionLayer)
     perception = PerceptionLayer(recorder, mask_views=mask_views)
     if run == "photos":
-        return ReconstructionLayer(base.reconstructor, base.up_estimator), perception
+        return ReconstructionLayer(
+            base.reconstructor, base.up_estimator, base.plane_finder
+        ), perception
     truth_views = GroundTruthReconstructor(cameras, source / "depth")
     if run == "gt":
-        return ReconstructionLayer(truth_views, base.up_estimator), perception
+        return ReconstructionLayer(truth_views, base.up_estimator, base.plane_finder), perception
     mesh = np.load(source / "mesh.npz")
     reconstruction = TruthReconstruction(
         truth_views, mesh["vertices"], mesh["colors"], mesh["triangles"]
@@ -187,7 +190,7 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     )
     reporter = TimingReporter()
     started = time.monotonic()
-    with pipeline.resident_parked():
+    with pipeline.parking.parked():
         geometry = reconstruction_method.run(views, reporter)
         instance_map = perception_method.run(geometry, image_paths, reporter)
     grounded = pipeline.grounding.run(geometry, instance_map, image_paths, reporter)

@@ -7,7 +7,8 @@ import numpy.typing as npt
 from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.job import Stage
 from scenetiq.domain.query import ParsedQuery, QueryParseError
-from scenetiq.grounding.captioning import Described, GenerationStats
+from scenetiq.grounding.ports import GenerationResult, GenerationStats
+from scenetiq.reconstruction.ports import PlaneCandidate
 
 
 class FakeTextEncoder:
@@ -57,10 +58,10 @@ class FakeCaptioner:
         self.replies = replies
         self.calls: list[list[list[Any]]] = []
 
-    def describe_many(self, image_sets: list[list[Any]]) -> Described:
+    def describe_many(self, image_sets: list[list[Any]]) -> GenerationResult:
         self.calls.append(image_sets)
         replies = [self.replies[images[0]] for images in image_sets]
-        return Described(
+        return GenerationResult(
             replies, GenerationStats(len(replies), 1, 100, 10 * len(replies), 0.1, 1.0)
         )
 
@@ -100,8 +101,9 @@ class FakeGenerator:
 
     def generate_many(
         self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
-    ) -> list[str]:
-        return [self.generate(c, schema, max_new_tokens) for c in contents]
+    ) -> GenerationResult:
+        replies = [self.generate(c, schema, max_new_tokens) for c in contents]
+        return GenerationResult(replies, GenerationStats(len(replies), 1))
 
 
 class FakeUpEstimator:
@@ -114,6 +116,14 @@ class FakeUpEstimator:
     ) -> npt.NDArray[np.float32]:
         self.calls.append((images, focals))
         return self.ups
+
+
+class FakePlaneFinder:
+    def __init__(self, planes: Sequence[PlaneCandidate] = ()) -> None:
+        self.planes = list(planes)
+
+    def find(self, points: FloatArray, min_fraction: float) -> list[PlaneCandidate]:
+        return self.planes
 
 
 class FakeReporter:

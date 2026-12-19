@@ -6,8 +6,9 @@ from typing import Any, Protocol
 from loguru import logger
 
 from scenetiq.domain.instance import Instance
+from scenetiq.grounding.json_reply import JsonReplyError, read_json_object
+from scenetiq.grounding.ports import SchemaGenerator
 from scenetiq.grounding.query.memo import LruCache
-from scenetiq.grounding.query.parser import SchemaGenerator
 
 STRUCTURAL_NAMES = frozenset({"wall", "floor", "ceiling"})
 
@@ -137,14 +138,11 @@ def match_prompt(category: str, labels: Sequence[str]) -> str:
 
 
 def read_matching_labels(reply: str, labels: Sequence[str]) -> frozenset[str] | None:
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
-        return None
     try:
-        raw = json.loads(reply[start : end + 1])
-    except json.JSONDecodeError:
+        raw = read_json_object(reply)
+    except JsonReplyError:
         return None
-    chosen = raw.get("labels") if isinstance(raw, dict) else None
+    chosen = raw.get("labels")
     if not isinstance(chosen, list):
         return None
     known = set(labels)
@@ -180,14 +178,11 @@ def confirm_prompt(category: str, label: str) -> str:
 
 
 def read_confirmation(reply: str) -> bool:
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
-        return False
     try:
-        raw = json.loads(reply[start : end + 1])
-    except json.JSONDecodeError:
+        raw = read_json_object(reply)
+    except JsonReplyError:
         return False
-    return isinstance(raw, dict) and raw.get("answer") == "yes"
+    return raw.get("answer") == "yes"
 
 
 class _UnusableMatchError(ValueError): ...
@@ -223,5 +218,5 @@ class VLMLabelMatcher:
             [[{"type": "text", "text": confirm_prompt(category, n)}] for n in pending],
             CONFIRM_SCHEMA,
             _CONFIRM_MAX_NEW_TOKENS,
-        )
+        ).replies
         return frozenset(n for n, a in zip(pending, answers, strict=True) if read_confirmation(a))

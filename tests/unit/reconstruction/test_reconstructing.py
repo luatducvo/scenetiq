@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scenetiq.reconstruction.reconstructing import _camera_from_da3, _confident_depth
+from scenetiq.infrastructure.models.da3_reconstructor import _camera_from_da3, _confident_depth
 
 
 def test_confident_depth_zeroes_unreliable_pixels() -> None:

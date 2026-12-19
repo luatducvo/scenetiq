@@ -1,4 +1,4 @@
-from scenetiq.models.resident_model import ResidentModel
+from scenetiq.infrastructure.models.resident_model import ResidentModel
 
 
 def test_loads_once_and_shares_the_model() -> None:

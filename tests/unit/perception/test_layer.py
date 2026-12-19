@@ -2,13 +2,11 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from scenetiq.domain.camera import Camera
 from scenetiq.domain.instance_map import ViewMasks
 from scenetiq.domain.job import Stage
 from scenetiq.domain.scene_geometry import SceneGeometry, ViewData
-from scenetiq.perception import layer
 from scenetiq.perception.layer import PerceptionLayer
 from scenetiq.perception.mask_clustering import ClusterSettings
 from tests.support.fakes import FakeReporter
@@ -58,8 +56,7 @@ def _halves() -> ViewMasks:
     return ViewMasks(masks, np.array([0.9, 0.9], np.float32))
 
 
-def test_perception_layer_masks_then_merges(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(layer, "free_gpu_memory", lambda: None)
+def test_perception_layer_masks_then_merges() -> None:
     settings = ClusterSettings(
         contain_fraction=0.8,
         consensus=0.9,

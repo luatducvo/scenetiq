@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from typing import Any, Protocol
 
 from scenetiq.domain.query import ParsedQuery
+from scenetiq.grounding.json_reply import JsonReplyError, read_json_object
+from scenetiq.grounding.ports import SchemaGenerator
 from scenetiq.grounding.query.attributes import phrase_attributes
-from scenetiq.grounding.query.parser import SchemaGenerator
 
 RERANK_COUNT = 5
 
@@ -33,14 +34,11 @@ def choice_schema(count: int) -> dict[str, Any]:
 
 
 def read_choice(reply: str, count: int) -> int | None:
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
-        return None
     try:
-        raw = json.loads(reply[start : end + 1])
-    except json.JSONDecodeError:
+        raw = read_json_object(reply)
+    except JsonReplyError:
         return None
-    choice = raw.get("choice") if isinstance(raw, dict) else None
+    choice = raw.get("choice")
     if not isinstance(choice, str) or not choice.isdigit():
         return None
     index = int(choice) - 1

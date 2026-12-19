@@ -14,28 +14,31 @@ from scenetiq.storage.scene_store import SceneStore
 
 
 def build_models() -> Models:
+    from scenetiq.grounding.captioning import VLMCaptioner
     from scenetiq.grounding.layer import GroundingLayer
     from scenetiq.grounding.query.labels import VLMLabelMatcher
     from scenetiq.grounding.query.parser import VLMQueryParser
     from scenetiq.grounding.query.rerank import VLMReranker
-    from scenetiq.models.qwen3_embedding import Qwen3Embedder
-    from scenetiq.models.qwen3_vl import Qwen3VL
-    from scenetiq.models.siglip2 import SigLIP2
+    from scenetiq.infrastructure.models.da3_reconstructor import DA3Reconstructor
+    from scenetiq.infrastructure.models.geocalib_up_estimator import GeoCalibUpEstimator
+    from scenetiq.infrastructure.models.open3d_plane_finder import Open3DPlaneFinder
+    from scenetiq.infrastructure.models.qwen3_embedding import Qwen3Embedder
+    from scenetiq.infrastructure.models.qwen3_vl import Qwen3VL
+    from scenetiq.infrastructure.models.resident_model import ResidentModelPool
+    from scenetiq.infrastructure.models.sam2_masker import SAM2Masker
+    from scenetiq.infrastructure.models.siglip2 import SigLIP2
     from scenetiq.perception.layer import PerceptionLayer
-    from scenetiq.perception.masking import SAM2Masker
     from scenetiq.pipeline import ModelPipeline
-    from scenetiq.reconstruction.alignment import GeoCalibUpEstimator
     from scenetiq.reconstruction.layer import ReconstructionLayer
-    from scenetiq.reconstruction.reconstructing import DA3Reconstructor
 
     siglip = SigLIP2()
     embedder = Qwen3Embedder()
     qwen_vl = Qwen3VL()
     pipeline = ModelPipeline(
-        ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator()),
+        ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator(), Open3DPlaneFinder()),
         PerceptionLayer(SAM2Masker()),
-        GroundingLayer(siglip, qwen_vl, embedder),
-        (siglip, embedder, qwen_vl),
+        GroundingLayer(siglip, VLMCaptioner(qwen_vl), embedder),
+        ResidentModelPool(siglip, embedder, qwen_vl),
     )
     return Models(
         pipeline,

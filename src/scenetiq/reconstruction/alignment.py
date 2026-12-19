@@ -1,63 +1,20 @@
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.arrays import Float64Array
 from scenetiq.domain.scene_geometry import FusedGeometry, ViewData
-from scenetiq.models.gpu_memory import free_gpu_memory
-
-Float64Array = npt.NDArray[np.float64]
+from scenetiq.reconstruction.ports import PlaneCandidate, PlaneFinder, UpEstimator
 
 CONVENTIONAL_UP = (0.0, -1.0, 0.0)
 
 _MAX_VIEWS = 12
 _CONSENSUS_ANGLE_DEG = 10.0
 _CONSENSUS_FRACTION = 0.5
-_PLANE_DISTANCE = 0.03
-_MAX_PLANES = 5
 _MIN_PLANE_FRACTION = 0.05
 _MAX_PLANE_ANGLE_DEG = 10.0
-_PLANE_MAX_POINTS = 200_000
-_PLANE_ITERATIONS = 1000
-
-
-class UpEstimator(Protocol):
-    def estimate(
-        self, images: npt.NDArray[np.uint8], focals: npt.NDArray[np.float32]
-    ) -> npt.NDArray[np.float32]: ...
-
-
-class GeoCalibUpEstimator:
-    def estimate(
-        self, images: npt.NDArray[np.uint8], focals: npt.NDArray[np.float32]
-    ) -> npt.NDArray[np.float32]:
-        try:
-            return self._estimate(images, focals)
-        finally:
-            free_gpu_memory()
-
-    def _estimate(self, images: Any, focals: Any) -> npt.NDArray[np.float32]:
-        import torch
-        from geocalib import GeoCalib
-
-        model = GeoCalib().to("cuda")
-        ups: list[np.ndarray] = []
-        for i, image in enumerate(images):
-            tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255.0
-            priors = {"focal": torch.tensor(float(focals[i]), device="cuda")}
-            result = model.calibrate(tensor.to("cuda"), priors=priors)
-            ups.append(result["gravity"].vec3d.reshape(3).cpu().numpy())
-        return np.stack(ups).astype(np.float32)
-
-
-@dataclass(frozen=True)
-class PlaneCandidate:
-    normal: Float64Array
-    fraction: float
 
 
 @dataclass(frozen=True)
@@ -102,32 +59,6 @@ def evenly_spaced_views(view_count: int, max_views: int) -> list[int]:
     return [int(i) for i in np.linspace(0, view_count - 1, max_views).round()]
 
 
-def find_planes(points: FloatArray) -> list[PlaneCandidate]:
-    import open3d as o3d
-
-    remaining = np.asarray(points, dtype=np.float64)
-    if len(remaining) > _PLANE_MAX_POINTS:
-        rng = np.random.default_rng(0)
-        remaining = rng.choice(remaining, _PLANE_MAX_POINTS, replace=False, axis=0)
-    total = len(remaining)
-    smallest = max(3, math.ceil(_MIN_PLANE_FRACTION * total))
-    candidates: list[PlaneCandidate] = []
-    for _ in range(_MAX_PLANES):
-        if len(remaining) < smallest:
-            break
-        cloud = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(remaining))
-        plane, inliers = cloud.segment_plane(
-            distance_threshold=_PLANE_DISTANCE,
-            ransac_n=3,
-            num_iterations=_PLANE_ITERATIONS,
-        )
-        candidates.append(
-            PlaneCandidate(normal=_unit(np.asarray(plane)[:3]), fraction=len(inliers) / total)
-        )
-        remaining = np.delete(remaining, inliers, axis=0)
-    return candidates
-
-
 def select_plane(
     candidates: Sequence[PlaneCandidate],
     up: npt.ArrayLike,
@@ -153,6 +84,7 @@ def gravity_align(
     geometry: FusedGeometry,
     view_data: ViewData,
     estimator: UpEstimator,
+    plane_finder: PlaneFinder,
 ) -> tuple[FusedGeometry, ViewData, bool]:
     chosen = evenly_spaced_views(len(view_data), _MAX_VIEWS)
     cameras = [view_data.cameras[i] for i in chosen]
@@ -171,7 +103,7 @@ def gravity_align(
     if consensus.direction is None:
         return geometry, view_data, False
     plane = select_plane(
-        find_planes(geometry.vertices),
+        plane_finder.find(geometry.vertices, _MIN_PLANE_FRACTION),
         consensus.direction,
         _MAX_PLANE_ANGLE_DEG,
         _MIN_PLANE_FRACTION,

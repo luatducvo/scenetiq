@@ -5,8 +5,8 @@ from typing import Any
 import numpy as np
 
 from scenetiq.domain.arrays import FloatArray
-from scenetiq.models.gpu_memory import free_gpu_memory
-from scenetiq.models.resident_model import ResidentModel
+from scenetiq.infrastructure.models.gpu_memory import free_gpu_memory
+from scenetiq.infrastructure.models.resident_model import ResidentModel
 
 MAX_TEXT_TOKENS = 64
 

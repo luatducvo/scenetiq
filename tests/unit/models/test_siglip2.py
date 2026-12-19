@@ -1,6 +1,6 @@
 import pytest
 
-from scenetiq.models.siglip2 import siglip_query_text
+from scenetiq.infrastructure.models.siglip2 import siglip_query_text
 
 
 @pytest.mark.parametrize(

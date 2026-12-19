@@ -16,7 +16,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 | `domain/` | Plain types and the rules on them, one module per concept, also the types passed between layers (`SceneGeometry`, `ViewData`, `InstanceMap`, `ViewMasks`, `Match`, `Answer`); no framework imports |
 | `reconstruction/`, `perception/`, `grounding/` | The three layers, each with a `layer.py` |
 | `grounding/query/` | Query answering: parser, label gate, ranking, attributes, spatial solver, reranker |
-| `models/` | Resident model wrappers (SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
+| `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
 | `pipeline.py`, `jobs.py` | Chain the layers; run them as a job |
 | `storage/` | `SceneStore` (SQLite: scenes and job events; uploaded Captures as files) and the Scene directory format |
 | `api/` | FastAPI routes and Pydantic schemas |
@@ -36,7 +36,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 | Protocol | App | Evaluation |
 |---|---|---|
-| `ReconstructionMethod.run(views, reporter) -> SceneGeometry` | `ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator())` | `TruthReconstruction`: the ScanNet++ mesh |
+| `ReconstructionMethod.run(views, reporter) -> SceneGeometry` | `ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator(), Open3DPlaneFinder())` | `TruthReconstruction`: the ScanNet++ mesh |
 | `PerceptionMethod.run(scene, image_paths, reporter) -> InstanceMap` | `PerceptionLayer(SAM2Masker())` | `TruthPerception`: the ScanNet++ Instances |
 
 `GroundingLayer` is one concrete class: it is the owner's contribution and what the evaluation measures first. Reconstruction and Perception reuse published methods and exist to be swapped.
@@ -54,7 +54,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 ## Rules
 
-- A layer imports only from earlier layers, `scenetiq.domain` and `scenetiq.models`, never from a later one: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A type or helper two layers need belongs to `domain` (`project_visible` is in `domain.camera`).
+- A layer imports only from `scenetiq.domain` and itself, never from another layer or from `infrastructure`; it reaches models through the Protocols in its `ports.py`: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A type or helper two layers need belongs to `domain` (`project_visible` is in `domain.camera`).
 - `ModelPipeline` only chains the layers and builds the `Reconstruction`; Stage logic lives in a layer.
 - Points keep the order and count of the Fusing output to the end; never reorder or filter them.
 - A new Reconstruction that ends in a mesh or cloud calls `align_scene`, so the gravity note and `gravity_aligned` stay the same.

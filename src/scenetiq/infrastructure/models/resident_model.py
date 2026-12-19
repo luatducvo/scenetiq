@@ -3,6 +3,8 @@ from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from typing import Protocol
 
+from scenetiq.infrastructure.models.gpu_memory import free_gpu_memory
+
 
 class Parkable(Protocol):
     def parked(self) -> AbstractContextManager[None]: ...
@@ -36,9 +38,14 @@ class ResidentModel[T]:
                 self._move(loaded, "cuda")
 
 
-@contextmanager
-def all_parked(models: tuple[Parkable, ...]) -> Generator[None]:
-    with ExitStack() as stack:
-        for model in models:
-            stack.enter_context(model.parked())
-        yield
+class ResidentModelPool:
+    def __init__(self, *models: Parkable) -> None:
+        self._models = models
+
+    @contextmanager
+    def parked(self) -> Generator[None]:
+        free_gpu_memory()
+        with ExitStack() as stack:
+            for model in self._models:
+                stack.enter_context(model.parked())
+            yield

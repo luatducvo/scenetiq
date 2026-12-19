@@ -1,6 +1,5 @@
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Protocol
 
 import numpy as np
 
@@ -8,16 +7,11 @@ from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.camera import project_visible
 from scenetiq.domain.instance_map import ViewMasks
 from scenetiq.domain.scene_geometry import ViewData
+from scenetiq.perception.ports import Masker
 
 _VISIBILITY_RTOL = 0.05
 _SAMPLE_POINTS = 50_000
 _WANTED_OBSERVERS = 2
-
-
-class ViewMasker(Protocol):
-    def masks_for(
-        self, view_data: ViewData, image_paths: Sequence[Path], checkpoint: Callable[[], None]
-    ) -> list[ViewMasks]: ...
 
 
 def covering_views(
@@ -63,7 +57,7 @@ def subset_views(view_data: ViewData, chosen: Sequence[int]) -> ViewData:
 
 
 def masks_for_views(
-    masker: ViewMasker,
+    masker: Masker,
     points: FloatArray,
     view_data: ViewData,
     image_paths: Sequence[Path],

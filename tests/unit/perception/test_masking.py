@@ -1,6 +1,10 @@
 import numpy as np
 
-from scenetiq.perception.masking import downsample_masks, mask_input_size, select_masks
+from scenetiq.infrastructure.models.sam2_masker import (
+    downsample_masks,
+    mask_input_size,
+    select_masks,
+)
 
 
 def test_select_masks_drops_small_masks_and_sorts_by_score() -> None:

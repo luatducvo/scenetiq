@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -13,6 +13,14 @@ from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.camera import Camera
 from scenetiq.domain.instance import Aspect, Caption, EmbeddedCaption
 from scenetiq.grounding.embedding import ViewPlans, crop_box, photo_pixels
+from scenetiq.grounding.json_reply import InvalidJsonError, JsonReplyError, read_json_object
+from scenetiq.grounding.ports import (
+    Captioner,
+    DocumentEncoder,
+    GenerationResult,
+    GenerationStats,
+    SchemaGenerator,
+)
 
 MAX_SYNONYMS = 3
 
@@ -23,6 +31,7 @@ BOX_COLOR = (255, 0, 0)
 _VIEWS_PER_INSTANCE = 3
 _CONTEXT_EXPAND = 0.6
 _BACKGROUND_DIM = 0.35
+_MAX_PIXELS = 448 * 448
 
 _ASPECT_PROMPTS = {
     Aspect.IDENTITY: "what the object is and what else people call it",
@@ -79,59 +88,13 @@ CAPTION_MAX_NEW_TOKENS = len(
 class UnusableReplyError(ValueError): ...
 
 
-@dataclass(frozen=True)
-class GenerationStats:
-    replies: int = 0
-    batches: int = 0
-    prompt_tokens: int = 0
-    new_tokens: int = 0
-    prefill_seconds: float = 0.0
-    seconds: float = 0.0
-
-    def __add__(self, other: GenerationStats) -> GenerationStats:
-        return GenerationStats(
-            self.replies + other.replies,
-            self.batches + other.batches,
-            self.prompt_tokens + other.prompt_tokens,
-            self.new_tokens + other.new_tokens,
-            self.prefill_seconds + other.prefill_seconds,
-            self.seconds + other.seconds,
-        )
-
-    def summary(self) -> str:
-        decoding = self.seconds - self.prefill_seconds
-        rate = self.new_tokens / decoding if decoding > 0 else 0.0
-        return (
-            f"{self.replies} replies in {self.batches} batches, {self.prompt_tokens} prompt "
-            f"tokens, {self.new_tokens} new tokens, {self.seconds:.1f} s "
-            f"({self.prefill_seconds:.1f} s prefill, {rate:.1f} new tokens/s)"
-        )
-
-
-@dataclass(frozen=True)
-class Described:
-    replies: list[str]
-    stats: GenerationStats
-
-
-class Captioner(Protocol):
-    def describe_many(self, image_sets: list[list[Any]]) -> Described: ...
-
-
-class DocumentEncoder(Protocol):
-    def encode_documents(self, texts: list[str]) -> FloatArray: ...
-
-
 def parse_caption(reply: str) -> Caption:
-    start, end = reply.find("{"), reply.rfind("}")
-    if start < 0 or end < start:
-        raise UnusableReplyError("no JSON object (the reply may be cut off)")
     try:
-        raw = json.loads(reply[start : end + 1])
-    except json.JSONDecodeError as exc:
+        raw = read_json_object(reply)
+    except InvalidJsonError as exc:
         raise UnusableReplyError(f"not valid JSON: {exc}") from exc
-    if not isinstance(raw, dict):
-        raise UnusableReplyError("no JSON object")
+    except JsonReplyError as exc:
+        raise UnusableReplyError(str(exc)) from exc
     name = _text(raw.get("name"))
     if not name:
         raise UnusableReplyError("no name")
@@ -258,3 +221,28 @@ def embed_descriptions(
     for row, (iid, aspect) in enumerate(owners):
         by_aspect[iid][aspect] = embeddings[row]
     return {iid: EmbeddedCaption(c, by_aspect[iid]) for iid, c in captions.items()}
+
+
+def fit_pixels(width: int, height: int, max_pixels: int) -> tuple[int, int]:
+    if width * height <= max_pixels:
+        return width, height
+    scale = math.sqrt(max_pixels / (width * height))
+    return max(1, math.floor(width * scale)), max(1, math.floor(height * scale))
+
+
+class VLMCaptioner:
+    def __init__(self, model: SchemaGenerator) -> None:
+        self.model = model
+
+    def describe_many(self, image_sets: list[list[Any]]) -> GenerationResult:
+        contents: list[list[dict[str, Any]]] = [
+            [
+                *(
+                    {"type": "image", "image": image.resize(fit_pixels(*image.size, _MAX_PIXELS))}
+                    for image in images
+                ),
+                {"type": "text", "text": CAPTION_PROMPT},
+            ]
+            for images in image_sets
+        ]
+        return self.model.generate_many(contents, CAPTION_SCHEMA, CAPTION_MAX_NEW_TOKENS)

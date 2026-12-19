@@ -11,13 +11,12 @@ from scenetiq.domain.instance_map import ViewMasks
 from scenetiq.domain.scene_geometry import SceneGeometry
 from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
 from scenetiq.evaluation.inputs import mesh_scene
+from scenetiq.evaluation.layer_snapshots import unpack_masks, unpack_views
 from scenetiq.evaluation.overlap import Overlap, overlap_from_labels, transfer_labels
 from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
-from scenetiq.perception.mask_snapshot import unpack_masks
 from scenetiq.perception.view_choice import covering_views
 from scenetiq.reconstruction.layer import VOXEL_SIZE
 from scenetiq.reconstruction.point_cloud import depth_point_cloud
-from scenetiq.reconstruction.snapshot import unpack_views
 
 
 @dataclasses.dataclass(frozen=True)

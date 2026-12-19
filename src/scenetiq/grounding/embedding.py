@@ -1,7 +1,7 @@
 import math
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Any, NamedTuple, Protocol
+from typing import Any, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -9,6 +9,7 @@ import numpy.typing as npt
 from scenetiq.domain.arrays import FloatArray, l2_normalize
 from scenetiq.domain.camera import Camera, visible_pixels
 from scenetiq.domain.scene_geometry import ViewData
+from scenetiq.grounding.ports import ImageEncoder
 
 MASK_FILL = (127, 127, 127)
 
@@ -67,10 +68,6 @@ def crop_box(
     top = max(0, math.floor(lo_v - grow_v))
     bottom = min(height, math.ceil(hi_v + grow_v))
     return left, top, right, bottom
-
-
-class ImageEncoder(Protocol):
-    def encode_images(self, images: list[Any]) -> FloatArray: ...
 
 
 class PlannedView(NamedTuple):

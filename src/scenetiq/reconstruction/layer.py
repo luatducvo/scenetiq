@@ -1,31 +1,23 @@
-from typing import Protocol
-
 from scenetiq.domain.capture import View
 from scenetiq.domain.job import JobReporter, Stage
 from scenetiq.domain.scene_geometry import FusedGeometry, SceneGeometry, ViewData
-from scenetiq.reconstruction.alignment import UpEstimator, gravity_align
+from scenetiq.reconstruction.alignment import gravity_align
 from scenetiq.reconstruction.point_cloud import depth_point_cloud
+from scenetiq.reconstruction.ports import PlaneFinder, Reconstructor, UpEstimator
 
 VOXEL_SIZE = 0.015
-
-
-class Reconstructor(Protocol):
-    def reconstruct(self, views: list[View]) -> ViewData: ...
-
-
-class ReconstructionMethod(Protocol):
-    def run(self, views: list[View], reporter: JobReporter) -> SceneGeometry: ...
 
 
 def align_scene(
     geometry: FusedGeometry,
     view_data: ViewData,
     up_estimator: UpEstimator,
+    plane_finder: PlaneFinder,
     point_spacing: float,
     reporter: JobReporter,
 ) -> SceneGeometry:
     reporter.stage(Stage.ALIGNING)
-    geometry, view_data, aligned = gravity_align(geometry, view_data, up_estimator)
+    geometry, view_data, aligned = gravity_align(geometry, view_data, up_estimator, plane_finder)
     if not aligned:
         reporter.note(
             "The Scene could not be aligned to gravity: its Views did not agree on up, "
@@ -46,10 +38,12 @@ class ReconstructionLayer:
         self,
         reconstructor: Reconstructor,
         up_estimator: UpEstimator,
+        plane_finder: PlaneFinder,
         voxel_size: float = VOXEL_SIZE,
     ) -> None:
         self.reconstructor = reconstructor
         self.up_estimator = up_estimator
+        self.plane_finder = plane_finder
         self.voxel_size = voxel_size
 
     def run(self, views: list[View], reporter: JobReporter) -> SceneGeometry:
@@ -62,4 +56,11 @@ class ReconstructionLayer:
         geometry = FusedGeometry(
             vertices=cloud.points, colors=cloud.colors, triangles=cloud.triangles
         )
-        return align_scene(geometry, view_data, self.up_estimator, self.voxel_size, reporter)
+        return align_scene(
+            geometry,
+            view_data,
+            self.up_estimator,
+            self.plane_finder,
+            self.voxel_size,
+            reporter,
+        )

@@ -1,25 +1,12 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol
 
-from scenetiq.domain.instance_map import InstanceMap, ViewMasks
+from scenetiq.domain.instance_map import InstanceMap
 from scenetiq.domain.job import JobReporter, Stage
-from scenetiq.domain.scene_geometry import SceneGeometry, ViewData
-from scenetiq.models.gpu_memory import free_gpu_memory
+from scenetiq.domain.scene_geometry import SceneGeometry
 from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
+from scenetiq.perception.ports import Masker
 from scenetiq.perception.view_choice import masks_for_views
-
-
-class Masker(Protocol):
-    def masks_for(
-        self, view_data: ViewData, image_paths: Sequence[Path], checkpoint: Callable[[], None]
-    ) -> list[ViewMasks]: ...
-
-
-class PerceptionMethod(Protocol):
-    def run(
-        self, scene: SceneGeometry, image_paths: Sequence[Path], reporter: JobReporter
-    ) -> InstanceMap: ...
 
 
 class PerceptionLayer:
@@ -47,6 +34,4 @@ class PerceptionLayer:
         )
 
         reporter.stage(Stage.MERGING)
-        instance_map = cluster_masks(scene.points, scene.views, view_masks, self.settings)
-        free_gpu_memory()
-        return instance_map
+        return cluster_masks(scene.points, scene.views, view_masks, self.settings)

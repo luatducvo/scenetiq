@@ -8,14 +8,10 @@ from scenetiq.domain.instance import Instance, build_instances
 from scenetiq.domain.instance_map import InstanceMap
 from scenetiq.domain.job import JobReporter, Stage
 from scenetiq.domain.scene_geometry import SceneGeometry
-from scenetiq.grounding.captioning import (
-    Captioner,
-    DocumentEncoder,
-    caption_instances,
-    embed_descriptions,
-)
+from scenetiq.grounding.captioning import caption_instances, embed_descriptions
 from scenetiq.grounding.crops import marked_crops
-from scenetiq.grounding.embedding import ImageEncoder, embed_instances, plan_views
+from scenetiq.grounding.embedding import embed_instances, plan_views
+from scenetiq.grounding.ports import Captioner, DocumentEncoder, ImageEncoder
 
 
 @dataclass

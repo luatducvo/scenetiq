@@ -1,15 +1,13 @@
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from scenetiq.domain.camera import Camera
 from scenetiq.domain.capture import View
 from scenetiq.domain.job import Stage
 from scenetiq.domain.scene_geometry import ViewData
-from scenetiq.reconstruction import alignment
 from scenetiq.reconstruction.layer import VOXEL_SIZE, ReconstructionLayer
-from tests.support.fakes import FakeReporter, FakeUpEstimator
+from tests.support.fakes import FakePlaneFinder, FakeReporter, FakeUpEstimator
 
 
 class FakeReconstructor:
@@ -36,13 +34,12 @@ def _data() -> ViewData:
     )
 
 
-def test_reconstruction_layer_runs_the_three_stages_and_returns_a_point_cloud(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(alignment, "find_planes", lambda _: [])
+def test_reconstruction_layer_runs_the_three_stages_and_returns_a_point_cloud() -> None:
     reporter = FakeReporter()
     reconstructor = FakeReconstructor(_data())
-    method = ReconstructionLayer(reconstructor, FakeUpEstimator([[0.0, -1.0, 0.0]] * 2))
+    method = ReconstructionLayer(
+        reconstructor, FakeUpEstimator([[0.0, -1.0, 0.0]] * 2), FakePlaneFinder()
+    )
     views = [View(Path("a.jpg")), View(Path("b.jpg"))]
     scene = method.run(views, reporter)
     assert reporter.stages == [Stage.RECONSTRUCTING, Stage.FUSING, Stage.ALIGNING]
@@ -53,11 +50,12 @@ def test_reconstruction_layer_runs_the_three_stages_and_returns_a_point_cloud(
     assert scene.gravity_aligned
 
 
-def test_an_unaligned_scene_is_noted(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(alignment, "find_planes", lambda _: [])
+def test_an_unaligned_scene_is_noted() -> None:
     reporter = FakeReporter()
     method = ReconstructionLayer(
-        FakeReconstructor(_data()), FakeUpEstimator([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+        FakeReconstructor(_data()),
+        FakeUpEstimator([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
+        FakePlaneFinder(),
     )
     scene = method.run([View(Path("a.jpg")), View(Path("b.jpg"))], reporter)
     assert not scene.gravity_aligned

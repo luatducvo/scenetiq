@@ -1,13 +1,16 @@
 from contextlib import AbstractContextManager
+from typing import Protocol
 
 from scenetiq.domain.capture import Capture
 from scenetiq.domain.job import JobReporter
 from scenetiq.domain.reconstruction import Reconstruction
 from scenetiq.grounding.layer import GroundingLayer
-from scenetiq.models.gpu_memory import free_gpu_memory
-from scenetiq.models.resident_model import Parkable, all_parked
-from scenetiq.perception.layer import PerceptionMethod
-from scenetiq.reconstruction.layer import ReconstructionMethod
+from scenetiq.perception.ports import PerceptionMethod
+from scenetiq.reconstruction.ports import ReconstructionMethod
+
+
+class ModelParking(Protocol):
+    def parked(self) -> AbstractContextManager[None]: ...
 
 
 class ModelPipeline:
@@ -16,20 +19,16 @@ class ModelPipeline:
         reconstruction: ReconstructionMethod,
         perception: PerceptionMethod,
         grounding: GroundingLayer,
-        resident: tuple[Parkable, ...] = (),
+        parking: ModelParking,
     ) -> None:
         self.reconstruction = reconstruction
         self.perception = perception
         self.grounding = grounding
-        self.resident = resident
-
-    def resident_parked(self) -> AbstractContextManager[None]:
-        return all_parked(self.resident)
+        self.parking = parking
 
     def run(self, capture: Capture, reporter: JobReporter) -> Reconstruction:
-        free_gpu_memory()
         image_paths = [view.path for view in capture.views]
-        with self.resident_parked():
+        with self.parking.parked():
             scene = self.reconstruction.run(capture.views, reporter)
             instance_map = self.perception.run(scene, image_paths, reporter)
         grounded = self.grounding.run(scene, instance_map, image_paths, reporter)

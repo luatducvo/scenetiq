@@ -1,6 +1,6 @@
 import pytest
 
-from scenetiq.models.qwen3_vl import fit_pixels
+from scenetiq.grounding.captioning import fit_pixels
 
 
 def test_fit_pixels_keeps_small_images() -> None:
