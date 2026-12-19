@@ -1114,7 +1114,7 @@ Chi tiết:
 | Merging | sai số hiển thị / tỉ lệ thấy / tỉ lệ chứa / tỉ lệ đồng thuận / View quan sát tối thiểu / điểm mỗi mask / mask mỗi cụm / phiếu tối thiểu / điểm mỗi Instance | 5% / 0,3 / 0,3 / 0,3 / 2 / 20 / 2 / 1 / 50 |
 | Độ tin cậy | điểm nhìn thấy tối thiểu mỗi View | 20 |
 | Embedding | View/Instance / điểm tối thiểu / nới crop / trọng số crop có mask / bán kính splat tối đa / batch | 5 / 30 / 10%, 40% / 0,5 / 12 px / 16 |
-| Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô / ngân sách token | 3 / 60% / 35% / 448² / 32 / 11 619 |
+| Captioning | View/Instance / nới crop / độ sáng nền / pixel tối đa mỗi ảnh / lô / ngân sách token | 3 / 60% / 35% / 448² / 128 / 11 619 |
 | Caption schema | name / synonyms / mỗi Aspect | 1–40 ký tự / ≤ 3 × 40 ký tự / ≤ 200 ký tự |
 | Qwen3-Embedding | batch | 64 |
 | Ảnh crop đánh dấu | nới crop / nới khung / cạnh dài / JPEG | 40% / 5% / 448 px / 90 |

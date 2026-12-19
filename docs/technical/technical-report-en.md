@@ -1114,7 +1114,7 @@ Details:
 | Merging | visibility error / seen ratio / containment ratio / consensus ratio / minimum observing Views / points per mask / masks per cluster / minimum votes / points per Instance | 5% / 0.3 / 0.3 / 0.3 / 2 / 20 / 2 / 1 / 50 |
 | Confidence | minimum visible points per View | 20 |
 | Embedding | Views/Instance / minimum points / crop expansion / masked crop weight / maximum splat radius / batch | 5 / 30 / 10%, 40% / 0.5 / 12 px / 16 |
-| Captioning | Views/Instance / crop expansion / background brightness / maximum pixels per image / batch / token budget | 3 / 60% / 35% / 448² / 32 / 11 619 |
+| Captioning | Views/Instance / crop expansion / background brightness / maximum pixels per image / batch / token budget | 3 / 60% / 35% / 448² / 128 / 11 619 |
 | Caption schema | name / synonyms / each Aspect | 1–40 characters / ≤ 3 × 40 characters / ≤ 200 characters |
 | Qwen3-Embedding | batch | 64 |
 | Marked crops | crop expansion / box expansion / long side / JPEG | 40% / 5% / 448 px / 90 |
