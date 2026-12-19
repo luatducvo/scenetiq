@@ -1,4 +1,5 @@
 import argparse
+import dataclasses
 import json
 import time
 import traceback
@@ -8,33 +9,32 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scenetiq.api.dependencies import Models
-from scenetiq.domain.query import Viewer, camera_viewer
-from scenetiq.domain.scene import Camera, Reconstruction, Stage, View
-from scenetiq.evaluation.alignment import Similarity, umeyama
-from scenetiq.evaluation.query_set import EvalQuery
-from scenetiq.evaluation.replay import (
+from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, SearchableScene
+from scenetiq.application.grounding.query.query_parser import VLMQueryParser
+from scenetiq.application.jobs.model_pipeline import ModelPipeline
+from scenetiq.application.perception.perception_layer import PerceptionLayer
+from scenetiq.application.reconstruction.reconstruction_layer import ReconstructionLayer
+from scenetiq.bootstrap import Models, build_models
+from scenetiq.domain.camera import Camera, Viewer, camera_viewer
+from scenetiq.domain.capture import Capture, View
+from scenetiq.domain.job import Stage
+from scenetiq.domain.scene_geometry import ViewData
+from scenetiq.infrastructure.storage.scene_directory import save_reconstruction
+from scenetiq_eval.alignment import Similarity, umeyama
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.layer_factory import RUNS, RunInputs, create_layer_methods
+from scenetiq_eval.layer_snapshots import pack_masks, pack_views
+from scenetiq_eval.replay import (
     NoParser,
     Recording,
     answer_json,
     scene_viewer,
     viewer_to_json,
 )
-from scenetiq.evaluation.truth_layers import TruthPerception, TruthReconstruction
-from scenetiq.grounding.query.answer import answer_query
-from scenetiq.grounding.query.parser import VLMQueryParser
-from scenetiq.perception.layer import PerceptionLayer, PerceptionMethod
-from scenetiq.perception.mask_snapshot import pack_masks
-from scenetiq.pipeline import ModelPipeline
-from scenetiq.reconstruction.layer import ReconstructionLayer, ReconstructionMethod
-from scenetiq.reconstruction.snapshot import pack_views
-from scenetiq.reconstruction.view_data import ViewData
-from scenetiq.storage.artifacts import save_reconstruction
 
 GT_WIDTH = 640
 GT_HEIGHT = 480
 PARSE_CACHE_SIZE = 100_000
-RUNS = ("photos", "gt", "gt-mesh", "gt-instances")
 
 
 def parse_args() -> argparse.Namespace:
@@ -135,31 +135,6 @@ class RecordingMasker:
         return self.masks
 
 
-def build_methods(
-    run: str,
-    source: Path,
-    cameras: dict,
-    pipeline: ModelPipeline,
-    recorder: RecordingMasker,
-    mask_views: int | None = None,
-) -> tuple[ReconstructionMethod, PerceptionMethod]:
-    base = pipeline.reconstruction
-    assert isinstance(base, ReconstructionLayer)
-    perception = PerceptionLayer(recorder, mask_views=mask_views)
-    if run == "photos":
-        return ReconstructionLayer(base.reconstructor, base.up_estimator), perception
-    truth_views = GroundTruthReconstructor(cameras, source / "depth")
-    if run == "gt":
-        return ReconstructionLayer(truth_views, base.up_estimator), perception
-    mesh = np.load(source / "mesh.npz")
-    reconstruction = TruthReconstruction(
-        truth_views, mesh["vertices"], mesh["colors"], mesh["triangles"]
-    )
-    if run == "gt-mesh":
-        return reconstruction, perception
-    return reconstruction, TruthPerception(mesh["instance"])
-
-
 def scene_to_truth(cameras: list[Camera], truth_poses: list) -> Similarity:
     estimated = np.stack([c.cam_to_world[:3, 3] for c in cameras]).astype(np.float64)
     reference = np.stack([np.asarray(p, dtype=np.float64)[:3, 3] for p in truth_poses])
@@ -175,30 +150,31 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     target = args.out / run / scene
     cameras = json.loads((source / "cameras.json").read_text())
     views = [View(source / "images" / f"{f}.jpg") for f in cameras["frames"]]
-    image_paths = [view.path for view in views]
     pipeline = models.pipeline
     assert isinstance(pipeline, ModelPipeline)
     assert isinstance(pipeline.perception, PerceptionLayer)
+    assert isinstance(pipeline.reconstruction, ReconstructionLayer)
     recorder = RecordingMasker(pipeline.perception.masker)
-    reconstruction_method, perception_method = build_methods(
-        run, source, cameras, pipeline, recorder, args.mask_views
+    methods = create_layer_methods(
+        run,
+        RunInputs(
+            reconstructor=pipeline.reconstruction.reconstructor,
+            truth_reconstructor=GroundTruthReconstructor(cameras, source / "depth"),
+            up_estimator=pipeline.reconstruction.up_estimator,
+            plane_finder=pipeline.reconstruction.plane_finder,
+            masker=recorder,
+            load_mesh=lambda: np.load(source / "mesh.npz"),
+            mask_views=args.mask_views,
+        ),
     )
     reporter = TimingReporter()
     started = time.monotonic()
-    with pipeline.resident_parked():
-        geometry = reconstruction_method.run(views, reporter)
-        instance_map = perception_method.run(geometry, image_paths, reporter)
-    grounded = pipeline.grounding.run(geometry, instance_map, image_paths, reporter)
+    result = ModelPipeline(
+        methods.reconstruction, methods.perception, pipeline.grounding, pipeline.parking
+    ).run_layers(Capture(views=views), reporter)
     reporter.finish()
     total = time.monotonic() - started
-    reconstruction = Reconstruction(
-        points=geometry.points,
-        colors=geometry.colors,
-        instance_ids=grounded.instance_ids,
-        cameras=geometry.views.cameras,
-        instances=grounded.instances,
-        crops=grounded.crops,
-    )
+    geometry, reconstruction = result.geometry, result.reconstruction
     save_reconstruction(target / "reconstruction", reconstruction)
     np.savez_compressed(target / "views.npz", **pack_views(geometry.views))
     if recorder.masks:
@@ -215,17 +191,20 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     if run != "gt-instances":
         queries = [q for q in queries if q.kind != "nr3d"]
     tick = time.monotonic()
-    if isinstance(models.query_parser, VLMQueryParser):
-        models.query_parser.parse_many([q.text for q in queries])
+    if isinstance(models.query.query_parser, VLMQueryParser):
+        models.query.query_parser.parse_many([q.text for q in queries])
     parse_seconds = time.monotonic() - tick
     to_truth = scene_to_truth(reconstruction.cameras, cameras["cam_to_world"])
     recording = Recording()
-    text_encoder, caption_encoder, parser, matcher = recording.recorders(
-        models.text_encoder, models.caption_encoder, models.query_parser, models.label_matcher
-    )
+    recorded = recording.recorded(models.query)
+    if args.no_rerank:
+        recorded = dataclasses.replace(recorded, reranker=None)
+    system = QueryAnswerer(recorded)
+    no_parser = QueryAnswerer(dataclasses.replace(recorded, query_parser=NoParser()))
     instances = reconstruction.instances
     viewers = [camera_viewer(c.cam_to_world) for c in reconstruction.cameras]
-    reranker = None if args.no_rerank else models.reranker
+    searched = SearchableScene(instances, viewers, reconstruction.crops.get)
+    plain_scene = SearchableScene(instances)
     reranked_count = 0
     answers = []
     replayed = []
@@ -238,26 +217,15 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
             {"query_id": query.query_id, "text": text, "viewer": viewer_to_json(viewer)}
         )
         tick = time.monotonic()
-        full = answer_query(
-            text,
-            instances,
-            text_encoder,
-            caption_encoder,
-            parser,
-            matcher,
-            viewer,
-            viewers,
-            reranker,
-            reconstruction.crops.get,
-        )
+        full = system.answer(text, searched, viewer)
         full_seconds = time.monotonic() - tick
         query_seconds.append(full_seconds)
         reranked_count += full.reranked
         tick = time.monotonic()
-        plain = answer_query(text, instances, text_encoder, caption_encoder, NoParser(), matcher)
+        plain = no_parser.answer(text, plain_scene)
         plain_seconds = time.monotonic() - tick
-        image_vectors.append(models.text_encoder.encode(text))
-        caption_vectors.append(models.caption_encoder.encode_query(text))
+        image_vectors.append(models.query.text_encoder.encode_text(text))
+        caption_vectors.append(models.query.caption_encoder.encode_query(text))
         answers.append(
             {
                 "query_id": query.query_id,
@@ -297,15 +265,14 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
 
 
 def main() -> None:
-    from scenetiq.main import build_models
-
     args = parse_args()
     manifest = json.loads((args.bundle / "manifest.json").read_text())
     scenes = args.scenes or manifest["scenes"]
     models = build_models()
-    if isinstance(models.query_parser, VLMQueryParser):
-        parser = VLMQueryParser(models.query_parser.model, cache_size=PARSE_CACHE_SIZE)
-        models = models._replace(query_parser=parser)
+    parser = models.query.query_parser
+    if isinstance(parser, VLMQueryParser):
+        parser = VLMQueryParser(parser.model, cache_size=PARSE_CACHE_SIZE)
+        models = models._replace(query=dataclasses.replace(models.query, query_parser=parser))
     for scene in scenes:
         for run in args.runs:
             target = args.out / run / scene

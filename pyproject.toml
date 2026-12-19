@@ -41,11 +41,15 @@ optional-dependencies.gpu = [
 
 [dependency-groups]
 dev = [
+  "httpx2>=2",
   "pre-commit>=4.7",
   "pytest>=9.2",
   "ruff>=0.12",
   "ty>=1.1",
 ]
+
+[tool.uv]
+build-backend.module-name = [ "scenetiq", "scenetiq_eval" ]
 
 # SAM2 has no wheel and its setup.py imports torch, so uv could not lock it without building it.
 # Keep this in step with the SAM2 pin in the gpu extra: setup.py's NAME, VERSION and REQUIRED_PACKAGES.
@@ -108,7 +112,11 @@ analysis.allowed-unresolved-imports = [
 [tool.pytest]
 addopts = [ "-ra", "--strict-markers", "--strict-config", "--import-mode=importlib" ]
 filterwarnings = [ "error" ]
-markers = [ "unit: pure logic, no filesystem, SQLite, threads, FastAPI, open3d or torch" ]
+markers = [
+  "architecture: which package may import which, read from the source",
+  "unit: pure logic, no filesystem, SQLite, threads, FastAPI, open3d or torch",
+  "integration: the API over a temporary storage root with fake models, no open3d or torch",
+]
 pythonpath = [ "." ]
 testpaths = [ "tests" ]
 xfail_strict = true

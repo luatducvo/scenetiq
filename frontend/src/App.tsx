@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react'
-import { BackendStatus } from './components/BackendStatus'
-import { JobProgress } from './components/JobProgress'
-import { Logo } from './components/Logo'
-import { SceneList } from './components/SceneList'
-import { SceneViewer } from './components/SceneViewer'
-import { UploadForm } from './components/UploadForm'
-import { backendConfig as config } from './config'
+import { BackendStatus } from './shared/BackendStatus'
+import { JobProgress } from './features/jobs/JobProgress'
+import { Logo } from './shared/Logo'
+import { SceneList } from './features/scenes/SceneList'
+import { SceneViewer } from './features/viewer/SceneViewer'
+import { UploadForm } from './features/upload/UploadForm'
+import { backendConfig as config } from './shared/config'
 import iconPlusSvg from './assets/icons/icon-plus.svg'
 
 type Screen =

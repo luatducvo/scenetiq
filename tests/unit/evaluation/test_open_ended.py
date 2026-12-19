@@ -3,15 +3,15 @@ import math
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.average_precision import Detection
-from scenetiq.evaluation.open_ended import (
+from scenetiq_eval.average_precision import Detection
+from scenetiq_eval.open_ended import (
     class_detections,
     closest_class,
     mean_scores,
     recall,
     score_class,
 )
-from scenetiq.evaluation.overlap import overlap_from_labels
+from scenetiq_eval.overlap import overlap_from_labels
 
 PRED = np.array([0, 0, 1, 2, 2, 2])
 GT = np.array([10, 10, 11, 11, 11, 11])

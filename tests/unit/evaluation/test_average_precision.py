@@ -3,8 +3,8 @@ import math
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.average_precision import Detection, average_precision, summarize
-from scenetiq.evaluation.overlap import overlap_from_labels
+from scenetiq_eval.average_precision import Detection, average_precision, summarize
+from scenetiq_eval.overlap import overlap_from_labels
 
 PRED = np.array([0, 0, 1, 1, 2, 2, 3, 3])
 GT = np.array([10, 10, 11, 11, -1, -1, 12, 12])

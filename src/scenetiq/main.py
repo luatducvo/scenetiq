@@ -5,61 +5,27 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
-from scenetiq.api.dependencies import Models, require_token
-from scenetiq.api.routes import captures, jobs, queries, scenes, system
+from scenetiq.bootstrap import Models, build_backend, build_models
 from scenetiq.config import Settings
-from scenetiq.jobs import JobRunner
-from scenetiq.log import configure_logging
-from scenetiq.storage.scene_store import SceneStore
-
-
-def build_models() -> Models:
-    from scenetiq.grounding.layer import GroundingLayer
-    from scenetiq.grounding.query.labels import VLMLabelMatcher
-    from scenetiq.grounding.query.parser import VLMQueryParser
-    from scenetiq.grounding.query.rerank import VLMReranker
-    from scenetiq.models.qwen3_embedding import Qwen3Embedder
-    from scenetiq.models.qwen3_vl import Qwen3VL
-    from scenetiq.models.siglip2 import SigLIP2
-    from scenetiq.perception.layer import PerceptionLayer
-    from scenetiq.perception.masking import SAM2Masker
-    from scenetiq.pipeline import ModelPipeline
-    from scenetiq.reconstruction.alignment import GeoCalibUpEstimator
-    from scenetiq.reconstruction.layer import ReconstructionLayer
-    from scenetiq.reconstruction.reconstructing import DA3Reconstructor
-
-    siglip = SigLIP2()
-    embedder = Qwen3Embedder()
-    qwen_vl = Qwen3VL()
-    pipeline = ModelPipeline(
-        ReconstructionLayer(DA3Reconstructor(), GeoCalibUpEstimator()),
-        PerceptionLayer(SAM2Masker()),
-        GroundingLayer(siglip, qwen_vl, embedder),
-        (siglip, embedder, qwen_vl),
-    )
-    return Models(
-        pipeline,
-        siglip,
-        embedder,
-        VLMQueryParser(qwen_vl),
-        VLMLabelMatcher(qwen_vl),
-        VLMReranker(qwen_vl),
-    )
+from scenetiq.infrastructure.logging_setup import configure_logging
+from scenetiq.infrastructure.storage.sqlite_scene_repository import SqliteSceneRepository
+from scenetiq.presentation.api.dependencies import require_token
+from scenetiq.presentation.api.error_handlers import add_error_handlers
+from scenetiq.presentation.api.routes import captures, jobs, queries, scenes, system
 
 
 def create_app(settings: Settings, models: Models) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-        store = SceneStore(settings.storage_root)
-        interrupted = store.fail_unfinished_jobs()
+        scene_repository = SqliteSceneRepository(settings.storage_root)
+        interrupted = scene_repository.fail_unfinished_jobs()
         if interrupted:
             logger.warning("{} unfinished job(s) marked failed after a restart", interrupted)
-        app.state.store = store
-        app.state.runner = JobRunner(store, models.pipeline)
+        app.state.backend = build_backend(settings, models, scene_repository)
         logger.info("SceneTIQ started; storage root {}", settings.storage_root.resolve())
         yield
-        app.state.runner.join(timeout=5)
-        store.close()
+        app.state.backend.runner.join(timeout=5)
+        scene_repository.close()
         logger.info("SceneTIQ stopped")
 
     app = FastAPI(title="SceneTIQ", lifespan=lifespan, dependencies=[Depends(require_token)])
@@ -70,7 +36,7 @@ def create_app(settings: Settings, models: Models) -> FastAPI:
         allow_headers=["*"],
     )
     app.state.settings = settings
-    app.state.models = models
+    add_error_handlers(app)
     for module in (system, captures, scenes, jobs, queries):
         app.include_router(module.router)
     return app

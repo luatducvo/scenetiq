@@ -14,8 +14,8 @@ from common import (
     write_report,
 )
 
-from scenetiq.evaluation.query_set import QueryGroup
-from scenetiq.evaluation.referit import (
+from scenetiq_eval.query_vocabulary import QueryGroup
+from scenetiq_eval.referit import (
     NR3D_SPLITS,
     SCANREFER_IOUS,
     SCANREFER_SPLITS,

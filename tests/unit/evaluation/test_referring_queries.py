@@ -1,4 +1,5 @@
-from scenetiq.evaluation.query_set import KINDS, SCENE_GROUPS, EvalQuery, QueryGroup
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.query_vocabulary import KINDS, SCENE_GROUPS, QueryGroup
 
 
 def test_a_referring_query_round_trips_its_tags() -> None:

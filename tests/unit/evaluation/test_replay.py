@@ -1,10 +1,11 @@
 import numpy as np
 import pytest
 
+from scenetiq.application.grounding.query.query_answerer import QueryModels
+from scenetiq.domain.instance import Aspect
 from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, QueryParseError, Relation
-from scenetiq.domain.scene import Aspect
-from scenetiq.evaluation.alignment import Similarity
-from scenetiq.evaluation.replay import (
+from scenetiq_eval.alignment import Similarity
+from scenetiq_eval.replay import (
     Recording,
     ReplayMissError,
     parsed_from_json,
@@ -39,42 +40,50 @@ def test_parsed_query_round_trips_through_json() -> None:
 def test_recording_plays_back_what_it_recorded() -> None:
     known = {"chair": vector(1.0, 0.0), "table": vector(0.0, 1.0)}
     recording = Recording()
-    text, caption, parser, matcher = recording.recorders(
-        FakeTextEncoder(known),
-        FakeQueryEncoder(known),
-        FakeQueryParser(PARSED),
-        FakeLabelMatcher({"seat": {"stool"}}),
+    models = recording.recorded(
+        QueryModels(
+            FakeTextEncoder(known),
+            FakeQueryEncoder(known),
+            FakeQueryParser(PARSED),
+            FakeLabelMatcher({"seat": {"stool"}}),
+        )
     )
-    text.encode("chair")
-    caption.encode_query("table")
-    parser.parse("the black chair left of the table")
-    matcher.matching_labels("seat", ["desk", "stool"])
+    assert models.label_matcher is not None
+    models.text_encoder.encode_text("chair")
+    models.caption_encoder.encode_query("table")
+    models.query_parser.parse("the black chair left of the table")
+    models.label_matcher.matching_labels("seat", ["desk", "stool"])
 
     stored = Recording.from_parts(recording.to_json(), recording.arrays())
-    text, caption, parser, matcher = stored.players()
-    assert text.encode("chair") == pytest.approx(known["chair"])
+    played = stored.played()
+    text, caption = played.text_encoder, played.caption_encoder
+    parser, matcher = played.query_parser, played.label_matcher
+    assert matcher is not None
+    assert text.encode_text("chair") == pytest.approx(known["chair"])
     assert caption.encode_query("table") == pytest.approx(known["table"])
     assert parser.parse("the black chair left of the table") == PARSED
     assert matcher.matching_labels("seat", ["desk", "stool"]) == {"stool"}
     with pytest.raises(ReplayMissError):
-        text.encode("sofa")
+        text.encode_text("sofa")
     with pytest.raises(ReplayMissError):
         matcher.matching_labels("seat", ["stool"])
 
 
 def test_recording_keeps_parse_failures() -> None:
     recording = Recording()
-    _, _, parser, _ = recording.recorders(
-        FakeTextEncoder({}),
-        FakeQueryEncoder({}),
-        FakeQueryParser(QueryParseError("cut off")),
-        FakeLabelMatcher({}),
+    models = recording.recorded(
+        QueryModels(
+            FakeTextEncoder({}),
+            FakeQueryEncoder({}),
+            FakeQueryParser(QueryParseError("cut off")),
+            FakeLabelMatcher({}),
+        )
     )
     with pytest.raises(QueryParseError):
-        parser.parse("chair")
-    _, _, played, _ = Recording.from_parts(recording.to_json(), recording.arrays()).players()
+        models.query_parser.parse("chair")
+    played = Recording.from_parts(recording.to_json(), recording.arrays()).played()
     with pytest.raises(QueryParseError):
-        played.parse("chair")
+        played.query_parser.parse("chair")
 
 
 def test_empty_recording_round_trips() -> None:

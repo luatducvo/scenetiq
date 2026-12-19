@@ -1,4 +1,5 @@
 import argparse
+import dataclasses
 import json
 import shutil
 import time
@@ -6,15 +7,15 @@ from pathlib import Path
 
 import numpy as np
 
-from scenetiq.evaluation.replay import (
+from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, SearchableScene
+from scenetiq.infrastructure.storage.scene_directory import load_instances, load_viewers
+from scenetiq_eval.replay import (
     NoParser,
     Recording,
     ReplayMissError,
     answer_json,
     viewer_from_json,
 )
-from scenetiq.grounding.query.answer import answer_query
-from scenetiq.storage.artifacts import load_instances, load_viewers
 
 COPIED = (
     "cameras.npz",
@@ -40,22 +41,21 @@ def replay_scene(source: Path, target: Path) -> tuple[int, list[str]]:
     raw = json.loads((source / "replay.json").read_text(encoding="utf-8"))
     with np.load(source / "replay_embeddings.npz") as arrays:
         recording = Recording.from_parts(raw["recording"], dict(arrays))
-    text_encoder, caption_encoder, parser, matcher = recording.players()
+    models = recording.played()
+    system = QueryAnswerer(models)
+    no_parser = QueryAnswerer(dataclasses.replace(models, query_parser=NoParser()))
     instances = load_instances(source / "reconstruction")
-    viewers = load_viewers(source / "reconstruction")
+    scene = SearchableScene(instances, load_viewers(source / "reconstruction"))
+    plain_scene = SearchableScene(instances)
     answers, missing = [], []
     for query in raw["queries"]:
         text, viewer = query["text"], viewer_from_json(query["viewer"])
         try:
             tick = time.monotonic()
-            full = answer_query(
-                text, instances, text_encoder, caption_encoder, parser, matcher, viewer, viewers
-            )
+            full = system.answer(text, scene, viewer)
             full_seconds = time.monotonic() - tick
             tick = time.monotonic()
-            plain = answer_query(
-                text, instances, text_encoder, caption_encoder, NoParser(), matcher
-            )
+            plain = no_parser.answer(text, plain_scene)
             plain_seconds = time.monotonic() - tick
         except ReplayMissError as exc:
             missing.append(f"{query['query_id']}: {exc}")

@@ -19,16 +19,17 @@ from common import (
     write_report,
 )
 
-from scenetiq.domain.scene import Instance
-from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
-from scenetiq.evaluation.open_ended import (
+from scenetiq.application.grounding.query.instance_ranking import best_description, standardize
+from scenetiq.domain.instance import Instance
+from scenetiq_eval.average_precision import ApSummary, Detection, summarize
+from scenetiq_eval.open_ended import (
     class_detections,
     closest_class,
     mean_scores,
     score_class,
 )
-from scenetiq.evaluation.query_metrics import evaluate_answer, mean
-from scenetiq.evaluation.query_set import (
+from scenetiq_eval.query_metrics import evaluate_answer, mean
+from scenetiq_eval.query_vocabulary import (
     GROUP_TITLES,
     KINDS,
     RELATION_FAMILIES,
@@ -36,7 +37,6 @@ from scenetiq.evaluation.query_set import (
     QueryGroup,
     frequency_band,
 )
-from scenetiq.grounding.query.ranking import best_description, standardize
 
 IOUS = (0.25, 0.5)
 RANKINGS = ("system", "hybrid", "image", "caption")
@@ -107,8 +107,8 @@ def ranking_scores(
 ) -> dict[str, dict[int, float]]:
     ids = [inst.instance_id for inst in instances]
     image = [
-        float(np.asarray(inst.embedding, np.float32) @ image_query)
-        if inst.embedding is not None
+        float(np.asarray(inst.image_embedding, np.float32) @ image_query)
+        if inst.image_embedding is not None
         else 0.0
         for inst in instances
     ]

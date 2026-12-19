@@ -3,8 +3,8 @@ import math
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.overlap import overlap_from_labels
-from scenetiq.evaluation.query_metrics import evaluate_answer, mean
+from scenetiq_eval.overlap import overlap_from_labels
+from scenetiq_eval.query_metrics import evaluate_answer, mean
 
 OVERLAP = overlap_from_labels(
     np.array([0, 0, 1, 1, 2, 2]), np.array([10, 10, 11, 11, 12, -1]), np.zeros(6, dtype=bool)

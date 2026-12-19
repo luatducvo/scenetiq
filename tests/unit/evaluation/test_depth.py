@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.depth import (
+from scenetiq_eval.depth import (
     depth_errors,
     grow_nearest,
     mesh_consistent_depth,

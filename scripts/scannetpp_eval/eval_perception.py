@@ -16,8 +16,8 @@ from common import (
     write_report,
 )
 
-from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
-from scenetiq.evaluation.overlap import Overlap, overlap_from_masks
+from scenetiq_eval.average_precision import ApSummary, Detection, summarize
+from scenetiq_eval.overlap import Overlap, overlap_from_masks
 
 
 def isbnet_overlap(directory: Path, truth: Truth) -> tuple[Overlap, np.ndarray]:
