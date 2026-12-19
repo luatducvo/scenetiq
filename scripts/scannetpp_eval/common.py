@@ -25,7 +25,6 @@ MAX_DISTANCE = 0.05
 ICP_DISTANCE = 0.1
 GEOMETRY_RUNS = ("photos", "gt")
 SEGMENTING_RUNS = ("photos", "gt", "gt-mesh")
-RENAMED_RUNS = {"da3": "photos"}
 
 
 @dataclass
@@ -163,8 +162,7 @@ def load_runs(args: argparse.Namespace, truths: dict[str, Truth]) -> dict[str, d
 
 
 def stored_run(timing: dict) -> str:
-    run = timing.get("run", timing.get("geometry", ""))
-    return RENAMED_RUNS.get(run, run)
+    return timing.get("run", timing.get("geometry", ""))
 
 
 def run_kind(results: dict[str, Result]) -> str:

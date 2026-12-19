@@ -92,20 +92,6 @@ def test_a_restart_fails_unfinished_jobs(tmp_path: Path) -> None:
     assert (job["status"], job["error"]) == ("failed", "interrupted by restart")
 
 
-def test_a_database_without_the_added_columns_is_upgraded(tmp_path: Path) -> None:
-    with closing(sqlite3.connect(tmp_path / "scenetiq.db")) as db, db:
-        db.execute(
-            "CREATE TABLE scenes (scene_id TEXT PRIMARY KEY, job_id TEXT UNIQUE NOT NULL,"
-            " name TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL,"
-            " stage TEXT, error TEXT)"
-        )
-        db.execute("INSERT INTO scenes VALUES ('s', 'j', 'Old', '2026', 'succeeded', NULL, NULL)")
-    client, _, _ = open_backend(tmp_path)
-    with client:
-        (scene,) = client.get("/scenes").json()
-    assert (scene["name"], scene["started_at"], scene["instance_count"]) == ("Old", None, None)
-
-
 def test_a_photo_is_stored_as_uploaded(backend: Backend) -> None:
     capture_id = backend.start_capture(1)
     data = photo()

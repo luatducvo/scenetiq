@@ -34,12 +34,6 @@ CREATE TABLE IF NOT EXISTS job_events (
 );
 """
 
-_ADDED_SCENE_COLUMNS = {
-    "started_at": "TEXT",
-    "finished_at": "TEXT",
-    "instance_count": "INTEGER",
-}
-
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
@@ -53,10 +47,6 @@ class SqliteSceneRepository:
         self._db.row_factory = sqlite3.Row
         with self._lock, self._db:
             self._db.executescript(_SCHEMA)
-            present = {row["name"] for row in self._db.execute("PRAGMA table_info(scenes)")}
-            for column, kind in _ADDED_SCENE_COLUMNS.items():
-                if column not in present:
-                    self._db.execute(f"ALTER TABLE scenes ADD COLUMN {column} {kind}")
 
     def close(self) -> None:
         self._db.close()
