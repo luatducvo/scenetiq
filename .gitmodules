@@ -1,0 +1,4 @@
+[submodule ".repos/Depth-Anything-3/da3_streaming/loop_utils/salad"]
+	path = .repos/Depth-Anything-3/da3_streaming/loop_utils/salad
+	url = https://github.com/serizba/salad.git
+	update = none
