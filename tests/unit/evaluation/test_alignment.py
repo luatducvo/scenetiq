@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.alignment import Similarity, refine_icp, trajectory_error, umeyama
+from scenetiq_eval.alignment import Similarity, refine_icp, trajectory_error, umeyama
 
 
 def _rotation(angle: float) -> np.ndarray:

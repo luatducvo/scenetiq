@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from scenetiq.evaluation.overlap import Overlap
+from scenetiq_eval.overlap import Overlap
 
 
 @dataclass(frozen=True)

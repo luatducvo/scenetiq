@@ -8,14 +8,14 @@ from pathlib import Path
 import numpy as np
 
 from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, SearchableScene
-from scenetiq.evaluation.replay import (
+from scenetiq.infrastructure.storage.scene_directory import load_instances, load_viewers
+from scenetiq_eval.replay import (
     NoParser,
     Recording,
     ReplayMissError,
     answer_json,
     viewer_from_json,
 )
-from scenetiq.infrastructure.storage.scene_directory import load_instances, load_viewers
 
 COPIED = (
     "cameras.npz",

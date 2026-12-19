@@ -1,6 +1,6 @@
 # Referring benchmarks: ScanRefer and Nr3D
 
-Read [Evaluation](evaluation.md) first: these reuse its runs and scripts. The code is `prepare_referit.py`, `scenetiq.evaluation.referit` and `eval_referit.py`, wired into `score.py`; a bundle of only these Queries skips the layer sections.
+Read [Evaluation](evaluation.md) first: these reuse its runs and scripts. The code is `prepare_referit.py`, `scenetiq_eval.referit` and `eval_referit.py`, wired into `score.py`; a bundle of only these Queries skips the layer sections.
 
 ```bash
 uv run python scripts/scannetpp_eval/prepare_referit.py --scannet <ScanNet> --scanrefer ScanRefer_filtered_val.json --nr3d nr3d.csv --val-list scannetv2_val.txt --scenes $(cat datasets/scannet/scenes.txt) --max-per-scene 50 --out datasets/scannet/eval

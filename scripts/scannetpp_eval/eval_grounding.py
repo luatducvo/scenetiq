@@ -21,15 +21,15 @@ from common import (
 
 from scenetiq.application.grounding.query.instance_ranking import best_description, standardize
 from scenetiq.domain.instance import Instance
-from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
-from scenetiq.evaluation.open_ended import (
+from scenetiq_eval.average_precision import ApSummary, Detection, summarize
+from scenetiq_eval.open_ended import (
     class_detections,
     closest_class,
     mean_scores,
     score_class,
 )
-from scenetiq.evaluation.query_metrics import evaluate_answer, mean
-from scenetiq.evaluation.query_vocabulary import (
+from scenetiq_eval.query_metrics import evaluate_answer, mean
+from scenetiq_eval.query_vocabulary import (
     GROUP_TITLES,
     KINDS,
     RELATION_FAMILIES,

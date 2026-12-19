@@ -3,7 +3,7 @@ import pytest
 
 from scenetiq.domain.camera import Camera
 from scenetiq.domain.scene_geometry import ViewData
-from scenetiq.evaluation.inputs import mesh_point_spacing, mesh_scene, truth_instance_map
+from scenetiq_eval.inputs import mesh_point_spacing, mesh_scene, truth_instance_map
 
 VERTICES = np.array([[0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 1.0]])
 TRIANGLES = np.array([[0, 1, 2], [0, 1, 3]])

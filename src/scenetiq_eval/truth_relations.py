@@ -6,8 +6,8 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.evaluation.eval_query import ViewerPose
-from scenetiq.evaluation.query_vocabulary import CONTAINERS
+from scenetiq_eval.eval_query import ViewerPose
+from scenetiq_eval.query_vocabulary import CONTAINERS
 
 CONTACT_GAP = 0.15
 ABOVE_SLACK = 0.05

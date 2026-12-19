@@ -48,6 +48,9 @@ dev = [
   "ty>=1.1",
 ]
 
+[tool.uv]
+build-backend.module-name = [ "scenetiq", "scenetiq_eval" ]
+
 # SAM2 has no wheel and its setup.py imports torch, so uv could not lock it without building it.
 # Keep this in step with the SAM2 pin in the gpu extra: setup.py's NAME, VERSION and REQUIRED_PACKAGES.
 [[tool.uv.dependency-metadata]]

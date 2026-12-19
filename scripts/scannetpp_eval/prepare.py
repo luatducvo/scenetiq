@@ -6,11 +6,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scenetiq.evaluation.depth import mesh_consistent_depth
-from scenetiq.evaluation.eval_query import EvalQuery
-from scenetiq.evaluation.query_generation import build_queries
-from scenetiq.evaluation.query_vocabulary import color_name
-from scenetiq.evaluation.truth_relations import TruthObject
+from scenetiq_eval.depth import mesh_consistent_depth
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.query_generation import build_queries
+from scenetiq_eval.query_vocabulary import color_name
+from scenetiq_eval.truth_relations import TruthObject
 
 REPO = Path(__file__).resolve().parents[2]
 CLASSES_FILE = REPO / "datasets" / "scannetpp" / "open3dis_classes.json"

@@ -7,3 +7,4 @@
 - `xgrammar` and `transformers` are pinned together; before moving either, check on the GPU runtime that `torch.__version__` stays the same.
 - `open3d` stays in the extra for the RANSAC planes of Aligning.
 - `.repos/` holds third-party source, kept as published: pre-commit, ruff and ty all exclude it, so do not reformat or fix it here.
+- The project installs two packages, `scenetiq` and `scenetiq_eval`, both named in `tool.uv.build-backend.module-name`; a package missing from that list is left out of the wheel.

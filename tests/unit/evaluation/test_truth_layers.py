@@ -6,7 +6,7 @@ from scenetiq.domain.camera import Camera
 from scenetiq.domain.capture import View
 from scenetiq.domain.job import Stage
 from scenetiq.domain.scene_geometry import ViewData
-from scenetiq.evaluation.truth_layers import TruthPerception, TruthReconstruction
+from scenetiq_eval.truth_layers import TruthPerception, TruthReconstruction
 from tests.support.fakes import FakeReporter
 
 VERTICES = np.array([[0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 1.0]])

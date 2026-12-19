@@ -34,5 +34,5 @@ uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api
 - [Deployment](docs/agents/deployment.md): `notebooks/`, the GPU runtime, the tunnel.
 - [Settings](docs/agents/settings.md): `scenetiq.config`, `main.py`, `bootstrap.py`, logging.
 - [Dependencies](docs/agents/dependencies.md): `pyproject.toml`, `uv.lock`, the `gpu` extra, DA3, SAM2, `xgrammar`/`transformers` pins.
-- [Evaluation](docs/agents/evaluation.md): `src/scenetiq/evaluation/`, `scripts/scannetpp_eval/`, the ScanNet++ data, runs and metrics; [ScanRefer and Nr3D](docs/agents/evaluation-referit.md) for `prepare_referit.py`, `referit`, `eval_referit.py`.
+- [Evaluation](docs/agents/evaluation.md): `src/scenetiq_eval/`, `scripts/scannetpp_eval/`, the ScanNet++ data, runs and metrics; [ScanRefer and Nr3D](docs/agents/evaluation-referit.md) for `prepare_referit.py`, `referit`, `eval_referit.py`.
 - [Tests](docs/agents/testing.md): `tests/`, the fakes, what a unit test may touch.

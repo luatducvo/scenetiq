@@ -7,8 +7,8 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.evaluation.average_precision import AP_THRESHOLDS, Detection, summarize
-from scenetiq.evaluation.overlap import Overlap
+from scenetiq_eval.average_precision import AP_THRESHOLDS, Detection, summarize
+from scenetiq_eval.overlap import Overlap
 
 
 @dataclass(frozen=True)

@@ -12,17 +12,17 @@ import numpy as np
 import prepare
 from PIL import Image
 
-from scenetiq.evaluation import sens
-from scenetiq.evaluation.eval_query import EvalQuery
-from scenetiq.evaluation.query_vocabulary import QueryGroup, color_name
-from scenetiq.evaluation.referit import (
+from scenetiq_eval import sens
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.query_vocabulary import QueryGroup, color_name
+from scenetiq_eval.referit import (
     multiplicity,
     nr3d_tags,
     parse_stimulus,
     parse_tokens,
     scanrefer_class,
 )
-from scenetiq.evaluation.scannet import (
+from scenetiq_eval.scannet import (
     apply_transform,
     parse_axis_alignment,
     parse_label_map,

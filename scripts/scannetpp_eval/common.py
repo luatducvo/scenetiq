@@ -8,16 +8,16 @@ from pathlib import Path
 import numpy as np
 
 from scenetiq.domain.instance import Instance
-from scenetiq.evaluation.alignment import refine_icp, trajectory_error, umeyama
-from scenetiq.evaluation.eval_query import EvalQuery
-from scenetiq.evaluation.geometry import subsample
-from scenetiq.evaluation.overlap import Overlap, overlap_from_labels, transfer_labels
 from scenetiq.infrastructure.storage.ply_codec import decode_ply
 from scenetiq.infrastructure.storage.scene_directory import (
     INSTANCE_IDS_FILE,
     POINTS_FILE,
     load_instances,
 )
+from scenetiq_eval.alignment import refine_icp, trajectory_error, umeyama
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.geometry import subsample
+from scenetiq_eval.overlap import Overlap, overlap_from_labels, transfer_labels
 
 REPO = Path(__file__).resolve().parents[2]
 CLASSES_FILE = REPO / "datasets" / "scannetpp" / "open3dis_classes.json"

@@ -18,9 +18,9 @@ from common import (
 )
 from PIL import Image
 
-from scenetiq.evaluation.depth import depth_errors
-from scenetiq.evaluation.geometry import subsample, surface_scores
-from scenetiq.evaluation.query_metrics import mean
+from scenetiq_eval.depth import depth_errors
+from scenetiq_eval.geometry import subsample, surface_scores
+from scenetiq_eval.query_metrics import mean
 
 SURFACE_THRESHOLD = 0.05
 

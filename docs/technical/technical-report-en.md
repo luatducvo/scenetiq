@@ -148,7 +148,7 @@ Part a: the browser resizes the photos, opens a Capture, uploads each View and c
 | `infrastructure/models/` | Wrappers of the models (DA3, GeoCalib, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) and of Open3D, `ResidentModel` and GPU memory release |
 | `infrastructure/storage/` | SQLite (Scenes, jobs, events) + the on-disk artifact format |
 | `presentation/api/` | FastAPI routes + Pydantic schemas |
-| `evaluation/` | Evaluation metrics and ground-truth inputs for each layer (pure numpy/scipy) |
+| `src/scenetiq_eval/` | Evaluation metrics and ground-truth inputs for each layer (pure numpy/scipy) |
 | `bootstrap.py` | `build_models`: the only place that creates real models; wires the stores and use cases |
 | `main.py` | `create_app`, `build_app` |
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from scenetiq.evaluation.overlap import Overlap
+from scenetiq_eval.overlap import Overlap
 
 AP_THRESHOLDS = tuple(float(t) for t in np.arange(0.5, 0.95 + 1e-9, 0.05))
 

@@ -21,18 +21,18 @@ from scenetiq.domain.camera import Camera, Viewer, camera_viewer
 from scenetiq.domain.capture import Capture, View
 from scenetiq.domain.job import Stage
 from scenetiq.domain.scene_geometry import ViewData
-from scenetiq.evaluation.alignment import Similarity, umeyama
-from scenetiq.evaluation.eval_query import EvalQuery
-from scenetiq.evaluation.layer_snapshots import pack_masks, pack_views
-from scenetiq.evaluation.replay import (
+from scenetiq.infrastructure.storage.scene_directory import save_reconstruction
+from scenetiq_eval.alignment import Similarity, umeyama
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.layer_snapshots import pack_masks, pack_views
+from scenetiq_eval.replay import (
     NoParser,
     Recording,
     answer_json,
     scene_viewer,
     viewer_to_json,
 )
-from scenetiq.evaluation.truth_layers import TruthPerception, TruthReconstruction
-from scenetiq.infrastructure.storage.scene_directory import save_reconstruction
+from scenetiq_eval.truth_layers import TruthPerception, TruthReconstruction
 
 GT_WIDTH = 640
 GT_HEIGHT = 480

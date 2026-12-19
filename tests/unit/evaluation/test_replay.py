@@ -4,8 +4,8 @@ import pytest
 from scenetiq.application.grounding.query.query_answerer import QueryModels
 from scenetiq.domain.instance import Aspect
 from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, QueryParseError, Relation
-from scenetiq.evaluation.alignment import Similarity
-from scenetiq.evaluation.replay import (
+from scenetiq_eval.alignment import Similarity
+from scenetiq_eval.replay import (
     Recording,
     ReplayMissError,
     parsed_from_json,

@@ -75,6 +75,10 @@ def test_the_packages_are_found(package: str) -> None:
             ),
         ),
         ("scenetiq.config", ()),
+        (
+            "scenetiq_eval",
+            ("scenetiq.domain", "scenetiq.application", "scenetiq_eval"),
+        ),
     ],
 )
 def test_a_package_imports_only_what_it_may(package: str, allowed: tuple[str, ...]) -> None:
@@ -96,6 +100,11 @@ def test_infrastructure_reaches_application_only_through_ports_and_errors() -> N
         and not (within(name, "scenetiq.application") and name.endswith((".ports", ".errors")))
     }
     assert outside == set()
+
+
+def test_the_app_never_imports_the_evaluation() -> None:
+    assert project_imports("scenetiq_eval")
+    assert {i for i in project_imports("scenetiq") if within(i[1], "scenetiq_eval")} == set()
 
 
 def test_only_bootstrap_builds_the_model_adapters() -> None:

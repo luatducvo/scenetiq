@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from scenetiq.evaluation.query_vocabulary import KINDS, RELATION_FAMILIES, QueryGroup
+from scenetiq_eval.query_vocabulary import KINDS, RELATION_FAMILIES, QueryGroup
 
 Point = tuple[float, float, float]
 ViewerPose = tuple[Point, Point]

@@ -148,7 +148,7 @@ Phần a: trình duyệt resize ảnh, mở một Capture, upload từng View, t
 | `infrastructure/models/` | Wrapper các model (DA3, GeoCalib, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) và Open3D, `ResidentModel` và giải phóng bộ nhớ GPU |
 | `infrastructure/storage/` | SQLite (Scene, job, sự kiện) + định dạng artifact trên đĩa |
 | `presentation/api/` | Route FastAPI + schema Pydantic |
-| `evaluation/` | Chỉ số đánh giá và đầu vào ground truth cho từng tầng (numpy/scipy thuần) |
+| `src/scenetiq_eval/` | Chỉ số đánh giá và đầu vào ground truth cho từng tầng (numpy/scipy thuần) |
 | `bootstrap.py` | `build_models`: nơi duy nhất tạo model thật; nối các kho lưu trữ và use case |
 | `main.py` | `create_app`, `build_app` |
 

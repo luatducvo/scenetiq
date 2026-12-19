@@ -5,7 +5,7 @@ import zlib
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.sens import index_frames, read_color, read_depth, read_header
+from scenetiq_eval.sens import index_frames, read_color, read_depth, read_header
 
 WIDTH, HEIGHT = 4, 2
 

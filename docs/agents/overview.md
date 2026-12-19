@@ -11,6 +11,8 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 ## Packages
 
+Paths are inside `src/scenetiq/` unless they start with another top-level folder.
+
 | Path | Role |
 |---|---|
 | `domain/` | Plain types and the rules on them, one module per concept, also the types passed between layers (`SceneGeometry`, `ViewData`, `InstanceMap`, `ViewMasks`, `Match`, `Answer`); no framework imports |
@@ -25,7 +27,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 | `presentation/api/` | FastAPI routes and Pydantic schemas; no rule of its own |
 | `bootstrap.py` | The only place that builds the real models and stores and gives them to the code that uses them |
 | `main.py`, `config.py` | App factory, owner settings |
-| `evaluation/`, `scripts/scannetpp_eval/` | Metrics and ground-truth layers; the benchmark scripts |
+| `src/scenetiq_eval/`, `scripts/scannetpp_eval/` | Metrics and ground-truth layers; the benchmark scripts |
 | `notebooks/` | The GPU runtime: backend or evaluation |
 
 ## Layers and contracts

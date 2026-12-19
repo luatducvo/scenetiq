@@ -3,7 +3,7 @@ import struct
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.scannet import (
+from scenetiq_eval.scannet import (
     apply_transform,
     parse_axis_alignment,
     parse_label_map,

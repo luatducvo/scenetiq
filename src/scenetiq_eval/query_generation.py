@@ -8,8 +8,8 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.evaluation.eval_query import EvalQuery
-from scenetiq.evaluation.query_vocabulary import (
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.query_vocabulary import (
     ANCHOR_CLASSES,
     FIXTURES,
     KINDS,
@@ -19,7 +19,7 @@ from scenetiq.evaluation.query_vocabulary import (
     QueryGroup,
     normalize_name,
 )
-from scenetiq.evaluation.truth_relations import (
+from scenetiq_eval.truth_relations import (
     PAIR_RELATIONS,
     VIEWER_RELATIONS,
     TruthObject,

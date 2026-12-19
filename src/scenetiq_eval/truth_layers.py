@@ -8,7 +8,7 @@ from scenetiq.domain.capture import View
 from scenetiq.domain.instance_map import InstanceMap
 from scenetiq.domain.job import JobReporter, Stage
 from scenetiq.domain.scene_geometry import SceneGeometry
-from scenetiq.evaluation.inputs import mesh_scene, truth_instance_map
+from scenetiq_eval.inputs import mesh_scene, truth_instance_map
 
 
 class TruthReconstruction:

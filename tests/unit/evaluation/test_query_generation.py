@@ -1,15 +1,15 @@
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.eval_query import EvalQuery
-from scenetiq.evaluation.query_generation import build_queries
-from scenetiq.evaluation.query_vocabulary import (
+from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.query_generation import build_queries
+from scenetiq_eval.query_vocabulary import (
     QueryGroup,
     color_name,
     frequency_band,
     normalize_name,
 )
-from scenetiq.evaluation.truth_relations import (
+from scenetiq_eval.truth_relations import (
     TruthObject,
     TruthView,
     is_above,

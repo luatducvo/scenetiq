@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.overlap import overlap_from_labels, overlap_from_masks, transfer_labels
+from scenetiq_eval.overlap import overlap_from_labels, overlap_from_masks, transfer_labels
 
 
 def test_overlap_from_labels_counts_points() -> None:

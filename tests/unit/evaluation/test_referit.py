@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.referit import (
+from scenetiq_eval.referit import (
     NR3D_SPLITS,
     SCANREFER_SPLITS,
     accuracy_by_split,

@@ -13,10 +13,10 @@ from scenetiq.application.reconstruction.point_cloud_fusion import depth_point_c
 from scenetiq.application.reconstruction.reconstruction_layer import VOXEL_SIZE
 from scenetiq.domain.instance_map import ViewMasks
 from scenetiq.domain.scene_geometry import SceneGeometry
-from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
-from scenetiq.evaluation.inputs import mesh_scene
-from scenetiq.evaluation.layer_snapshots import unpack_masks, unpack_views
-from scenetiq.evaluation.overlap import Overlap, overlap_from_labels, transfer_labels
+from scenetiq_eval.average_precision import ApSummary, Detection, summarize
+from scenetiq_eval.inputs import mesh_scene
+from scenetiq_eval.layer_snapshots import unpack_masks, unpack_views
+from scenetiq_eval.overlap import Overlap, overlap_from_labels, transfer_labels
 
 
 @dataclasses.dataclass(frozen=True)

@@ -1,7 +1,7 @@
 import numpy as np
 
 from scenetiq.domain.instance_map import ViewMasks
-from scenetiq.evaluation.layer_snapshots import pack_masks, unpack_masks
+from scenetiq_eval.layer_snapshots import pack_masks, unpack_masks
 
 
 def test_masks_round_trip_through_packed_bits() -> None:
