@@ -13,7 +13,8 @@ import prepare
 from PIL import Image
 
 from scenetiq.evaluation import sens
-from scenetiq.evaluation.query_set import EvalQuery, QueryGroup, color_name
+from scenetiq.evaluation.eval_query import EvalQuery
+from scenetiq.evaluation.query_vocabulary import QueryGroup, color_name
 from scenetiq.evaluation.referit import (
     multiplicity,
     nr3d_tags,

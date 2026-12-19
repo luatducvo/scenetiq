@@ -18,13 +18,12 @@ from scenetiq.application.reconstruction.ports import ReconstructionMethod
 from scenetiq.application.reconstruction.reconstruction_layer import ReconstructionLayer
 from scenetiq.bootstrap import Models, build_models
 from scenetiq.domain.camera import Camera, Viewer, camera_viewer
-from scenetiq.domain.capture import View
+from scenetiq.domain.capture import Capture, View
 from scenetiq.domain.job import Stage
-from scenetiq.domain.reconstruction import Reconstruction
 from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.evaluation.alignment import Similarity, umeyama
+from scenetiq.evaluation.eval_query import EvalQuery
 from scenetiq.evaluation.layer_snapshots import pack_masks, pack_views
-from scenetiq.evaluation.query_set import EvalQuery
 from scenetiq.evaluation.replay import (
     NoParser,
     Recording,
@@ -181,7 +180,6 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     target = args.out / run / scene
     cameras = json.loads((source / "cameras.json").read_text())
     views = [View(source / "images" / f"{f}.jpg") for f in cameras["frames"]]
-    image_paths = [view.path for view in views]
     pipeline = models.pipeline
     assert isinstance(pipeline, ModelPipeline)
     assert isinstance(pipeline.perception, PerceptionLayer)
@@ -191,20 +189,12 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     )
     reporter = TimingReporter()
     started = time.monotonic()
-    with pipeline.parking.parked():
-        geometry = reconstruction_method.run(views, reporter)
-        instance_map = perception_method.run(geometry, image_paths, reporter)
-    grounded = pipeline.grounding.run(geometry, instance_map, image_paths, reporter)
+    result = ModelPipeline(
+        reconstruction_method, perception_method, pipeline.grounding, pipeline.parking
+    ).run_layers(Capture(views=views), reporter)
     reporter.finish()
     total = time.monotonic() - started
-    reconstruction = Reconstruction(
-        points=geometry.points,
-        colors=geometry.colors,
-        instance_ids=grounded.instance_ids,
-        cameras=geometry.views.cameras,
-        instances=grounded.instances,
-        crops=grounded.crops,
-    )
+    geometry, reconstruction = result.geometry, result.reconstruction
     save_reconstruction(target / "reconstruction", reconstruction)
     np.savez_compressed(target / "views.npz", **pack_views(geometry.views))
     if recorder.masks:

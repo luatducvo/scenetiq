@@ -1,14 +1,17 @@
 import numpy as np
 import pytest
 
-from scenetiq.evaluation.query_set import (
-    EvalQuery,
+from scenetiq.evaluation.eval_query import EvalQuery
+from scenetiq.evaluation.query_generation import build_queries
+from scenetiq.evaluation.query_vocabulary import (
     QueryGroup,
-    TruthObject,
-    View,
-    build_queries,
     color_name,
     frequency_band,
+    normalize_name,
+)
+from scenetiq.evaluation.truth_relations import (
+    TruthObject,
+    TruthView,
     is_above,
     is_behind,
     is_between,
@@ -21,7 +24,6 @@ from scenetiq.evaluation.query_set import (
     is_on,
     is_right,
     is_under,
-    normalize_name,
 )
 
 BENCHMARK = ["table", "chair", "cup", "box", "monitor", "sofa", "cabinet", "book"]
@@ -37,7 +39,7 @@ CUP_OFF = _object(3, "cup", (4.0, 4.0, 0.9), (4.1, 4.1, 1.0), "red")
 BOX_UNDER = _object(4, "box", (0.8, 0.2, 0.0), (1.2, 0.6, 0.3))
 BOX_FAR = _object(5, "box", (5.0, 5.0, 0.0), (6.5, 6.5, 1.5))
 SCENE = [TABLE, CUP_ON, CUP_OFF, BOX_UNDER, BOX_FAR]
-LOOKING_ALONG_Y = View(
+LOOKING_ALONG_Y = TruthView(
     np.array([[1.0, 0.0, 0.0, 0.0], [0.0, 0.0, -1.0, 0.0], [0.0, 1.0, 0.0, 5.0], [0, 0, 0, 1.0]])
 )
 
@@ -173,6 +175,6 @@ def test_view_pose_is_the_camera_centre_and_optical_axis() -> None:
     cam_to_world = np.eye(4)
     cam_to_world[:3, :3] = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]]
     cam_to_world[:3, 3] = [1.0, 2.0, 3.0]
-    position, forward = View(np.linalg.inv(cam_to_world)).pose()
+    position, forward = TruthView(np.linalg.inv(cam_to_world)).pose()
     assert position == pytest.approx((1.0, 2.0, 3.0))
     assert forward == pytest.approx((0.0, 1.0, 0.0))

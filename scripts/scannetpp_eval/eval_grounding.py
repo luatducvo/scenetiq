@@ -29,7 +29,7 @@ from scenetiq.evaluation.open_ended import (
     score_class,
 )
 from scenetiq.evaluation.query_metrics import evaluate_answer, mean
-from scenetiq.evaluation.query_set import (
+from scenetiq.evaluation.query_vocabulary import (
     GROUP_TITLES,
     KINDS,
     RELATION_FAMILIES,

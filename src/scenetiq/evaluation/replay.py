@@ -26,7 +26,7 @@ from scenetiq.domain.query import (
     Relation,
 )
 from scenetiq.evaluation.alignment import Similarity
-from scenetiq.evaluation.query_set import ViewerPose
+from scenetiq.evaluation.eval_query import ViewerPose
 
 
 class ReplayMissError(LookupError): ...

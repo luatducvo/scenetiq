@@ -16,7 +16,7 @@ from common import (
 )
 
 from scenetiq.evaluation.query_metrics import mean
-from scenetiq.evaluation.query_set import QueryGroup
+from scenetiq.evaluation.query_vocabulary import QueryGroup
 
 
 def runtime_section(runs) -> str:
