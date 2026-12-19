@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-from scenetiq.api.dependencies import BackendDep, SettingsDep
-from scenetiq.api.schemas import HealthOut, OptionsOut
+from scenetiq.presentation.api.dependencies import BackendDep, SettingsDep
+from scenetiq.presentation.api.schemas import HealthOut, OptionsOut
 
 _UPLOAD_MAX_SIDE = 2048
 _UPLOAD_JPEG_QUALITY = 0.9

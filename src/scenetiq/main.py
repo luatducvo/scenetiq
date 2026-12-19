@@ -5,13 +5,13 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
-from scenetiq.api.dependencies import require_token
-from scenetiq.api.error_handlers import add_error_handlers
-from scenetiq.api.routes import captures, jobs, queries, scenes, system
 from scenetiq.bootstrap import Models, build_backend, build_models
 from scenetiq.config import Settings
 from scenetiq.infrastructure.logging_setup import configure_logging
 from scenetiq.infrastructure.storage.sqlite_scene_store import SqliteSceneStore
+from scenetiq.presentation.api.dependencies import require_token
+from scenetiq.presentation.api.error_handlers import add_error_handlers
+from scenetiq.presentation.api.routes import captures, jobs, queries, scenes, system
 
 
 def create_app(settings: Settings, models: Models) -> FastAPI:

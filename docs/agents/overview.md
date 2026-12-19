@@ -4,7 +4,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 ## Request flow
 
-1. The viewer (`frontend/`) shrinks each photo in the browser (`features/upload/photos.ts`) and uploads a Capture one View per request (`api/routes/captures.py`).
+1. The viewer (`frontend/`) shrinks each photo in the browser (`features/upload/photos.ts`) and uploads a Capture one View per request (`presentation/api/routes/captures.py`).
 2. `POST /scenes` runs the `CreateScene` use case, which hands the Capture to `application.jobs.JobRunner`: one job at a time, on a background thread, reporting Stages and notes to SQLite through `StoreJobReporter`; the viewer polls `/jobs/{id}`.
 3. The job runs `application.jobs.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `JobRunner` writes to the Scene directory through its `JobOutput` port.
 4. `POST /scenes/{id}/query` runs the `QueryScene` use case, which loads the stored Instances and calls `QueryAnswerer.answer` (`application.grounding.query`) with the resident models; the viewer colours the matches.
@@ -19,10 +19,10 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 | `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
 | `application/jobs/` | `ModelPipeline` chains the layers, `JobRunner` runs it as a job |
 | `application/use_cases/` | One class per action of the API that changes or combines state (`StartCapture`, `AddView`, `CreateScene`, `DeleteScene`, `CancelJob`, `QueryScene`), and the storage ports they need |
-| `application/errors.py` | Errors the API turns into a status code (`api/error_handlers.py`) |
+| `application/errors.py` | Errors the API turns into a status code (`presentation/api/error_handlers.py`) |
 | `infrastructure/storage/` | `SqliteSceneStore` (scenes and job events), `CaptureFiles` (uploaded Captures), `SceneFiles` over the Scene directory format (`scene_directory.py`, `ply_codec.py`) |
 | `infrastructure/logging_setup.py` | Logging |
-| `api/` | FastAPI routes and Pydantic schemas; no rule of its own |
+| `presentation/api/` | FastAPI routes and Pydantic schemas; no rule of its own |
 | `bootstrap.py` | The only place that builds the real models and stores and gives them to the code that uses them |
 | `main.py`, `config.py` | App factory, owner settings |
 | `evaluation/`, `scripts/scannetpp_eval/` | Metrics and ground-truth layers; the benchmark scripts |
@@ -58,9 +58,9 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 ## Rules
 
-- `domain` imports nothing else from the project; `application` imports only `domain`; `infrastructure` imports `domain` and the `ports.py` and `errors.py` of `application`; `api` imports `application`, `domain` and `config`. `tests/architecture/` checks this, and that `domain` and `application` import no web, database or GPU library.
+- `domain` imports nothing else from the project; `application` imports only `domain`; `infrastructure` imports `domain` and the `ports.py` and `errors.py` of `application`; `presentation` imports `application`, `domain` and `config`. `tests/architecture/` checks this, and that `domain` and `application` import no web, database or GPU library.
 - A layer imports only from `scenetiq.domain`, `application.errors` and itself, never from another layer or from `infrastructure`; it reaches models through the Protocols in its `ports.py`: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A type or helper two layers need belongs to `domain` (`project_visible` is in `domain.camera`).
-- A use case raises an `ApplicationError`, never an `HTTPException`; a new kind of failure gets its own subclass, so `api/error_handlers.py` stays the only place with status codes.
+- A use case raises an `ApplicationError`, never an `HTTPException`; a new kind of failure gets its own subclass, so `presentation/api/error_handlers.py` stays the only place with status codes.
 - `ModelPipeline` only chains the layers and builds the `Reconstruction`; Stage logic lives in a layer.
 - Points keep the order and count of the Fusing output to the end; never reorder or filter them.
 - A new Reconstruction that ends in a mesh or cloud calls `align_scene`, so the gravity note and `gravity_aligned` stay the same.

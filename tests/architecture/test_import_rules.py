@@ -55,7 +55,7 @@ def project_imports(package: str) -> set[tuple[str, str]]:
     }
 
 
-@pytest.mark.parametrize("package", ["domain", "application", "infrastructure", "api"])
+@pytest.mark.parametrize("package", ["domain", "application", "infrastructure", "presentation"])
 def test_the_packages_are_found(package: str) -> None:
     assert project_imports(f"scenetiq.{package}")
 
@@ -66,8 +66,13 @@ def test_the_packages_are_found(package: str) -> None:
         ("scenetiq.domain", ("scenetiq.domain",)),
         ("scenetiq.application", ("scenetiq.domain", "scenetiq.application")),
         (
-            "scenetiq.api",
-            ("scenetiq.domain", "scenetiq.application", "scenetiq.api", "scenetiq.config"),
+            "scenetiq.presentation",
+            (
+                "scenetiq.domain",
+                "scenetiq.application",
+                "scenetiq.presentation",
+                "scenetiq.config",
+            ),
         ),
         ("scenetiq.config", ()),
     ],

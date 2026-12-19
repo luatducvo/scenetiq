@@ -1,9 +1,9 @@
 from fastapi import APIRouter, status
 
-from scenetiq.api.dependencies import BackendDep
-from scenetiq.api.schemas import CancelOut, JobOut, NoteOut, StageOut
 from scenetiq.application.errors import UnknownJobError
 from scenetiq.domain.job import JobEvent, JobEventKind
+from scenetiq.presentation.api.dependencies import BackendDep
+from scenetiq.presentation.api.schemas import CancelOut, JobOut, NoteOut, StageOut
 
 router = APIRouter()
 

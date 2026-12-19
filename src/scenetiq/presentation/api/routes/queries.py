@@ -1,8 +1,8 @@
 from fastapi import APIRouter
 
-from scenetiq.api.dependencies import BackendDep
-from scenetiq.api.schemas import AnchorOut, MatchOut, QueryIn, QueryOut
 from scenetiq.domain.camera import Viewer
+from scenetiq.presentation.api.dependencies import BackendDep
+from scenetiq.presentation.api.schemas import AnchorOut, MatchOut, QueryIn, QueryOut
 
 router = APIRouter()
 

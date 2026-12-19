@@ -1,9 +1,15 @@
 from fastapi import APIRouter, status
 from fastapi.responses import FileResponse
 
-from scenetiq.api.dependencies import BackendDep, ready_scenes
-from scenetiq.api.schemas import BINARY_RESPONSE, InstanceOut, SceneCreatedOut, SceneIn, SceneOut
 from scenetiq.domain.scene_record import SceneRecord
+from scenetiq.presentation.api.dependencies import BackendDep, ready_scenes
+from scenetiq.presentation.api.schemas import (
+    BINARY_RESPONSE,
+    InstanceOut,
+    SceneCreatedOut,
+    SceneIn,
+    SceneOut,
+)
 
 router = APIRouter()
 

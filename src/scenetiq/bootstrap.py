@@ -1,6 +1,5 @@
 from typing import NamedTuple
 
-from scenetiq.api.dependencies import Backend
 from scenetiq.application.grounding.captioning import VLMCaptioner
 from scenetiq.application.grounding.grounding_layer import GroundingLayer
 from scenetiq.application.grounding.query.label_gate import VLMLabelMatcher
@@ -29,6 +28,7 @@ from scenetiq.infrastructure.models.siglip2 import SigLIP2
 from scenetiq.infrastructure.storage.capture_files import CaptureFiles
 from scenetiq.infrastructure.storage.scene_files import SceneFiles
 from scenetiq.infrastructure.storage.sqlite_scene_store import SqliteSceneStore
+from scenetiq.presentation.api.dependencies import Backend
 
 
 class Models(NamedTuple):

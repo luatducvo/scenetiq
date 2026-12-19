@@ -84,7 +84,7 @@ repos:
         name: openapi.json and api-schema.ts are current
         entry: bash -c 'uv run python scripts/export_openapi.py && bun run --cwd frontend generate:api && git diff --exit-code -- frontend/openapi.json frontend/src/api-schema.ts'
         language: system
-        files: ^(src/scenetiq/(api/|bootstrap\.py|config\.py|main\.py)|scripts/export_openapi\.py)
+        files: ^(src/scenetiq/(presentation/|bootstrap\.py|config\.py|main\.py)|scripts/export_openapi\.py)
         pass_filenames: false
       - id: lfs-push # uploads Git LFS objects, since pre-commit owns .git/hooks/pre-push
         name: git lfs push

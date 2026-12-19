@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, UploadFile, status
 from fastapi import Path as FastApiPath
 
-from scenetiq.api.dependencies import BackendDep
-from scenetiq.api.schemas import ID_PATTERN, CaptureIn, CaptureOut
+from scenetiq.presentation.api.dependencies import BackendDep
+from scenetiq.presentation.api.schemas import ID_PATTERN, CaptureIn, CaptureOut
 
 router = APIRouter()
 
