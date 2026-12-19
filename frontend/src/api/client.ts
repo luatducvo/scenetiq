@@ -7,16 +7,11 @@ export interface BackendConfig {
   token: string
 }
 
-export type JobStatus = Schemas['JobStatus']
-export type StageTiming = Schemas['StageOut']
-export type JobNote = Schemas['NoteOut']
 export type Job = Schemas['JobOut']
 export type SceneSummary = Schemas['SceneOut']
 export type BackendOptions = Schemas['OptionsOut']
 export type InstanceInfo = Schemas['InstanceOut']
-export type AnchorInfo = Schemas['AnchorOut']
 export type MatchInfo = Schemas['MatchOut']
-export type Aspect = Schemas['Aspect']
 export type QueryResult = Schemas['QueryOut']
 
 export class ApiError extends Error {

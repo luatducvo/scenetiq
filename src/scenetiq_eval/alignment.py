@@ -7,6 +7,9 @@ import numpy.typing as npt
 
 Float64Array = npt.NDArray[np.float64]
 
+_ICP_ITERATIONS = 30
+_ICP_TOLERANCE = 1e-5
+
 
 @dataclass(frozen=True)
 class Similarity:
@@ -66,8 +69,6 @@ def refine_icp(
     target: npt.ArrayLike,
     initial: Similarity,
     max_distance: float,
-    iterations: int = 30,
-    tolerance: float = 1e-5,
 ) -> Similarity:
     from scipy.spatial import KDTree
 
@@ -75,7 +76,7 @@ def refine_icp(
     dst = np.asarray(target, dtype=np.float64)
     tree = KDTree(dst)
     current = initial
-    for _ in range(iterations):
+    for _ in range(_ICP_ITERATIONS):
         moved = current.apply(src)
         distance, index = tree.query(moved, distance_upper_bound=max_distance)
         keep = np.isfinite(distance)
@@ -84,6 +85,6 @@ def refine_icp(
         step = umeyama(moved[keep], dst[index[keep]], with_scale=False)
         current = current.then(step)
         angle = np.arccos(np.clip((np.trace(step.rotation) - 1.0) / 2.0, -1.0, 1.0))
-        if angle < tolerance and np.linalg.norm(step.translation) < tolerance:
+        if angle < _ICP_TOLERANCE and np.linalg.norm(step.translation) < _ICP_TOLERANCE:
             break
     return current

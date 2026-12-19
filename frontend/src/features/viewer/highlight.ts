@@ -3,7 +3,7 @@ import type { MatchInfo } from '../../api/client'
 
 const COOLEST_HUE = 0.66
 
-export function heatmapColor(position: number): [number, number, number] {
+function heatmapColor(position: number): [number, number, number] {
   const t = Math.min(1, Math.max(0, position))
   const color = new THREE.Color().setHSL((1 - t) * COOLEST_HUE, 1, 0.5, THREE.SRGBColorSpace)
   return [color.r, color.g, color.b]
@@ -18,7 +18,7 @@ export function heatmapGradient(): string {
   return `linear-gradient(to right, ${stops.join(', ')})`
 }
 
-export function heatmapPositions(matches: MatchInfo[]): number[] {
+function heatmapPositions(matches: MatchInfo[]): number[] {
   return matches.map((m) => Math.min(1, Math.max(0, m.score)))
 }
 
@@ -27,7 +27,7 @@ const INSTANCE_LIGHTNESS = [0.5, 0.65, 0.38]
 const INSTANCE_SATURATION = 0.85
 const NO_INSTANCE_LIGHTNESS = 0.3
 
-export function instanceColor(instanceId: number): [number, number, number] {
+function instanceColor(instanceId: number): [number, number, number] {
   const color = new THREE.Color()
   if (instanceId < 0) {
     color.setHSL(0, 0, NO_INSTANCE_LIGHTNESS, THREE.SRGBColorSpace)

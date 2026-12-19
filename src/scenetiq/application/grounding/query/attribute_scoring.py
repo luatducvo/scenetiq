@@ -151,7 +151,7 @@ def _color_scores(candidates: Sequence[Instance], colors: Sequence[str]) -> list
 
 
 def attribute_factors(
-    attributes: PhraseAttributes, candidates: Sequence[Instance], weight: float = ATTRIBUTE_WEIGHT
+    attributes: PhraseAttributes, candidates: Sequence[Instance]
 ) -> dict[int, float]:
     if not attributes or not candidates:
         return {}
@@ -161,5 +161,5 @@ def attribute_factors(
     for word in attributes.measures:
         measure, highest_first = _MEASURE_WORDS[word]
         scores.append(np.asarray(_rank_scores([measure(c) for c in candidates], highest_first)))
-    factors = np.prod([(1.0 - weight) + weight * s for s in scores], axis=0)
+    factors = np.prod([(1.0 - ATTRIBUTE_WEIGHT) + ATTRIBUTE_WEIGHT * s for s in scores], axis=0)
     return {inst.instance_id: float(f) for inst, f in zip(candidates, factors, strict=True)}

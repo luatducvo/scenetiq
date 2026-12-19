@@ -23,11 +23,11 @@ class SurfaceScores:
         return 2 * self.precision * self.recall / total if total > 0 else 0.0
 
 
-def subsample(points: npt.ArrayLike, limit: int, seed: int = 0) -> npt.NDArray[np.float64]:
+def subsample(points: npt.ArrayLike, limit: int) -> npt.NDArray[np.float64]:
     p = np.asarray(points, dtype=np.float64)
     if len(p) <= limit:
         return p
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(0)
     return p[rng.choice(len(p), size=limit, replace=False)]
 
 

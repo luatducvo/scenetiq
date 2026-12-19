@@ -24,7 +24,6 @@ def mesh_scene(
     colors: npt.ArrayLike,
     triangles: npt.ArrayLike,
     views: ViewData,
-    up: npt.ArrayLike = TRUTH_UP,
     views_aligned: bool = False,
 ) -> SceneGeometry:
     geometry = FusedGeometry(
@@ -32,7 +31,9 @@ def mesh_scene(
         colors=np.asarray(colors, dtype=np.uint8),
         triangles=np.asarray(triangles, dtype=np.int32),
     )
-    rotated, rotated_views = apply_rotation(geometry, views, rotation_between(up, CONVENTIONAL_UP))
+    rotated, rotated_views = apply_rotation(
+        geometry, views, rotation_between(TRUTH_UP, CONVENTIONAL_UP)
+    )
     return SceneGeometry(
         points=rotated.vertices,
         colors=rotated.colors,

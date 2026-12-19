@@ -96,11 +96,6 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.btn-sm {
-  padding: 6px 12px;
-  font-size: 13px;
-  border-radius: 8px;
-}
 .btn-primary {
   background-color: var(--bg-accent);
   color: var(--text-on-accent);
@@ -137,11 +132,6 @@ body {
 }
 .btn-full {
   width: 100%;
-}
-.btn-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .status-badge {

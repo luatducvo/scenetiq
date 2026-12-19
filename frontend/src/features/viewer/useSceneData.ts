@@ -11,7 +11,7 @@ import {
   type SceneSummary,
 } from '../../api/client'
 
-export interface LoadedScene {
+interface LoadedScene {
   geometry: THREE.BufferGeometry
   baseColors: Float32Array
   instanceIds: Int32Array

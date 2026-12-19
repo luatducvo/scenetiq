@@ -7,12 +7,12 @@ export interface PreparedPhoto {
   height: number
 }
 
-export interface PrepareOptions {
+interface PrepareOptions {
   maxSide: number
   quality: number
 }
 
-export interface PrepareResult {
+interface PrepareResult {
   photos: PreparedPhoto[]
   failed: string[]
 }
@@ -21,7 +21,7 @@ const THUMB_SIDE = 160
 const THUMB_QUALITY = 0.7
 const CONCURRENCY = 3
 
-export function fitWithin(width: number, height: number, maxSide: number): [number, number] {
+function fitWithin(width: number, height: number, maxSide: number): [number, number] {
   const scale = Math.min(1, maxSide / Math.max(width, height))
   return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))]
 }
@@ -55,7 +55,7 @@ function jpegName(name: string): string {
   return `${dot > 0 ? name.slice(0, dot) : name}.jpg`
 }
 
-export async function preparePhoto(file: File, opts: PrepareOptions): Promise<PreparedPhoto> {
+async function preparePhoto(file: File, opts: PrepareOptions): Promise<PreparedPhoto> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
     const [width, height] = fitWithin(bitmap.width, bitmap.height, opts.maxSide)

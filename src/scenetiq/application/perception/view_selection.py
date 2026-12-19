@@ -14,31 +14,24 @@ _SAMPLE_POINTS = 50_000
 _WANTED_OBSERVERS = 2
 
 
-def covering_views(
-    points: FloatArray,
-    view_data: ViewData,
-    count: int,
-    rtol: float = _VISIBILITY_RTOL,
-    sample: int = _SAMPLE_POINTS,
-    wanted: int = _WANTED_OBSERVERS,
-) -> list[int]:
+def covering_views(points: FloatArray, view_data: ViewData, count: int) -> list[int]:
     total = len(view_data)
     if count >= total:
         return list(range(total))
     chosen_points = np.asarray(points, dtype=np.float32)
-    if len(chosen_points) > sample:
-        pick = np.random.default_rng(0).choice(len(chosen_points), sample, replace=False)
+    if len(chosen_points) > _SAMPLE_POINTS:
+        pick = np.random.default_rng(0).choice(len(chosen_points), _SAMPLE_POINTS, replace=False)
         chosen_points = chosen_points[np.sort(pick)]
     seen = np.zeros((total, len(chosen_points)), dtype=bool)
     for i, camera in enumerate(view_data.cameras):
         depth = np.asarray(view_data.depth[i], dtype=np.float32)
-        index, _, _, _ = project_visible(chosen_points, camera, depth, rtol)
+        index, _, _, _ = project_visible(chosen_points, camera, depth, _VISIBILITY_RTOL)
         seen[i, index] = True
     observers = np.zeros(len(chosen_points), dtype=np.int64)
     chosen: list[int] = []
     left = np.ones(total, dtype=bool)
     for _ in range(max(count, 0)):
-        useful = (observers < wanted)[None, :] & seen
+        useful = (observers < _WANTED_OBSERVERS)[None, :] & seen
         gain = np.where(left, useful.sum(axis=1), -1)
         best = int(np.argmax(gain))
         chosen.append(best)
