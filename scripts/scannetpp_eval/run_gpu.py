@@ -13,8 +13,6 @@ from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, S
 from scenetiq.application.grounding.query.query_parser import VLMQueryParser
 from scenetiq.application.jobs.model_pipeline import ModelPipeline
 from scenetiq.application.perception.perception_layer import PerceptionLayer
-from scenetiq.application.perception.ports import PerceptionMethod
-from scenetiq.application.reconstruction.ports import ReconstructionMethod
 from scenetiq.application.reconstruction.reconstruction_layer import ReconstructionLayer
 from scenetiq.bootstrap import Models, build_models
 from scenetiq.domain.camera import Camera, Viewer, camera_viewer
@@ -24,6 +22,7 @@ from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.infrastructure.storage.scene_directory import save_reconstruction
 from scenetiq_eval.alignment import Similarity, umeyama
 from scenetiq_eval.eval_query import EvalQuery
+from scenetiq_eval.layer_factory import RUNS, RunInputs, create_layer_methods
 from scenetiq_eval.layer_snapshots import pack_masks, pack_views
 from scenetiq_eval.replay import (
     NoParser,
@@ -32,12 +31,10 @@ from scenetiq_eval.replay import (
     scene_viewer,
     viewer_to_json,
 )
-from scenetiq_eval.truth_layers import TruthPerception, TruthReconstruction
 
 GT_WIDTH = 640
 GT_HEIGHT = 480
 PARSE_CACHE_SIZE = 100_000
-RUNS = ("photos", "gt", "gt-mesh", "gt-instances")
 
 
 def parse_args() -> argparse.Namespace:
@@ -138,33 +135,6 @@ class RecordingMasker:
         return self.masks
 
 
-def build_methods(
-    run: str,
-    source: Path,
-    cameras: dict,
-    pipeline: ModelPipeline,
-    recorder: RecordingMasker,
-    mask_views: int | None = None,
-) -> tuple[ReconstructionMethod, PerceptionMethod]:
-    base = pipeline.reconstruction
-    assert isinstance(base, ReconstructionLayer)
-    perception = PerceptionLayer(recorder, mask_views=mask_views)
-    if run == "photos":
-        return ReconstructionLayer(
-            base.reconstructor, base.up_estimator, base.plane_finder
-        ), perception
-    truth_views = GroundTruthReconstructor(cameras, source / "depth")
-    if run == "gt":
-        return ReconstructionLayer(truth_views, base.up_estimator, base.plane_finder), perception
-    mesh = np.load(source / "mesh.npz")
-    reconstruction = TruthReconstruction(
-        truth_views, mesh["vertices"], mesh["colors"], mesh["triangles"]
-    )
-    if run == "gt-mesh":
-        return reconstruction, perception
-    return reconstruction, TruthPerception(mesh["instance"])
-
-
 def scene_to_truth(cameras: list[Camera], truth_poses: list) -> Similarity:
     estimated = np.stack([c.cam_to_world[:3, 3] for c in cameras]).astype(np.float64)
     reference = np.stack([np.asarray(p, dtype=np.float64)[:3, 3] for p in truth_poses])
@@ -183,14 +153,24 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     pipeline = models.pipeline
     assert isinstance(pipeline, ModelPipeline)
     assert isinstance(pipeline.perception, PerceptionLayer)
+    assert isinstance(pipeline.reconstruction, ReconstructionLayer)
     recorder = RecordingMasker(pipeline.perception.masker)
-    reconstruction_method, perception_method = build_methods(
-        run, source, cameras, pipeline, recorder, args.mask_views
+    methods = create_layer_methods(
+        run,
+        RunInputs(
+            reconstructor=pipeline.reconstruction.reconstructor,
+            truth_reconstructor=GroundTruthReconstructor(cameras, source / "depth"),
+            up_estimator=pipeline.reconstruction.up_estimator,
+            plane_finder=pipeline.reconstruction.plane_finder,
+            masker=recorder,
+            load_mesh=lambda: np.load(source / "mesh.npz"),
+            mask_views=args.mask_views,
+        ),
     )
     reporter = TimingReporter()
     started = time.monotonic()
     result = ModelPipeline(
-        reconstruction_method, perception_method, pipeline.grounding, pipeline.parking
+        methods.reconstruction, methods.perception, pipeline.grounding, pipeline.parking
     ).run_layers(Capture(views=views), reporter)
     reporter.finish()
     total = time.monotonic() - started

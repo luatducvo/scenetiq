@@ -175,6 +175,15 @@ Luồng contract: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `Mo
 
 `GroundingLayer` là một lớp cụ thể duy nhất, không thay thế: đây là đóng góp chính và là tầng mà phần đánh giá tập trung. Bên trong mỗi tầng, model được truy cập qua Protocol do nơi dùng khai báo: `Reconstructor`, `UpEstimator`, `Masker`, `ImageEncoder`, `Captioner`, `DocumentEncoder`, `ImageTextEncoder`, `CaptionQueryEncoder`, `QueryParser`, `LabelMatcher`, `Reranker`, `SchemaGenerator`. Chỉ `bootstrap.build_models` tạo model thật, nên toàn bộ logic thuật toán được unit test bằng fake mà không cần GPU.
 
+**Design pattern.** Cấu trúc dựa trên bốn pattern:
+
+| Pattern | Cách dùng trong SceneTIQ |
+|---|---|
+| Adapter | `infrastructure/models/`: mỗi model hoặc thư viện (DA3, GeoCalib, Open3D, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) được bọc sau một Protocol do nơi dùng khai báo |
+| Strategy | `ReconstructionMethod` và `PerceptionMethod` có bản thật và bản ground truth; `RELATION_SCORES` gán mỗi Relation với hàm chấm điểm của nó |
+| Repository | `SceneRepository`, `JobRepository`, `CaptureRepository` và `ReconstructionRepository` (`application/repositories.py`) giấu SQLite và file khỏi các use case |
+| Factory | `bootstrap.build_models` tạo model thật; `create_layer_methods` (`scenetiq_eval/layer_factory.py`) tạo cặp tầng cho mỗi run đánh giá |
+
 ### 2.5 Bảy Stage của ModelPipeline
 
 > Sơ đồ: [Pipeline 3 tầng và luồng dữ liệu giữa các giai đoạn](../assets/diagrams/01-pipeline-3-tang.drawio)
@@ -990,7 +999,7 @@ Một Scene đã lưu giữ embedding của các model đã dựng nó; vì vậ
 
 **Quy trình.** `prepare.py` (CPU) đóng gói ảnh, depth, mesh và ground truth. Notebook `gpu_server.ipynb` ở chế độ `MODE = "evaluation"` chạy `run_gpu.py` trên GPU. Cuối cùng `score.py` (CPU) chấm từng tầng thành một báo cáo; có thể chấm riêng một tầng bằng `eval_reconstruction.py`, `eval_perception.py` hoặc `eval_grounding.py`.
 
-**Các run.** Mỗi run là một cặp cài đặt của hai Protocol đầu (`build_methods`), luôn theo sau bởi cùng một `GroundingLayer`, nên mỗi tầng được chấm trên đầu vào không mang sai số của các tầng trước:
+**Các run.** Mỗi run là một cặp cài đặt của hai Protocol đầu (`create_layer_methods`), luôn theo sau bởi cùng một `GroundingLayer`, nên mỗi tầng được chấm trên đầu vào không mang sai số của các tầng trước:
 
 | Run | Reconstruction | Perception | Dùng để chấm |
 |---|---|---|---|

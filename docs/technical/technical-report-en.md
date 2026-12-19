@@ -175,6 +175,15 @@ Contract flow: **`SceneGeometry` → `InstanceMap` → `GroundedScene`**. `Model
 
 `GroundingLayer` is a single concrete class and is not replaceable: it is the main contribution and the layer the evaluation focuses on. Inside each layer, models are accessed through Protocols declared by the code that uses them: `Reconstructor`, `UpEstimator`, `Masker`, `ImageEncoder`, `Captioner`, `DocumentEncoder`, `ImageTextEncoder`, `CaptionQueryEncoder`, `QueryParser`, `LabelMatcher`, `Reranker`, `SchemaGenerator`. Only `bootstrap.build_models` creates real models, so all the algorithmic logic is unit tested with fakes without a GPU.
 
+**Design patterns.** The structure relies on four patterns:
+
+| Pattern | Use in SceneTIQ |
+|---|---|
+| Adapter | `infrastructure/models/`: each model or library (DA3, GeoCalib, Open3D, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding) is wrapped behind a Protocol declared by the code that uses it |
+| Strategy | `ReconstructionMethod` and `PerceptionMethod` have a real and a ground-truth implementation; `RELATION_SCORES` maps each Relation to its scoring function |
+| Repository | `SceneRepository`, `JobRepository`, `CaptureRepository` and `ReconstructionRepository` (`application/repositories.py`) hide SQLite and the files from the use cases |
+| Factory | `bootstrap.build_models` creates the real models; `create_layer_methods` (`scenetiq_eval/layer_factory.py`) creates the pair of layers for each evaluation run |
+
 ### 2.5 The seven Stages of ModelPipeline
 
 > Diagram: [Three-layer pipeline and data flow between stages](../assets/diagrams/01-pipeline-3-tang.drawio)
@@ -990,7 +999,7 @@ A stored Scene holds the embeddings of the models that built it; therefore the S
 
 **Procedure.** `prepare.py` (CPU) packages the photos, depth, mesh and ground truth. The notebook `gpu_server.ipynb` in `MODE = "evaluation"` runs `run_gpu.py` on the GPU. Finally `score.py` (CPU) scores each layer into one report; a single layer can be scored with `eval_reconstruction.py`, `eval_perception.py` or `eval_grounding.py`.
 
-**The runs.** Each run is a pair of implementations of the first two Protocols (`build_methods`), always followed by the same `GroundingLayer`, so each layer is scored on input that carries no error from the earlier layers:
+**The runs.** Each run is a pair of implementations of the first two Protocols (`create_layer_methods`), always followed by the same `GroundingLayer`, so each layer is scored on input that carries no error from the earlier layers:
 
 | Run | Reconstruction | Perception | Used to score |
 |---|---|---|---|

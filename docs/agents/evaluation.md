@@ -15,7 +15,7 @@ uv run python scripts/scannetpp_eval/resegment.py --results <results>/photos --t
 
 ## Runs
 
-`run_gpu.py --runs` picks the inputs, each run a pair of layer implementations (`build_methods`), all followed by the one `GroundingLayer`. Run names, like the architecture names, name the input, never a model.
+`run_gpu.py --runs` picks the inputs, each run a pair of layer implementations (`scenetiq_eval.layer_factory`; a new run is one more entry in its table), all followed by the one `GroundingLayer`. Run names, like the architecture names, name the input, never a model.
 
 | Run | Reconstruction | Perception | Scores |
 |---|---|---|---|

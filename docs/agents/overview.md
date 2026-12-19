@@ -48,6 +48,15 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 
 `GroundingLayer` is one concrete class: it is the owner's contribution and what the evaluation measures first. Reconstruction and Perception reuse published methods and exist to be swapped.
 
+## Patterns
+
+| Pattern | Where | Rule |
+|---|---|---|
+| Adapter | `infrastructure/models/`: one class per model or library behind a Protocol of the code that uses it | a library's own types stay inside its adapter |
+| Strategy | `ReconstructionMethod` and `PerceptionMethod`; `RELATION_SCORES`, one scoring function per Relation | a new variant is a new implementation or table entry, not an `if` in the caller; a function is enough when it has no state |
+| Repository | `application/repositories.py`, implemented in `infrastructure/storage/` | use cases never see SQL or file names |
+| Factory | `bootstrap.build_models` and `build_backend`; `scenetiq_eval.layer_factory` for the evaluation runs | nothing else creates the real models |
+
 ## Scene directory
 
 | File | Content | Contract |
