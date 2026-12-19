@@ -45,4 +45,5 @@ def create_app(settings: Settings, models: Models) -> FastAPI:
 def build_app() -> FastAPI:
     configure_logging()
     settings = Settings.from_env()
-    return create_app(settings, build_models())
+    models = build_models(settings.vlm_backend, settings.openrouter_api_key)
+    return create_app(settings, models)

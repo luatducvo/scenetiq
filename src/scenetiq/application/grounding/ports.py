@@ -14,6 +14,7 @@ class GenerationStats:
     new_tokens: int = 0
     prefill_seconds: float = 0.0
     seconds: float = 0.0
+    cost_usd: float = 0.0
 
     def __add__(self, other: GenerationStats) -> GenerationStats:
         return GenerationStats(
@@ -23,15 +24,17 @@ class GenerationStats:
             self.new_tokens + other.new_tokens,
             self.prefill_seconds + other.prefill_seconds,
             self.seconds + other.seconds,
+            self.cost_usd + other.cost_usd,
         )
 
     def summary(self) -> str:
         decoding = self.seconds - self.prefill_seconds
         rate = self.new_tokens / decoding if decoding > 0 else 0.0
+        cost = f", {self.cost_usd:.4f} USD" if self.cost_usd else ""
         return (
             f"{self.replies} replies in {self.batches} batches, {self.prompt_tokens} prompt "
             f"tokens, {self.new_tokens} new tokens, {self.seconds:.1f} s "
-            f"({self.prefill_seconds:.1f} s prefill, {rate:.1f} new tokens/s)"
+            f"({self.prefill_seconds:.1f} s prefill, {rate:.1f} new tokens/s){cost}"
         )
 
 

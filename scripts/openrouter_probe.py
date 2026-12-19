@@ -1,0 +1,160 @@
+import argparse
+import io
+import json
+import os
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageDraw
+
+from scenetiq.application.errors import ModelServiceError
+from scenetiq.application.grounding.captioning import VLMCaptioner, parse_caption
+from scenetiq.application.grounding.ports import GenerationStats, SchemaGenerator
+from scenetiq.application.grounding.query.label_gate import VLMLabelMatcher
+from scenetiq.application.grounding.query.query_parser import VLMQueryParser
+from scenetiq.application.grounding.query.reranker import VLMReranker
+from scenetiq.domain.query import Relation
+from scenetiq.infrastructure.models.openrouter_client import openrouter_client
+from scenetiq.infrastructure.models.openrouter_generator import OpenRouterGenerator
+
+SAMPLE = (
+    Path(__file__).resolve().parent.parent / "frontend/src/assets/icons/point-cloud-preview.webp"
+)
+BOXES = {
+    "chair": (625, 320, 712, 474),
+    "lamp": (725, 155, 792, 396),
+    "plant": (115, 260, 188, 400),
+    "table": (430, 365, 612, 474),
+}
+QUERIES = {
+    "the red chair": None,
+    "cái ghế gần cái bàn nhất": Relation.NEAREST_TO,
+    "the lamp to the right of the window": Relation.RIGHT_OF,
+}
+
+
+def object_schema(**properties: Any) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+class MeasuredGenerator:
+    def __init__(self, inner: SchemaGenerator) -> None:
+        self.inner = inner
+        self.total = GenerationStats()
+        self.seconds: list[float] = []
+
+    def generate(
+        self, content: list[dict[str, Any]], schema: dict[str, Any], max_new_tokens: int
+    ) -> str:
+        return self.generate_many([content], schema, max_new_tokens).replies[0]
+
+    def generate_many(
+        self, contents: list[list[dict[str, Any]]], schema: dict[str, Any], max_new_tokens: int
+    ):
+        result = self.inner.generate_many(contents, schema, max_new_tokens)
+        self.total += result.stats
+        self.seconds.append(result.stats.seconds)
+        return result
+
+
+def boxed(photo: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
+    left, top, right, bottom = box
+    marked = photo.copy()
+    ImageDraw.Draw(marked).rectangle(box, outline=(255, 0, 0), width=3)
+    return marked.crop((left - 60, top - 60, right + 60, bottom + 60))
+
+
+def jpeg(image: Image.Image) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=95)
+    return buffer.getvalue()
+
+
+def check_length_limit(model: SchemaGenerator) -> tuple[bool, str]:
+    reply = model.generate(
+        [{"type": "text", "text": 'Reply as JSON; "text" is a 50-word story about a chair.'}],
+        object_schema(text={"type": "string", "maxLength": 20}),
+        200,
+    )
+    return len(json.loads(reply)["text"]) <= 20, reply
+
+
+def check_enum(model: SchemaGenerator) -> tuple[bool, str]:
+    reply = model.generate(
+        [{"type": "text", "text": 'Reply as JSON; "colour" is the colour of a clear sky.'}],
+        object_schema(colour={"enum": ["red", "green"]}),
+        50,
+    )
+    return json.loads(reply)["colour"] in ("red", "green"), reply
+
+
+def check_captions(model: SchemaGenerator, crops: dict[str, Image.Image]) -> tuple[bool, str]:
+    replies = VLMCaptioner(model).describe_many([[crop] for crop in crops.values()]).replies
+    names = {wanted: parse_caption(r).name for wanted, r in zip(crops, replies, strict=True)}
+    return all(wanted in name.lower() for wanted, name in names.items()), str(names)
+
+
+def check_parses(model: SchemaGenerator) -> tuple[bool, str]:
+    parser = VLMQueryParser(model)
+    found = {}
+    for text in QUERIES:
+        found[text] = [c.relation for c in parser.parse(text).constraints]
+    fits = all(
+        relations == ([] if wanted is None else [wanted])
+        for wanted, relations in zip(QUERIES.values(), found.values(), strict=True)
+    )
+    return fits, str({text: [r.value for r in relations] for text, relations in found.items()})
+
+
+def check_labels(model: SchemaGenerator) -> tuple[bool, str]:
+    labels = VLMLabelMatcher(model).matching_labels("sofa", ["bookshelf", "couch", "lamp"])
+    return labels == {"couch"}, str(sorted(labels))
+
+
+def check_rerank(model: SchemaGenerator, crops: dict[str, Image.Image]) -> tuple[bool, str]:
+    choice = VLMReranker(model).choose("the red chair", [jpeg(c) for c in crops.values()])
+    return choice == list(crops).index("chair"), str(choice)
+
+
+def main() -> None:
+    argparse.ArgumentParser(
+        description="Try the OpenRouter model on the drawn sample room of the frontend"
+    ).parse_args()
+    key = os.environ.get("OPENROUTER_API_KEY", "")
+    if not key:
+        sys.exit("OPENROUTER_API_KEY is not set")
+    model = MeasuredGenerator(OpenRouterGenerator(openrouter_client(key)))
+    photo = Image.open(SAMPLE).convert("RGB")
+    crops = {name: boxed(photo, box) for name, box in BOXES.items()}
+    checks: dict[str, Callable[[], tuple[bool, str]]] = {
+        "maxLength is enforced": lambda: check_length_limit(model),
+        "enum is enforced": lambda: check_enum(model),
+        "Captions name the objects": lambda: check_captions(model, crops),
+        "Queries are parsed": lambda: check_parses(model),
+        "labels are matched": lambda: check_labels(model),
+        "the reranker picks the chair": lambda: check_rerank(model, crops),
+    }
+    failed = 0
+    for name, check in checks.items():
+        started = time.perf_counter()
+        try:
+            passed, detail = check()
+        except (ModelServiceError, ValueError, KeyError) as exc:
+            passed, detail = False, f"{type(exc).__name__}: {exc}"
+        failed += not passed
+        print(f"{'ok  ' if passed else 'FAIL'} {name} ({time.perf_counter() - started:.1f} s)")
+        print(f"     {detail}")
+    print(f"total: {model.total.summary()}; slowest call {max(model.seconds, default=0.0):.1f} s")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

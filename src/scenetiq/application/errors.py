@@ -34,3 +34,6 @@ class JobBusyError(ConflictError):
 
 
 class MissingEmbeddingsError(ConflictError): ...
+
+
+class ModelServiceError(ApplicationError): ...

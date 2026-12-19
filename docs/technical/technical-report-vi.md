@@ -217,6 +217,8 @@ Hai loại model:
 
 **Parking.** `ResidentModelPool.parked()` chuyển các model thường trú đã nạp sang CPU trong suốt Reconstruction và Perception rồi đưa về GPU sau đó, kể cả khi lỗi. Lý do: DA3 xử lý mọi View trong một lượt; với 80 View và các model thường trú vẫn trên GPU, đỉnh bộ nhớ lên tới 37,3 GB, quá sát mức 40 GB của GPU A100 để DA3 chạy ổn định. Parking giữ lock của từng model, nên một Query đến trong lúc đó sẽ chờ đến khi Perception xong.
 
+**Qwen3-VL qua OpenRouter (tuỳ chọn).** Với `vlm_backend = "openrouter"`, `OpenRouterGenerator` gọi cùng model `Qwen3-VL-8B-Instruct` qua API của OpenRouter thay cho bản chạy trên GPU; các model khác vẫn chạy trên GPU. Ảnh crop và câu Query khi đó được gửi ra ngoài, với yêu cầu nhà cung cấp không lưu dữ liệu (`zdr`, `data_collection: deny`). Lỗi của dịch vụ trả về mã 503. Mặc định là `local`, và mọi số liệu trong báo cáo này đo bằng bản `local`.
+
 ---
 
 ## 3. Reconstruction Layer

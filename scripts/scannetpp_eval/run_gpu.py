@@ -1,6 +1,7 @@
 import argparse
 import dataclasses
 import json
+import os
 import time
 import traceback
 from collections.abc import Callable
@@ -15,6 +16,7 @@ from scenetiq.application.jobs.model_pipeline import ModelPipeline
 from scenetiq.application.perception.perception_layer import PerceptionLayer
 from scenetiq.application.reconstruction.reconstruction_layer import ReconstructionLayer
 from scenetiq.bootstrap import Models, build_models
+from scenetiq.config import VLM_BACKENDS
 from scenetiq.domain.camera import Camera, Viewer, camera_viewer
 from scenetiq.domain.capture import Capture, View
 from scenetiq.domain.job import Stage
@@ -46,6 +48,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--mask-views", type=int, default=None)
     parser.add_argument("--no-rerank", action="store_true")
+    parser.add_argument("--vlm", choices=VLM_BACKENDS, default="local")
     return parser.parse_args()
 
 
@@ -249,6 +252,7 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     timings = {
         "gpu": torch.cuda.get_device_name(),
         "run": run,
+        "vlm": args.vlm,
         "point_spacing": geometry.point_spacing,
         "views": len(views),
         "points": len(reconstruction.points),
@@ -268,7 +272,7 @@ def main() -> None:
     args = parse_args()
     manifest = json.loads((args.bundle / "manifest.json").read_text())
     scenes = args.scenes or manifest["scenes"]
-    models = build_models()
+    models = build_models(args.vlm, os.environ.get("OPENROUTER_API_KEY", ""))
     parser = models.query.query_parser
     if isinstance(parser, VLMQueryParser):
         parser = VLMQueryParser(parser.model, cache_size=PARSE_CACHE_SIZE)

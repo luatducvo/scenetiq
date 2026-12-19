@@ -80,3 +80,5 @@ def configure_logging() -> None:
         stdlib.handlers = []
         stdlib.propagate = True
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+    for name in ("openai", "httpx2"):
+        logging.getLogger(name).setLevel(logging.WARNING)

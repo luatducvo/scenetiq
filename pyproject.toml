@@ -15,8 +15,10 @@ classifiers = [
 ]
 dependencies = [
   "fastapi>=0.162",
+  "httpx2>=2",
   "loguru>=0.8",
   "numpy>=1.26",
+  "openai>=3.74",
   "pillow>=13",
   "python-multipart>=0.0.33",
   "scipy>=1.11",
@@ -41,7 +43,6 @@ optional-dependencies.gpu = [
 
 [dependency-groups]
 dev = [
-  "httpx2>=2",
   "pre-commit>=4.7",
   "pytest>=9.2",
   "ruff>=0.12",

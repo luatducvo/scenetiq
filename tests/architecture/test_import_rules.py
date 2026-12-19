@@ -10,6 +10,7 @@ FRAMEWORKS = frozenset(
         "fastapi",
         "geocalib",
         "open3d",
+        "openai",
         "pydantic",
         "sam2",
         "sqlite3",

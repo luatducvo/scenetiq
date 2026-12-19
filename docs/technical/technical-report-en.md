@@ -217,6 +217,8 @@ Two kinds of models:
 
 **Parking.** `ResidentModelPool.parked()` moves the loaded resident models to the CPU during Reconstruction and Perception and moves them back to the GPU afterwards, also on error. Reason: DA3 processes all Views in one pass; with 80 Views and the resident models still on the GPU, the memory peak reaches 37.3 GB, too close to the 40 GB of an A100 GPU for DA3 to run reliably. Parking holds the lock of each model, so a Query that arrives in the meantime waits until Perception finishes.
 
+**Qwen3-VL through OpenRouter (optional).** With `vlm_backend = "openrouter"`, `OpenRouterGenerator` calls the same `Qwen3-VL-8B-Instruct` model through the OpenRouter API instead of running it on the GPU; the other models still run on the GPU. The crops and the Query text then leave the machine, with the provider asked not to keep them (`zdr`, `data_collection: deny`). A failure of the service returns status 503. The default is `local`, and every figure in this report was measured with `local`.
+
 ---
 
 ## 3. Reconstruction Layer

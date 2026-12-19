@@ -5,6 +5,14 @@
 - Resident model use takes a lock, because Queries and the job run on different threads; each lock is held per call through `ResidentModel.use()` and is not re-entrant.
 - A stage's output holds only CPU data. Nothing checks the View count against GPU memory: DA3 takes every View in one pass.
 
+## Qwen3-VL through OpenRouter
+
+- `vlm_backend` (`Settings`, or `run_gpu.py --vlm`) picks what implements `SchemaGenerator`: `local` (`Qwen3VL`, the default) or `openrouter` (`OpenRouterGenerator`, the same model over HTTP). Only Qwen3-VL can move: OpenRouter serves no DA3, GeoCalib, SAM2 or SigLIP2. Local stays the default until both are scored on the same scenes.
+- Crops of the photos and the Query text leave the machine, so every request asks for `zdr` and `data_collection: deny`; `require_parameters` keeps out providers without JSON schemas and `bf16` keeps the local precision. Only one provider (Parasail) fitted on 19/12/2026, so there is no fallback.
+- A failure is a `ModelServiceError` (503) that names only the status: the provider's message can quote the Query. For the same reason the `openai` and `httpx2` loggers stay at WARNING.
+- OpenRouter can report an error inside a 200 reply, which the SDK does not retry; `OpenRouterGenerator` does. A provider may enforce a schema loosely, so the readers stay the second check.
+- `scripts/openrouter_probe.py` checks schemas, Captions, parsing, labels and reranking on a drawn room and prints the cost; it needs `OPENROUTER_API_KEY` and spends credits.
+
 ## Schema-forced generation
 
 Captioning, the Query parser, the label matcher and the reranker:

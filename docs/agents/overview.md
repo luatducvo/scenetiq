@@ -18,7 +18,7 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 | `domain/` | Plain types and the rules on them, one module per concept, also the types passed between layers (`SceneGeometry`, `ViewData`, `InstanceMap`, `ViewMasks`, `Match`, `Answer`); no framework imports |
 | `application/reconstruction/`, `application/perception/`, `application/grounding/` | The three layers, each with its `<layer>_layer.py` and the Protocols it needs in `ports.py` |
 | `application/grounding/query/` | Query answering: `QueryAnswerer`, parser, label gate, ranking, attributes, Relation solver, reranker |
-| `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
+| `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding), Qwen3-VL through OpenRouter, `ResidentModel`, GPU memory release |
 | `application/jobs/` | `ModelPipeline` chains the layers, `JobRunner` runs it as a job |
 | `application/use_cases/` | One class per action of the API that changes or combines state (`StartCapture`, `AddView`, `CreateScene`, `DeleteScene`, `CancelJob`, `QueryScene`) |
 | `application/repositories.py` | The Protocols the use cases and the job store and load through: `SceneRepository` and `JobRepository` (both `SqliteSceneRepository`, since a job is a row of its Scene), `CaptureRepository`, `ReconstructionRepository` |
