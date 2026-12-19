@@ -21,13 +21,19 @@ from scenetiq.infrastructure.models.openrouter_client import openrouter_client
 from scenetiq.infrastructure.models.openrouter_generator import OpenRouterGenerator
 
 SAMPLE = (
-    Path(__file__).resolve().parent.parent / "frontend/src/assets/icons/point-cloud-preview.webp"
+    Path(__file__).resolve().parent.parent / ".repos/Depth-Anything-3/assets/examples/SOH/010.png"
 )
 BOXES = {
-    "chair": (625, 320, 712, 474),
-    "lamp": (725, 155, 792, 396),
-    "plant": (115, 260, 188, 400),
-    "table": (430, 365, 612, 474),
+    "opera house": (296, 211, 1027, 665),
+    "tree": (42, 335, 178, 426),
+    "tower": (690, 114, 738, 290),
+    "bridge": (1060, 296, 1208, 345),
+}
+ACCEPTED_NAMES = {
+    "opera house": ("opera", "theat", "building"),
+    "tree": ("tree", "foliage", "vegetation"),
+    "tower": ("tower", "skyscraper", "building"),
+    "bridge": ("bridge",),
 }
 QUERIES = {
     "the red chair": None,
@@ -99,7 +105,11 @@ def check_enum(model: SchemaGenerator) -> tuple[bool, str]:
 def check_captions(model: SchemaGenerator, crops: dict[str, Image.Image]) -> tuple[bool, str]:
     replies = VLMCaptioner(model).describe_many([[crop] for crop in crops.values()]).replies
     names = {wanted: parse_caption(r).name for wanted, r in zip(crops, replies, strict=True)}
-    return all(wanted in name.lower() for wanted, name in names.items()), str(names)
+    fits = all(
+        any(word in name.lower() for word in ACCEPTED_NAMES[wanted])
+        for wanted, name in names.items()
+    )
+    return fits, str(names)
 
 
 def check_parses(model: SchemaGenerator) -> tuple[bool, str]:
@@ -120,13 +130,13 @@ def check_labels(model: SchemaGenerator) -> tuple[bool, str]:
 
 
 def check_rerank(model: SchemaGenerator, crops: dict[str, Image.Image]) -> tuple[bool, str]:
-    choice = VLMReranker(model).choose("the red chair", [jpeg(c) for c in crops.values()])
-    return choice == list(crops).index("chair"), str(choice)
+    choice = VLMReranker(model).choose("the green trees", [jpeg(c) for c in crops.values()])
+    return choice == list(crops).index("tree"), str(choice)
 
 
 def main() -> None:
     argparse.ArgumentParser(
-        description="Try the OpenRouter model on the drawn sample room of the frontend"
+        description="Try the OpenRouter model on a public sample photo"
     ).parse_args()
     key = os.environ.get("OPENROUTER_API_KEY", "")
     if not key:
@@ -140,7 +150,7 @@ def main() -> None:
         "Captions name the objects": lambda: check_captions(model, crops),
         "Queries are parsed": lambda: check_parses(model),
         "labels are matched": lambda: check_labels(model),
-        "the reranker picks the chair": lambda: check_rerank(model, crops),
+        "the reranker picks the trees": lambda: check_rerank(model, crops),
     }
     failed = 0
     for name, check in checks.items():
