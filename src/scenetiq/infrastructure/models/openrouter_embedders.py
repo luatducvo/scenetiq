@@ -22,6 +22,8 @@ _IMAGE_TEXT_MODEL_ID = "cohere/embed-5-pro"
 _IMAGE_BATCH_SIZE = 16
 _IMAGE_MAX_SIDE = 512
 
+_CONCURRENT_REQUESTS = 16
+
 
 class OpenRouterCaptionEmbedder:
     def __init__(self, client: OpenAI) -> None:
@@ -75,7 +77,9 @@ def _embed_batches(
         return np.zeros((0, 0), dtype=np.float32)
     batches = [inputs[i : i + batch_size] for i in range(0, len(inputs), batch_size)]
     return np.concatenate(
-        run_concurrently(lambda batch: _embed(client, model, batch, options), batches)
+        run_concurrently(
+            lambda batch: _embed(client, model, batch, options), batches, _CONCURRENT_REQUESTS
+        )
     )
 
 

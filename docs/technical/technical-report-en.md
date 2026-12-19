@@ -215,7 +215,7 @@ The models run in two places:
 - **On the GPU** (DA3, GeoCalib, SAM2): loaded when their Stage starts and released in a `finally` block (also on error) by `free_gpu_memory` (`gc.collect` + `torch.cuda.empty_cache`). The output of each Stage holds only CPU data, so nothing stays on the GPU between jobs.
 - **Through OpenRouter** (Qwen3-VL, Embed 5 Pro, Qwen3-Embedding): HTTP adapters created once in `bootstrap.build_models` and shared between the Pipeline and the Query API. They take no GPU memory; run locally, the language and embedding models used to hold about 20.9 GB.
 
-**Concurrency.** The adapters hold no state but the HTTP client, so they need no lock, and a Query does not wait for a running job. At most 8 requests of one call run at the same time (`run_concurrently`).
+**Concurrency.** The adapters hold no state but the HTTP client, so they need no lock, and a Query does not wait for a running job. One call sends its requests from threads (`run_concurrently`), at most 32 at the same time for generation and 16 for embeddings.
 
 **Privacy and failures.** The crops, the Captions and the Query text leave the machine, so every request asks the provider not to keep them (`zdr`, `data_collection: deny`). A failure of the service returns status 503.
 
@@ -315,6 +315,8 @@ This combines **two signal sources**: a semantic signal from the photos (GeoCali
 3. **Downscaling the masks to depth resolution** (`downsample_masks`): resize with a box filter; a pixel belongs to the mask when at least half of its area lies inside the mask.
 4. **Mask selection** (`select_masks`): drop masks with an area smaller than 0.1% of the image, sort by predicted IoU in descending order (stable sort), keep at most **255 masks per photo** (`MAX_MASKS_PER_VIEW`).
 5. The SAM2 model is released in `finally`.
+
+Steps 1, 3 and 4 run on other threads (`segment_photos`) while SAM2 works on the next photo, so the GPU does not wait for them.
 
 **Option for the number of masked Views.** `PerceptionLayer(mask_views=n)` masks only $n$ Views, chosen greedily with `view_selection.covering_views`: sample 50 000 points, and at each step choose the View that sees the most points among those not yet seen by two already chosen Views; the remaining Views have no masks. The default configuration masks every View.
 
@@ -535,7 +537,7 @@ $$
 
 The factor of 12 tokens/character is the worst case: a character outside the BMP is escaped as a surrogate pair `\uXXXX\uXXXX`. With this budget, a schema-conforming reply always has room to close its brackets. In practice replies are much shorter and stop as soon as the JSON closes. When the schema changes, the budget is recomputed from the schema's own limits.
 
-**Step 6 — Batched generation** (`caption_batches`, `OpenRouterGenerator.generate_many`). Instances are captioned in batches of 32 (`CAPTION_BATCH_SIZE`), one request per Instance and at most 8 at the same time. An error or an empty reply is tried again, up to three times in total; then the job fails. `GenerationStats` (number of replies, number of batches, prompt tokens, generated tokens, total time, cost) is written to the Stage notes. Each Instance calls a checkpoint to support cancellation.
+**Step 6 — Batched generation** (`caption_batches`, `OpenRouterGenerator.generate_many`). Instances are captioned in batches of 128 (`CAPTION_BATCH_SIZE`), one request per Instance and at most 32 at the same time. An error or an empty reply is tried again, up to three times in total; then the job fails. `GenerationStats` (number of replies, number of batches, prompt tokens, generated tokens, total time, cost) is written to the Stage notes. Each Instance calls a checkpoint to support cancellation.
 
 **Step 7 — Second check** (`parse_caption`). Although decoding is constrained, the reply is checked again (in case it is cut off at `max_new_tokens`): cut from the first `{` to the last `}`, parse the JSON, `name` must be non-empty, `synonyms` keeps at most 3 elements, every string is `strip`ped. If `identity` is empty, it is generated automatically from the names:
 
@@ -560,7 +562,7 @@ $$
 | Cannot explain why it matched | Returns the **winning Aspect** (`caption_aspect`) to the interface |
 | Free-form output, hard to control | The schema guarantees structure, length and alternative names |
 
-**Parameters.** 3 Views/Instance; crop expansion 60%; background brightness 35%; red box thickness $\max(2, \max(w,h)/150)$; at most $448^2$ pixels per image; batch 32; budget of 11 619 tokens.
+**Parameters.** 3 Views/Instance; crop expansion 60%; background brightness 35%; red box thickness $\max(2, \max(w,h)/150)$; at most $448^2$ pixels per image; batch 128; budget of 11 619 tokens.
 
 ### 5.3 Building Instances and marked crops
 

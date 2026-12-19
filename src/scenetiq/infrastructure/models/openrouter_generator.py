@@ -14,6 +14,7 @@ from scenetiq.infrastructure.models.openrouter_client import (
 
 _MODEL_ID = "qwen/qwen3-vl-8b-instruct"
 _PROVIDER = {**PRIVATE_ROUTING, "require_parameters": True, "quantizations": ["bf16"]}
+_CONCURRENT_REQUESTS = 32
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,9 @@ class OpenRouterGenerator:
         if not contents:
             return GenerationResult([], GenerationStats())
         started = time.perf_counter()
-        replies = run_concurrently(lambda c: self._reply(c, schema, max_new_tokens), contents)
+        replies = run_concurrently(
+            lambda c: self._reply(c, schema, max_new_tokens), contents, _CONCURRENT_REQUESTS
+        )
         stats = GenerationStats(
             replies=len(replies),
             batches=1,

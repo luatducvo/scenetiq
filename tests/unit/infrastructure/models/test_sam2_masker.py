@@ -4,6 +4,7 @@ from scenetiq.infrastructure.models.sam2_masker import (
     downsample_masks,
     mask_input_size,
     select_masks,
+    view_masks,
 )
 
 
@@ -37,3 +38,25 @@ def test_downsample_masks_keeps_pixels_mostly_covered() -> None:
     small = downsample_masks(mask, 2, 2)
     assert small.tolist() == [[[True, False], [False, False]]]
     assert downsample_masks(mask, 4, 4).sum() == 5
+
+
+def test_view_masks_of_a_photo_without_masks_are_empty() -> None:
+    found = view_masks([], 4, 3)
+    assert found.masks.shape == (0, 3, 4)
+    assert len(found.scores) == 0
+
+
+def test_view_masks_are_shrunk_and_sorted_by_score() -> None:
+    left, right = np.zeros((4, 4), dtype=bool), np.zeros((4, 4), dtype=bool)
+    left[:, :2] = True
+    right[:, 2:] = True
+    found = view_masks(
+        [
+            {"segmentation": left, "predicted_iou": 0.8},
+            {"segmentation": right, "predicted_iou": 0.9},
+        ],
+        2,
+        2,
+    )
+    assert found.masks.tolist() == [[[0, 1], [0, 1]], [[1, 0], [1, 0]]]
+    np.testing.assert_allclose(found.scores, [0.9, 0.8])

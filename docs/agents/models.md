@@ -17,7 +17,7 @@
 - Images are embedded with `input_type` `search_document` and text with `search_query`: without them `embed-5-pro` found 4 of 9 crops of a sample photo, with them 8 of 9. Crops are shrunk to a long side of 512 before they are sent.
 - A failure is a `ModelServiceError` (503) that names only the status: the provider's message can quote the Query. For the same reason the `openai` and `httpx2` loggers stay at WARNING.
 - OpenRouter can report an error inside a 200 reply, which the SDK does not retry; `usable_reply` does. A provider may enforce a schema loosely, so the readers stay the second check. Parasail enforced `maxLength` and `enum` on 19/12/2026 but indents its JSON: keep a margin when setting a token budget.
-- `run_concurrently` sends at most 8 requests at once and cancels the waiting ones when one fails.
+- `run_concurrently` sends requests from threads and cancels the waiting ones when one fails. The limits were measured on 19/12/2026: generation sends 32 at once (from 32 on Parasail answers some with 429, which the SDK retries), embeddings 16 (32 batches of crops at once took three times as long as 16).
 - `scripts/openrouter_probe.py` tries all three adapters on a public photo (from `.repos/Depth-Anything-3`) and prints the cost of generation; it needs `OPENROUTER_API_KEY` and spends credits.
 
 ## Schema-forced generation
@@ -28,5 +28,5 @@ Captioning, the Query parser, the label matcher and the reranker:
 - Keep `parse_caption`, `read_parsed_query` and `read_matching_labels` as second checks: a reply can be cut off at `max_new_tokens`.
 - The label matcher's schema is an enum of the Scene's names; its token budget comes from the names' JSON length. Each name it picks is then confirmed by a yes/no question (`CONFIRM_SCHEMA`): on its own, Qwen3-VL picked an unrelated name (mostly "office chair") for most kinds the Scene lacked.
 - `OpenRouterGenerator` only generates: the Caption prompt and schema are in `VLMCaptioner`, the others with their own reader. Every reader takes the JSON object from a reply with `grounding.json_reply.read_json_object`.
-- `generate_many` sends one request per item: Captioning passes `CAPTION_BATCH_SIZE` (32) Instances at once, `VLMQueryParser.parse_many` 32 Queries, the label matcher its confirmations.
+- `generate_many` sends one request per item: Captioning passes `CAPTION_BATCH_SIZE` (128) Instances at once, since each batch waits for its slowest reply and a cancel waits for the batch, `VLMQueryParser.parse_many` 32 Queries, the label matcher its confirmations.
 - `GenerationStats` (prompt and new tokens, seconds, cost) reaches the job notes and `timings.json`; read it before changing the batch size or the Caption schema. It does not count the embedding requests.

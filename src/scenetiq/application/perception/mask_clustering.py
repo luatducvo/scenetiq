@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -9,6 +10,10 @@ from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.camera import project_visible
 from scenetiq.domain.instance_map import InstanceMap, ViewMasks
 from scenetiq.domain.scene_geometry import ViewData
+
+_THREADS = 4
+
+_Membership = tuple[sparse.csr_matrix, npt.NDArray[np.float32]]
 
 
 @dataclass(frozen=True)
@@ -38,7 +43,7 @@ def labels_to_instance_ids(labels: npt.ArrayLike, min_points: int) -> npt.NDArra
 
 def _membership(
     points: FloatArray, view_data: ViewData, view: int, masks: ViewMasks, rtol: float
-) -> tuple[sparse.csr_matrix, npt.NDArray[np.float32]]:
+) -> _Membership:
     count = len(points)
     camera = view_data.cameras[view]
     depth = np.asarray(view_data.depth[view], dtype=np.float32)
@@ -52,6 +57,21 @@ def _membership(
         (data, (index[point_index], mask_index)), shape=(count, len(masks.masks))
     )
     return matrix, visible
+
+
+def _memberships(
+    points: FloatArray,
+    view_data: ViewData,
+    used: list[int],
+    view_masks: list[ViewMasks],
+    rtol: float,
+) -> list[_Membership]:
+    with ThreadPoolExecutor(_THREADS) as executor:
+        return list(
+            executor.map(
+                lambda view: _membership(points, view_data, view, view_masks[view], rtol), used
+            )
+        )
 
 
 class _Clusters:
@@ -76,15 +96,11 @@ class _Clusters:
 
 
 def _consensus_edges(
-    points: FloatArray,
-    view_data: ViewData,
+    pieces: list[_Membership],
     used: list[int],
     view_masks: list[ViewMasks],
     settings: ClusterSettings,
 ) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64]]:
-    pieces = [
-        _membership(points, view_data, i, view_masks[i], settings.visibility_rtol) for i in used
-    ]
     point_masks = sparse.hstack([p[0] for p in pieces], format="csr")
     by_mask = point_masks.T.tocsr()
     total = by_mask.shape[0]
@@ -154,8 +170,10 @@ def cluster_masks(
     used = [i for i, vm in enumerate(view_masks) if len(vm.masks) > 0]
     if not used:
         raise RuntimeError("no View produced any Mask; nothing to cluster into Instances")
-    sample = np.arange(0, len(points), max(1, settings.stride))
-    row, col, rate = _consensus_edges(points[sample], view_data, used, view_masks, settings)
+    rtol = settings.visibility_rtol
+    stride = max(1, settings.stride)
+    sampled = _memberships(points[::stride], view_data, used, view_masks, rtol)
+    row, col, rate = _consensus_edges(sampled, used, view_masks, settings)
     view_of = np.concatenate(
         [np.full(len(view_masks[i].masks), n, dtype=np.int64) for n, i in enumerate(used)]
     )
@@ -165,8 +183,8 @@ def cluster_masks(
     if clusters > 0:
         votes = sparse.csr_matrix((len(points), clusters), dtype=np.float32)
         offset = 0
-        for i in used:
-            matrix, _ = _membership(points, view_data, i, view_masks[i], settings.visibility_rtol)
+        full = sampled if stride == 1 else _memberships(points, view_data, used, view_masks, rtol)
+        for matrix, _ in full:
             width = matrix.shape[1]
             assigned = mask_cluster[offset : offset + width]
             offset += width

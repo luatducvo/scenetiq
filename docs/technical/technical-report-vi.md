@@ -215,7 +215,7 @@ Các model chạy ở hai nơi:
 - **Trên GPU** (DA3, GeoCalib, SAM2): được nạp khi Stage của chúng bắt đầu và được giải phóng trong khối `finally` (kể cả khi lỗi) bằng `free_gpu_memory` (`gc.collect` + `torch.cuda.empty_cache`). Đầu ra của mỗi Stage chỉ chứa dữ liệu CPU, nên giữa các job không còn gì trên GPU.
 - **Qua OpenRouter** (Qwen3-VL, Embed 5 Pro, Qwen3-Embedding): các adapter HTTP được tạo một lần trong `bootstrap.build_models`, dùng chung giữa Pipeline và API Query. Chúng không dùng bộ nhớ GPU; khi còn chạy cục bộ, các model ngôn ngữ và model nhúng chiếm khoảng 20,9 GB.
 
-**Chạy đồng thời.** Các adapter không giữ trạng thái nào ngoài HTTP client, nên không cần lock và một Query không phải chờ job đang chạy. Mỗi lần gọi gửi tối đa 8 request cùng lúc (`run_concurrently`).
+**Chạy đồng thời.** Các adapter không giữ trạng thái nào ngoài HTTP client, nên không cần lock và một Query không phải chờ job đang chạy. Mỗi lần gọi gửi các request từ nhiều thread (`run_concurrently`), tối đa 32 request cùng lúc khi sinh văn bản và 16 khi nhúng.
 
 **Riêng tư và lỗi.** Ảnh crop, Caption và câu Query được gửi ra ngoài, nên mọi request đều yêu cầu nhà cung cấp không lưu dữ liệu (`zdr`, `data_collection: deny`). Lỗi của dịch vụ trả về mã 503.
 
@@ -315,6 +315,8 @@ Các model chạy ở hai nơi:
 3. **Thu nhỏ mask về độ phân giải depth** (`downsample_masks`): resize bằng box filter; một pixel thuộc mask khi ít nhất một nửa diện tích của nó nằm trong mask.
 4. **Chọn mask** (`select_masks`): bỏ mask có diện tích nhỏ hơn 0,1% ảnh, sắp theo predicted IoU giảm dần (sắp ổn định), giữ tối đa **255 mask mỗi ảnh** (`MAX_MASKS_PER_VIEW`).
 5. Model SAM2 được giải phóng trong `finally`.
+
+Bước 1, 3 và 4 chạy ở thread khác (`segment_photos`) trong lúc SAM2 xử lý ảnh kế tiếp, nên GPU không phải chờ.
 
 **Tuỳ chọn số View được mask.** `PerceptionLayer(mask_views=n)` chỉ mask $n$ View, chọn tham lam bằng `view_selection.covering_views`: lấy mẫu 50 000 điểm, mỗi bước chọn View thấy nhiều điểm nhất trong số các điểm chưa được hai View đã chọn nhìn thấy; các View còn lại không có mask. Cấu hình mặc định mask mọi View.
 
@@ -535,7 +537,7 @@ $$
 
 Hệ số 12 token/ký tự là trường hợp xấu nhất: một ký tự ngoài BMP bị escape thành cặp surrogate `\uXXXX\uXXXX`. Với ngân sách này, một reply đúng schema luôn có đủ chỗ để đóng ngoặc. Trong thực tế reply ngắn hơn nhiều và dừng ngay khi JSON đóng. Khi schema thay đổi, ngân sách được tính lại từ chính các giới hạn của schema.
 
-**Bước 6 — Sinh theo lô** (`caption_batches`, `OpenRouterGenerator.generate_many`). Các Instance được caption theo lô 32 (`CAPTION_BATCH_SIZE`), mỗi Instance một request và tối đa 8 request cùng lúc. Lỗi hoặc reply rỗng được thử lại, tổng cộng tối đa ba lần; sau đó job thất bại. `GenerationStats` (số reply, số lô, token prompt, token sinh, tổng thời gian, chi phí) được ghi vào ghi chú của Stage. Mỗi Instance gọi một checkpoint để hỗ trợ huỷ.
+**Bước 6 — Sinh theo lô** (`caption_batches`, `OpenRouterGenerator.generate_many`). Các Instance được caption theo lô 128 (`CAPTION_BATCH_SIZE`), mỗi Instance một request và tối đa 32 request cùng lúc. Lỗi hoặc reply rỗng được thử lại, tổng cộng tối đa ba lần; sau đó job thất bại. `GenerationStats` (số reply, số lô, token prompt, token sinh, tổng thời gian, chi phí) được ghi vào ghi chú của Stage. Mỗi Instance gọi một checkpoint để hỗ trợ huỷ.
 
 **Bước 7 — Kiểm tra lần hai** (`parse_caption`). Dù decoding đã có ràng buộc, reply vẫn được kiểm tra lại (phòng trường hợp bị cắt ở `max_new_tokens`): cắt từ `{` đầu tiên đến `}` cuối cùng, parse JSON, `name` phải khác rỗng, `synonyms` lấy tối đa 3 phần tử, mọi chuỗi được `strip`. Nếu `identity` rỗng thì sinh tự động từ tên:
 
@@ -560,7 +562,7 @@ $$
 | Không giải thích được vì sao khớp | Trả về **Aspect thắng** (`caption_aspect`) cho giao diện |
 | Đầu ra tự do, khó kiểm soát | Schema bảo đảm cấu trúc, độ dài và tên gọi khác |
 
-**Tham số.** 3 View/Instance; nới crop 60%; độ sáng nền 35%; khung đỏ dày $\max(2, \max(w,h)/150)$; tối đa $448^2$ pixel mỗi ảnh; lô 32; ngân sách 11 619 token.
+**Tham số.** 3 View/Instance; nới crop 60%; độ sáng nền 35%; khung đỏ dày $\max(2, \max(w,h)/150)$; tối đa $448^2$ pixel mỗi ảnh; lô 128; ngân sách 11 619 token.
 
 ### 5.3 Dựng Instance và ảnh crop đánh dấu
 

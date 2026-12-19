@@ -12,7 +12,6 @@ _BASE_URL = "https://openrouter.ai/api/v1"
 _TIMEOUT_SECONDS = 120.0
 _MAX_RETRIES = 4
 _ATTEMPTS = 3
-_CONCURRENT_REQUESTS = 8
 
 
 def openrouter_client(api_key: str, http_client: httpx2.Client | None = None) -> OpenAI:
@@ -44,10 +43,12 @@ def usable_reply[T](request: Callable[[], T | None]) -> T:
     raise ModelServiceError("the model service returned no reply")
 
 
-def run_concurrently[T, R](function: Callable[[T], R], items: Sequence[T]) -> list[R]:
+def run_concurrently[T, R](
+    function: Callable[[T], R], items: Sequence[T], max_requests: int
+) -> list[R]:
     if len(items) < 2:
         return [function(item) for item in items]
-    executor = ThreadPoolExecutor(min(_CONCURRENT_REQUESTS, len(items)))
+    executor = ThreadPoolExecutor(min(max_requests, len(items)))
     try:
         return list(executor.map(function, items))
     finally:
