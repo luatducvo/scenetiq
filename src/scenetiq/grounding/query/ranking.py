@@ -1,28 +1,13 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 
 import numpy as np
 
-from scenetiq.domain.scene import Aspect, FloatArray, Instance
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.instance import Aspect, Instance
+from scenetiq.domain.query import Match
 
 
 class MissingEmbeddingsError(ValueError): ...
-
-
-@dataclass(frozen=True)
-class Anchor:
-    instance_id: int
-    phrase: str
-
-
-@dataclass(frozen=True)
-class Match:
-    instance_id: int
-    score: float
-    image_score: float
-    caption_score: float
-    caption_aspect: Aspect
-    anchors: tuple[Anchor, ...] = ()
 
 
 def best_description(

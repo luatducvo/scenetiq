@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Camera
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.reconstruction.point_cloud import depth_point_cloud
-from scenetiq.reconstruction.view_data import ViewData
 
 
 def _camera(shift: float = 0.0) -> Camera:

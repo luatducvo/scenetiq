@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Camera
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.instance_map import ViewMasks
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.perception.confidence import instance_confidence
-from scenetiq.perception.masking import ViewMasks
-from scenetiq.reconstruction.view_data import ViewData
 
 CAMERA = Camera(
     cam_to_world=np.eye(4, dtype=np.float32),

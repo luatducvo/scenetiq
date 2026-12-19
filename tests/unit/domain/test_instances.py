@@ -1,8 +1,7 @@
 import numpy as np
 import pytest
 
-from scenetiq.domain.instances import build_instances, median_color
-from scenetiq.domain.scene import Aspect, Caption, EmbeddedCaption
+from scenetiq.domain.instance import Aspect, Caption, EmbeddedCaption, build_instances, median_color
 from tests.support.factories import vector
 
 

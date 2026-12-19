@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Caption
+from scenetiq.domain.instance import Caption
 from tests.integration.conftest import Backend
 from tests.support.factories import make_instance
 from tests.support.pipelines import small_reconstruction

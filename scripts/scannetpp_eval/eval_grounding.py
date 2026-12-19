@@ -19,7 +19,7 @@ from common import (
     write_report,
 )
 
-from scenetiq.domain.scene import Instance
+from scenetiq.domain.instance import Instance
 from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
 from scenetiq.evaluation.open_ended import (
     class_detections,

@@ -2,10 +2,10 @@ from pathlib import Path
 
 import numpy as np
 
-from scenetiq.domain.scene import Camera
-from scenetiq.perception.masking import ViewMasks
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.instance_map import ViewMasks
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.perception.view_choice import covering_views, masks_for_views
-from scenetiq.reconstruction.view_data import ViewData
 
 K = np.array([[10.0, 0.0, 5.0], [0.0, 10.0, 5.0], [0.0, 0.0, 1.0]], np.float32)
 FORWARD = np.eye(4, dtype=np.float32)

@@ -8,9 +8,9 @@ from typing import Any
 
 import numpy as np
 
-from scenetiq.domain.query import Constraint, ParsedQuery, Relation, Viewer
-from scenetiq.domain.scene import Instance
-from scenetiq.grounding.query.ranking import Anchor, Match
+from scenetiq.domain.camera import Viewer
+from scenetiq.domain.instance import Instance
+from scenetiq.domain.query import Anchor, Constraint, Match, ParsedQuery, Relation
 
 _CANDIDATES_PER_OBJECT = 5
 _FALLOFF = 0.1

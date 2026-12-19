@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import FloatArray
+FloatArray = npt.NDArray[np.float32]
 
 
 def l2_normalize(vector: npt.ArrayLike) -> FloatArray:

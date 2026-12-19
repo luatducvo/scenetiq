@@ -1,9 +1,59 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from enum import StrEnum
+
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import EmbeddedCaption, FloatArray, Instance
+from scenetiq.domain.arrays import FloatArray
+
+
+class Aspect(StrEnum):
+    IDENTITY = "identity"
+    APPEARANCE = "appearance"
+    MATERIAL = "material"
+    USE = "use"
+
+
+@dataclass(frozen=True)
+class Caption:
+    name: str
+    synonyms: tuple[str, ...] = ()
+    identity: str = ""
+    appearance: str = ""
+    material: str = ""
+    use: str = ""
+
+    def description(self, aspect: Aspect) -> str:
+        return getattr(self, aspect.value)
+
+    def descriptions(self) -> dict[Aspect, str]:
+        return {a: self.description(a) for a in Aspect if self.description(a)}
+
+
+@dataclass(frozen=True, eq=False)
+class EmbeddedCaption:
+    caption: Caption
+    embeddings: dict[Aspect, FloatArray]
+
+
+@dataclass
+class Instance:
+    instance_id: int
+    centroid: FloatArray
+    bbox_min: FloatArray
+    bbox_max: FloatArray
+    caption: Caption
+    caption_embeddings: dict[Aspect, FloatArray]
+    embedding: FloatArray | None = None
+    point_count: int = 0
+    confidence: float = 1.0
+    color: tuple[int, int, int] | None = None
+
+    def __post_init__(self) -> None:
+        if not self.caption_embeddings:
+            raise ValueError(f"Instance {self.instance_id} has no Caption embeddings")
 
 
 def build_instances(

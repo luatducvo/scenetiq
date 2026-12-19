@@ -2,7 +2,7 @@ import io
 from collections.abc import Sequence
 from pathlib import Path
 
-from scenetiq.domain.scene import Camera
+from scenetiq.domain.camera import Camera
 from scenetiq.grounding.embedding import ViewPlans, crop_box, photo_pixels
 
 CROP_LONG_SIDE = 448

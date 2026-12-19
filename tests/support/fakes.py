@@ -4,8 +4,9 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.job import Stage
 from scenetiq.domain.query import ParsedQuery, QueryParseError
-from scenetiq.domain.scene import FloatArray, Stage
 from scenetiq.grounding.captioning import Described, GenerationStats
 
 

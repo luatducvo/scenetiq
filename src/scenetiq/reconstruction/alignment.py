@@ -6,9 +6,9 @@ from typing import Any, Protocol
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import FloatArray
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.scene_geometry import FusedGeometry, ViewData
 from scenetiq.models.gpu_memory import free_gpu_memory
-from scenetiq.reconstruction.view_data import FusedGeometry, ViewData
 
 Float64Array = npt.NDArray[np.float64]
 

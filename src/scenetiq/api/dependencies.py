@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from scenetiq.config import Settings
-from scenetiq.domain.jobs import JobStatus
+from scenetiq.domain.job import JobStatus
 from scenetiq.grounding.query.answer import QueryEncoder, QueryParser, TextEncoder
 from scenetiq.grounding.query.labels import LabelMatcher
 from scenetiq.grounding.query.rerank import Reranker

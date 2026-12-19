@@ -5,7 +5,7 @@ from typing import Any, Protocol
 
 from loguru import logger
 
-from scenetiq.domain.scene import Instance
+from scenetiq.domain.instance import Instance
 from scenetiq.grounding.query.memo import LruCache
 from scenetiq.grounding.query.parser import SchemaGenerator
 

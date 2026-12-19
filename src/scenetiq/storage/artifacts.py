@@ -5,9 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from scenetiq.domain.instances import median_color
-from scenetiq.domain.query import Viewer, camera_viewer
-from scenetiq.domain.scene import Aspect, Caption, FloatArray, Instance, Reconstruction
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import Viewer, camera_viewer
+from scenetiq.domain.instance import Aspect, Caption, Instance, median_color
+from scenetiq.domain.reconstruction import Reconstruction
 
 POINTS_FILE = "points.ply"
 INSTANCE_IDS_FILE = "instance_ids.bin"

@@ -4,7 +4,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Aspect, Caption
+from scenetiq.domain.instance import Aspect, Caption
 from scenetiq.grounding.captioning import (
     CAPTION_MAX_NEW_TOKENS,
     CAPTION_SCHEMA,

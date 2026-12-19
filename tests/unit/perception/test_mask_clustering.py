@@ -1,13 +1,13 @@
 import numpy as np
 
-from scenetiq.domain.scene import Camera
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.instance_map import ViewMasks
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.perception.mask_clustering import (
     ClusterSettings,
     cluster_masks,
     labels_to_instance_ids,
 )
-from scenetiq.perception.masking import ViewMasks
-from scenetiq.reconstruction.view_data import ViewData
 
 CAMERA = Camera(
     cam_to_world=np.eye(4, dtype=np.float32),

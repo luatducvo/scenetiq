@@ -1,7 +1,8 @@
 from contextlib import AbstractContextManager
 
-from scenetiq.domain.jobs import JobReporter
-from scenetiq.domain.scene import Capture, Reconstruction
+from scenetiq.domain.capture import Capture
+from scenetiq.domain.job import JobReporter
+from scenetiq.domain.reconstruction import Reconstruction
 from scenetiq.grounding.layer import GroundingLayer
 from scenetiq.models.gpu_memory import free_gpu_memory
 from scenetiq.models.resident_model import Parkable, all_parked

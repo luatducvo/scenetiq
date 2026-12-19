@@ -9,8 +9,11 @@ import numpy as np
 from PIL import Image
 
 from scenetiq.api.dependencies import Models
-from scenetiq.domain.query import Viewer, camera_viewer
-from scenetiq.domain.scene import Camera, Reconstruction, Stage, View
+from scenetiq.domain.camera import Camera, Viewer, camera_viewer
+from scenetiq.domain.capture import View
+from scenetiq.domain.job import Stage
+from scenetiq.domain.reconstruction import Reconstruction
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.evaluation.alignment import Similarity, umeyama
 from scenetiq.evaluation.query_set import EvalQuery
 from scenetiq.evaluation.replay import (
@@ -28,7 +31,6 @@ from scenetiq.perception.mask_snapshot import pack_masks
 from scenetiq.pipeline import ModelPipeline
 from scenetiq.reconstruction.layer import ReconstructionLayer, ReconstructionMethod
 from scenetiq.reconstruction.snapshot import pack_views
-from scenetiq.reconstruction.view_data import ViewData
 from scenetiq.storage.artifacts import save_reconstruction
 
 GT_WIDTH = 640

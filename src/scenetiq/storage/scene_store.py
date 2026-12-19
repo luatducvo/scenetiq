@@ -7,8 +7,9 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from scenetiq.domain.jobs import JobEvent, JobEventKind, JobStatus
-from scenetiq.domain.scene import Reconstruction, SceneRecord
+from scenetiq.domain.job import JobEvent, JobEventKind, JobStatus
+from scenetiq.domain.reconstruction import Reconstruction
+from scenetiq.domain.scene_record import SceneRecord
 from scenetiq.storage.artifacts import save_reconstruction
 
 INTERRUPTED_REASON = "interrupted by restart"

@@ -1,6 +1,6 @@
 import numpy as np
 
-from scenetiq.domain.vectors import l2_normalize
+from scenetiq.domain.arrays import l2_normalize
 
 
 def test_l2_normalize_scales_to_unit_length() -> None:

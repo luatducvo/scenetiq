@@ -9,7 +9,9 @@ from typing import Any, Protocol
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import Aspect, Camera, Caption, EmbeddedCaption, FloatArray
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.instance import Aspect, Caption, EmbeddedCaption
 from scenetiq.grounding.embedding import ViewPlans, crop_box, photo_pixels
 
 MAX_SYNONYMS = 3

@@ -4,10 +4,10 @@ from typing import Protocol
 
 import numpy as np
 
-from scenetiq.domain.scene import FloatArray
-from scenetiq.perception.masking import ViewMasks
-from scenetiq.reconstruction.cameras import project_visible
-from scenetiq.reconstruction.view_data import ViewData
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import project_visible
+from scenetiq.domain.instance_map import ViewMasks
+from scenetiq.domain.scene_geometry import ViewData
 
 _VISIBILITY_RTOL = 0.05
 _SAMPLE_POINTS = 50_000

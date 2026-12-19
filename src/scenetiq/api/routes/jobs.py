@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from scenetiq.api.dependencies import RunnerDep, StoreDep
 from scenetiq.api.schemas import CancelOut, JobOut, NoteOut, StageOut
-from scenetiq.domain.jobs import JobEvent, JobEventKind, JobStatus
+from scenetiq.domain.job import JobEvent, JobEventKind, JobStatus
 
 router = APIRouter()
 

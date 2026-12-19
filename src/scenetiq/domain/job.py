@@ -3,10 +3,17 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
-if TYPE_CHECKING:
-    from scenetiq.domain.scene import Stage
+
+class Stage(StrEnum):
+    RECONSTRUCTING = "reconstructing"
+    FUSING = "fusing"
+    ALIGNING = "aligning"
+    MASKING = "masking"
+    MERGING = "merging"
+    EMBEDDING = "embedding"
+    CAPTIONING = "captioning"
 
 
 class JobCancelledError(Exception): ...

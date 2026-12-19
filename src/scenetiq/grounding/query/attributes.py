@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from scenetiq.domain.scene import Instance
+from scenetiq.domain.instance import Instance
 
 ATTRIBUTE_WEIGHT = 0.5
 

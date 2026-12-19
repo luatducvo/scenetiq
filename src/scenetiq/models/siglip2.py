@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from scenetiq.domain.scene import FloatArray
+from scenetiq.domain.arrays import FloatArray
 from scenetiq.models.gpu_memory import free_gpu_memory
 from scenetiq.models.resident_model import ResidentModel
 

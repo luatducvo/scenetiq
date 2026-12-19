@@ -1,8 +1,8 @@
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import Aspect, Caption, FloatArray, Instance
-from scenetiq.domain.vectors import l2_normalize
+from scenetiq.domain.arrays import FloatArray, l2_normalize
+from scenetiq.domain.instance import Aspect, Caption, Instance
 
 
 def vector(*components: float) -> FloatArray:

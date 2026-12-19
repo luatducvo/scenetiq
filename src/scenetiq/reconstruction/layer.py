@@ -1,11 +1,10 @@
 from typing import Protocol
 
-from scenetiq.domain.jobs import JobReporter
-from scenetiq.domain.scene import Stage, View
+from scenetiq.domain.capture import View
+from scenetiq.domain.job import JobReporter, Stage
+from scenetiq.domain.scene_geometry import FusedGeometry, SceneGeometry, ViewData
 from scenetiq.reconstruction.alignment import UpEstimator, gravity_align
 from scenetiq.reconstruction.point_cloud import depth_point_cloud
-from scenetiq.reconstruction.scene_geometry import SceneGeometry
-from scenetiq.reconstruction.view_data import FusedGeometry, ViewData
 
 VOXEL_SIZE = 0.015
 

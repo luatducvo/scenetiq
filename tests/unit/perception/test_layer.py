@@ -4,13 +4,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Camera, Stage
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.instance_map import ViewMasks
+from scenetiq.domain.job import Stage
+from scenetiq.domain.scene_geometry import SceneGeometry, ViewData
 from scenetiq.perception import layer
 from scenetiq.perception.layer import PerceptionLayer
 from scenetiq.perception.mask_clustering import ClusterSettings
-from scenetiq.perception.masking import ViewMasks
-from scenetiq.reconstruction.scene_geometry import SceneGeometry
-from scenetiq.reconstruction.view_data import ViewData
 from tests.support.fakes import FakeReporter
 
 CAMERA = Camera(

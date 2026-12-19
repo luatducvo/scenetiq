@@ -8,8 +8,10 @@ from typing import Protocol
 
 from loguru import logger
 
-from scenetiq.domain.jobs import JobCancelledError, JobReporter, JobStatus
-from scenetiq.domain.scene import Capture, Reconstruction, SceneRecord, Stage
+from scenetiq.domain.capture import Capture
+from scenetiq.domain.job import JobCancelledError, JobReporter, JobStatus, Stage
+from scenetiq.domain.reconstruction import Reconstruction
+from scenetiq.domain.scene_record import SceneRecord
 from scenetiq.storage.scene_store import SceneStore
 
 

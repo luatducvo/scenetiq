@@ -3,9 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-import numpy as np
-
-from scenetiq.domain.scene import Aspect, FloatArray
+from scenetiq.domain.instance import Aspect
 
 
 class Relation(StrEnum):
@@ -87,18 +85,6 @@ MAX_ORDINAL = 9
 
 
 @dataclass(frozen=True)
-class Viewer:
-    position: tuple[float, float, float]
-    forward: tuple[float, float, float]
-
-
-def camera_viewer(cam_to_world: FloatArray) -> Viewer:
-    pose = np.asarray(cam_to_world, dtype=np.float64)
-    p, f = pose[:3, 3], pose[:3, 2]
-    return Viewer((float(p[0]), float(p[1]), float(p[2])), (float(f[0]), float(f[1]), float(f[2])))
-
-
-@dataclass(frozen=True)
 class QueryObject:
     object_id: str
     phrase: str
@@ -154,3 +140,29 @@ class ParsedQuery:
 
 
 class QueryParseError(Exception): ...
+
+
+@dataclass(frozen=True)
+class Anchor:
+    instance_id: int
+    phrase: str
+
+
+@dataclass(frozen=True)
+class Match:
+    instance_id: int
+    score: float
+    image_score: float
+    caption_score: float
+    caption_aspect: Aspect
+    anchors: tuple[Anchor, ...] = ()
+
+
+@dataclass(frozen=True)
+class Answer:
+    matches: list[Match]
+    relations_applied: bool
+    relations_stated: bool
+    unsupported: tuple[str, ...]
+    parse_failed: bool
+    reranked: bool = False

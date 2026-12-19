@@ -1,7 +1,31 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import Camera, FloatArray
+from scenetiq.domain.arrays import FloatArray
+
+
+@dataclass(frozen=True)
+class Camera:
+    cam_to_world: FloatArray
+    intrinsics: FloatArray
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class Viewer:
+    position: tuple[float, float, float]
+    forward: tuple[float, float, float]
+
+
+def camera_viewer(cam_to_world: FloatArray) -> Viewer:
+    pose = np.asarray(cam_to_world, dtype=np.float64)
+    p, f = pose[:3, 3], pose[:3, 2]
+    return Viewer((float(p[0]), float(p[1]), float(p[2])), (float(f[0]), float(f[1]), float(f[2])))
 
 
 def w2c_to_c2w(w2c: npt.ArrayLike) -> FloatArray:

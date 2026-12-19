@@ -4,9 +4,10 @@ from pathlib import Path
 
 import numpy as np
 
-from scenetiq.domain.instances import build_instances
-from scenetiq.domain.jobs import JobReporter
-from scenetiq.domain.scene import Instance, Stage
+from scenetiq.domain.instance import Instance, build_instances
+from scenetiq.domain.instance_map import InstanceMap
+from scenetiq.domain.job import JobReporter, Stage
+from scenetiq.domain.scene_geometry import SceneGeometry
 from scenetiq.grounding.captioning import (
     Captioner,
     DocumentEncoder,
@@ -15,8 +16,6 @@ from scenetiq.grounding.captioning import (
 )
 from scenetiq.grounding.crops import marked_crops
 from scenetiq.grounding.embedding import ImageEncoder, embed_instances, plan_views
-from scenetiq.perception.instance_map import InstanceMap
-from scenetiq.reconstruction.scene_geometry import SceneGeometry
 
 
 @dataclass

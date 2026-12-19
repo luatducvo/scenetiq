@@ -13,7 +13,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 | Path | Role |
 |---|---|
-| `domain/` | Plain types: Scene, Capture, View, Camera, `Stage`, Instance, Caption, `Aspect`, ParsedQuery, `Relation`; no framework imports |
+| `domain/` | Plain types and the rules on them, one module per concept, also the types passed between layers (`SceneGeometry`, `ViewData`, `InstanceMap`, `ViewMasks`, `Match`, `Answer`); no framework imports |
 | `reconstruction/`, `perception/`, `grounding/` | The three layers, each with a `layer.py` |
 | `grounding/query/` | Query answering: parser, label gate, ranking, attributes, spatial solver, reranker |
 | `models/` | Resident model wrappers (SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
@@ -54,7 +54,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 ## Rules
 
-- A layer imports only from earlier layers, `scenetiq.domain` and `scenetiq.models`, never from a later one: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A helper two layers need belongs to the earlier one (`project_visible` is in `reconstruction.cameras`).
+- A layer imports only from earlier layers, `scenetiq.domain` and `scenetiq.models`, never from a later one: the evaluation runs each layer on ground-truth input in place of the layer before it (see [Evaluation](evaluation.md)). A type or helper two layers need belongs to `domain` (`project_visible` is in `domain.camera`).
 - `ModelPipeline` only chains the layers and builds the `Reconstruction`; Stage logic lives in a layer.
 - Points keep the order and count of the Fusing output to the end; never reorder or filter them.
 - A new Reconstruction that ends in a mesh or cloud calls `align_scene`, so the gravity note and `gravity_aligned` stay the same.

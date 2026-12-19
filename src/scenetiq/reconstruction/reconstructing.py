@@ -3,10 +3,11 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import Camera, FloatArray, View
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import Camera, w2c_to_c2w
+from scenetiq.domain.capture import View
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.models.gpu_memory import free_gpu_memory
-from scenetiq.reconstruction.cameras import w2c_to_c2w
-from scenetiq.reconstruction.view_data import ViewData
 
 _MODEL_ID = "depth-anything/DA3NESTED-GIANT-LARGE-1.1"
 _PROCESS_RES = 504

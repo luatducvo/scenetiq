@@ -4,12 +4,11 @@ import numpy as np
 import numpy.typing as npt
 from scipy import sparse
 
-from scenetiq.domain.scene import FloatArray
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import project_visible
+from scenetiq.domain.instance_map import InstanceMap, ViewMasks
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.perception.confidence import instance_confidence
-from scenetiq.perception.instance_map import InstanceMap
-from scenetiq.perception.masking import ViewMasks
-from scenetiq.reconstruction.cameras import project_visible
-from scenetiq.reconstruction.view_data import ViewData
 
 
 @dataclass(frozen=True)

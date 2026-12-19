@@ -6,10 +6,9 @@ from typing import Any, NamedTuple, Protocol
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import Camera, FloatArray
-from scenetiq.domain.vectors import l2_normalize
-from scenetiq.reconstruction.cameras import visible_pixels
-from scenetiq.reconstruction.view_data import ViewData
+from scenetiq.domain.arrays import FloatArray, l2_normalize
+from scenetiq.domain.camera import Camera, visible_pixels
+from scenetiq.domain.scene_geometry import ViewData
 
 MASK_FILL = (127, 127, 127)
 

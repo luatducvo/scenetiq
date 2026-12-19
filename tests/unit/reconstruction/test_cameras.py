@@ -1,7 +1,6 @@
 import numpy as np
 
-from scenetiq.domain.scene import Camera
-from scenetiq.reconstruction.cameras import c2w_to_w2c, visible_pixels, w2c_to_c2w
+from scenetiq.domain.camera import Camera, c2w_to_w2c, visible_pixels, w2c_to_c2w
 
 
 def pose(angle: float, translation: tuple[float, float, float]) -> np.ndarray:

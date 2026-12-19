@@ -3,10 +3,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Camera, Stage, View
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.capture import View
+from scenetiq.domain.job import Stage
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.reconstruction import alignment
 from scenetiq.reconstruction.layer import VOXEL_SIZE, ReconstructionLayer
-from scenetiq.reconstruction.view_data import ViewData
 from tests.support.fakes import FakeReporter, FakeUpEstimator
 
 

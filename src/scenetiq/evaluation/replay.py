@@ -7,18 +7,20 @@ from typing import Any
 
 import numpy as np
 
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import Viewer
+from scenetiq.domain.instance import Aspect
 from scenetiq.domain.query import (
+    Answer,
     Constraint,
     ParsedQuery,
     QueryObject,
     QueryParseError,
     Relation,
-    Viewer,
 )
-from scenetiq.domain.scene import Aspect, FloatArray
 from scenetiq.evaluation.alignment import Similarity
 from scenetiq.evaluation.query_set import ViewerPose
-from scenetiq.grounding.query.answer import Answer, QueryEncoder, QueryParser, TextEncoder
+from scenetiq.grounding.query.answer import QueryEncoder, QueryParser, TextEncoder
 from scenetiq.grounding.query.labels import LabelMatcher
 
 

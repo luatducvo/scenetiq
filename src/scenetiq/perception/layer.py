@@ -2,15 +2,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
-from scenetiq.domain.jobs import JobReporter
-from scenetiq.domain.scene import Stage
+from scenetiq.domain.instance_map import InstanceMap, ViewMasks
+from scenetiq.domain.job import JobReporter, Stage
+from scenetiq.domain.scene_geometry import SceneGeometry, ViewData
 from scenetiq.models.gpu_memory import free_gpu_memory
-from scenetiq.perception.instance_map import InstanceMap
 from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
-from scenetiq.perception.masking import ViewMasks
 from scenetiq.perception.view_choice import masks_for_views
-from scenetiq.reconstruction.scene_geometry import SceneGeometry
-from scenetiq.reconstruction.view_data import ViewData
 
 
 class Masker(Protocol):

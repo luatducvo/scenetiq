@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Aspect, Caption, Instance
+from scenetiq.domain.instance import Aspect, Caption, Instance
 
 
 def test_caption_descriptions_skip_empty_aspects() -> None:

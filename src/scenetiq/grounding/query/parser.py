@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Any, Protocol
 
+from scenetiq.domain.instance import Aspect
 from scenetiq.domain.query import (
     MAX_CATEGORIES,
     MAX_CONSTRAINTS,
@@ -15,7 +16,6 @@ from scenetiq.domain.query import (
     QueryParseError,
     Relation,
 )
-from scenetiq.domain.scene import Aspect
 from scenetiq.grounding.query.memo import LruCache
 
 OBJECT_IDS = tuple("abcdefghijklmnopqrstuvwxyz"[:MAX_QUERY_OBJECTS])

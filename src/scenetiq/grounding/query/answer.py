@@ -2,16 +2,17 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from typing import Protocol
 
 from loguru import logger
 
-from scenetiq.domain.query import ParsedQuery, QueryObject, QueryParseError, Viewer
-from scenetiq.domain.scene import Aspect, FloatArray, Instance
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import Viewer
+from scenetiq.domain.instance import Aspect, Instance
+from scenetiq.domain.query import Answer, Match, ParsedQuery, QueryObject, QueryParseError
 from scenetiq.grounding.query.attributes import attribute_factors, phrase_attributes
 from scenetiq.grounding.query.labels import LabelMatcher, gate_instances
-from scenetiq.grounding.query.ranking import Match, run_query
+from scenetiq.grounding.query.ranking import run_query
 from scenetiq.grounding.query.rerank import RERANK_COUNT, Reranker, wants_rerank
 from scenetiq.grounding.query.spatial import run_spatial_query
 
@@ -28,16 +29,6 @@ class QueryEncoder(Protocol):
 
 class QueryParser(Protocol):
     def parse(self, text: str) -> ParsedQuery: ...
-
-
-@dataclass(frozen=True)
-class Answer:
-    matches: list[Match]
-    relations_applied: bool
-    relations_stated: bool
-    unsupported: tuple[str, ...]
-    parse_failed: bool
-    reranked: bool = False
 
 
 def answer_query(

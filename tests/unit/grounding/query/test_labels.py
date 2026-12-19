@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from scenetiq.domain.scene import Caption
+from scenetiq.domain.instance import Caption
 from scenetiq.grounding.query.labels import (
     CONFIRM_SCHEMA,
     INEXACT_LABEL_FACTOR,

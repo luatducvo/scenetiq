@@ -2,8 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from scenetiq.domain.jobs import JobStatus
-from scenetiq.domain.scene import Aspect
+from scenetiq.domain.instance import Aspect
+from scenetiq.domain.job import JobStatus
 
 ID_PATTERN = "^[0-9a-f]{32}$"
 BINARY_RESPONSE: dict[int | str, dict[str, Any]] = {

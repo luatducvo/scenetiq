@@ -3,10 +3,10 @@ import itertools
 import numpy as np
 import pytest
 
-from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, Relation, Viewer
-from scenetiq.domain.scene import Aspect
+from scenetiq.domain.camera import Viewer
+from scenetiq.domain.instance import Aspect
+from scenetiq.domain.query import Anchor, Constraint, Match, ParsedQuery, QueryObject, Relation
 from scenetiq.grounding.query import spatial
-from scenetiq.grounding.query.ranking import Anchor, Match
 from scenetiq.grounding.query.spatial import (
     RELATION_SCORES,
     RelationContext,

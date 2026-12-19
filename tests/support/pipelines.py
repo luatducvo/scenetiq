@@ -3,8 +3,11 @@ from collections.abc import Callable
 
 import numpy as np
 
-from scenetiq.domain.jobs import JobReporter
-from scenetiq.domain.scene import Camera, Caption, Capture, Reconstruction, Stage
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.capture import Capture
+from scenetiq.domain.instance import Caption
+from scenetiq.domain.job import JobReporter, Stage
+from scenetiq.domain.reconstruction import Reconstruction
 from tests.support.factories import make_instance, vector
 
 

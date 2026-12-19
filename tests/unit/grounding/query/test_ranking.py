@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Aspect, Caption
+from scenetiq.domain.instance import Aspect, Caption
 from scenetiq.grounding.query.ranking import (
     MissingEmbeddingsError,
     best_description,

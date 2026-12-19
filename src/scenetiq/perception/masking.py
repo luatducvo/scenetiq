@@ -1,5 +1,4 @@
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -7,8 +6,9 @@ import numpy as np
 import numpy.typing as npt
 from PIL import Image
 
+from scenetiq.domain.instance_map import ViewMasks
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.models.gpu_memory import free_gpu_memory
-from scenetiq.reconstruction.view_data import ViewData
 
 MAX_MASKS_PER_VIEW = 255
 
@@ -18,12 +18,6 @@ _MASK_LONG_SIDE = 1024
 _PRED_IOU_THRESH = 0.8
 _STABILITY_SCORE_THRESH = 0.9
 _MIN_AREA_FRACTION = 0.001
-
-
-@dataclass
-class ViewMasks:
-    masks: npt.NDArray[np.uint8]
-    scores: npt.NDArray[np.float32]
 
 
 def select_masks(

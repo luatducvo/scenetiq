@@ -1,8 +1,8 @@
 import numpy as np
 
-from scenetiq.domain.scene import Camera
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.scene_geometry import ViewData
 from scenetiq.reconstruction.snapshot import pack_views, unpack_views
-from scenetiq.reconstruction.view_data import ViewData
 
 
 def test_views_round_trip_through_packed_arrays() -> None:

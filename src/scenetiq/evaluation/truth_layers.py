@@ -3,12 +3,12 @@ from pathlib import Path
 
 import numpy.typing as npt
 
-from scenetiq.domain.jobs import JobReporter
-from scenetiq.domain.scene import Stage, View
+from scenetiq.domain.capture import View
+from scenetiq.domain.instance_map import InstanceMap
+from scenetiq.domain.job import JobReporter, Stage
+from scenetiq.domain.scene_geometry import SceneGeometry
 from scenetiq.evaluation.inputs import mesh_scene, truth_instance_map
-from scenetiq.perception.instance_map import InstanceMap
 from scenetiq.reconstruction.layer import Reconstructor
-from scenetiq.reconstruction.scene_geometry import SceneGeometry
 
 
 class TruthReconstruction:

@@ -1,9 +1,8 @@
 import numpy as np
 import numpy.typing as npt
 
-from scenetiq.domain.scene import FloatArray
-from scenetiq.reconstruction.scene_geometry import SceneGeometry
-from scenetiq.reconstruction.view_data import ViewData
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.scene_geometry import SceneGeometry, ViewData
 
 _KEY_BITS = 21
 _KEY_OFFSET = 1 << (_KEY_BITS - 1)

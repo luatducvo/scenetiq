@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from scenetiq.domain.camera import Viewer, camera_viewer
 from scenetiq.domain.query import (
     MAX_CONSTRAINTS,
     MAX_QUERY_OBJECTS,
@@ -8,8 +9,6 @@ from scenetiq.domain.query import (
     ParsedQuery,
     QueryObject,
     Relation,
-    Viewer,
-    camera_viewer,
 )
 
 CHAIR = QueryObject("a", "chair")

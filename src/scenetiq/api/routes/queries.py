@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from scenetiq.api.dependencies import ModelsDep, StoreDep, ready_reconstruction_dir
 from scenetiq.api.schemas import AnchorOut, MatchOut, QueryIn, QueryOut
-from scenetiq.domain.query import Viewer
+from scenetiq.domain.camera import Viewer
 from scenetiq.grounding.query.answer import answer_query
 from scenetiq.grounding.query.ranking import MissingEmbeddingsError
 from scenetiq.storage.artifacts import load_crop, load_instances, load_viewers

@@ -2,7 +2,7 @@ from typing import Any
 
 import numpy as np
 
-from scenetiq.perception.masking import ViewMasks
+from scenetiq.domain.instance_map import ViewMasks
 
 
 def pack_masks(view_masks: list[ViewMasks], height: int, width: int) -> dict[str, Any]:

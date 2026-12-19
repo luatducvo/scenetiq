@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from scenetiq.domain.scene import Camera
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.scene_geometry import FusedGeometry, ViewData
 from scenetiq.reconstruction import alignment
 from scenetiq.reconstruction.alignment import (
     CONVENTIONAL_UP,
@@ -13,7 +14,6 @@ from scenetiq.reconstruction.alignment import (
     rotation_between,
     select_plane,
 )
-from scenetiq.reconstruction.view_data import FusedGeometry, ViewData
 from tests.support.fakes import FakeUpEstimator
 
 QUARTER_TURN_Z = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])

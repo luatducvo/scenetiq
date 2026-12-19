@@ -3,8 +3,9 @@ from fastapi.responses import FileResponse
 
 from scenetiq.api.dependencies import RunnerDep, SettingsDep, StoreDep, ready_reconstruction_dir
 from scenetiq.api.schemas import BINARY_RESPONSE, InstanceOut, SceneCreatedOut, SceneIn, SceneOut
-from scenetiq.domain.jobs import JobStatus
-from scenetiq.domain.scene import Capture, SceneRecord, View
+from scenetiq.domain.capture import Capture, View
+from scenetiq.domain.job import JobStatus
+from scenetiq.domain.scene_record import SceneRecord
 from scenetiq.jobs import JobBusyError
 from scenetiq.storage.artifacts import INSTANCE_IDS_FILE, POINTS_FILE, load_instances
 from scenetiq.storage.scene_store import UnknownCaptureError

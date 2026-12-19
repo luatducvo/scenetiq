@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
+from scenetiq.domain.instance import Aspect
 from scenetiq.domain.query import Constraint, ParsedQuery, QueryObject, QueryParseError, Relation
-from scenetiq.domain.scene import Aspect
 from scenetiq.evaluation.alignment import Similarity
 from scenetiq.evaluation.replay import (
     Recording,

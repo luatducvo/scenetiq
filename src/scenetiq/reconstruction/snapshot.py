@@ -2,8 +2,8 @@ from typing import Any
 
 import numpy as np
 
-from scenetiq.domain.scene import Camera
-from scenetiq.reconstruction.view_data import ViewData
+from scenetiq.domain.camera import Camera
+from scenetiq.domain.scene_geometry import ViewData
 
 
 def pack_views(views: ViewData) -> dict[str, Any]:

@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 
+from scenetiq.domain.instance import Aspect
 from scenetiq.domain.query import (
     MAX_CATEGORIES,
     MAX_CONSTRAINTS,
@@ -13,7 +14,6 @@ from scenetiq.domain.query import (
     QueryParseError,
     Relation,
 )
-from scenetiq.domain.scene import Aspect
 from scenetiq.grounding.query.parser import (
     PARSE_SCHEMA,
     VLMQueryParser,

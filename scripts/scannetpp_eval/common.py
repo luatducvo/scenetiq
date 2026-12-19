@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from scenetiq.domain.scene import Instance
+from scenetiq.domain.instance import Instance
 from scenetiq.evaluation.alignment import refine_icp, trajectory_error, umeyama
 from scenetiq.evaluation.geometry import subsample
 from scenetiq.evaluation.overlap import Overlap, overlap_from_labels, transfer_labels

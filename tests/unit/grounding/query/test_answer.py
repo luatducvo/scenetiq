@@ -1,14 +1,15 @@
+from scenetiq.domain.arrays import FloatArray
+from scenetiq.domain.camera import Viewer
+from scenetiq.domain.instance import Aspect, Caption, Instance
 from scenetiq.domain.query import (
+    Anchor,
     Constraint,
     ParsedQuery,
     QueryObject,
     QueryParseError,
     Relation,
-    Viewer,
 )
-from scenetiq.domain.scene import Aspect, Caption, FloatArray, Instance
 from scenetiq.grounding.query.answer import answer_query
-from scenetiq.grounding.query.ranking import Anchor
 from tests.support.factories import make_instance, vector
 from tests.support.fakes import (
     FakeLabelMatcher,
