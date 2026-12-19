@@ -4,11 +4,11 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from scenetiq.application.grounding.ports import GenerationResult, GenerationStats
+from scenetiq.application.reconstruction.ports import PlaneCandidate
 from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.job import Stage
 from scenetiq.domain.query import ParsedQuery, QueryParseError
-from scenetiq.grounding.ports import GenerationResult, GenerationStats
-from scenetiq.reconstruction.ports import PlaneCandidate
 
 
 class FakeTextEncoder:

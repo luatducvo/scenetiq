@@ -7,16 +7,16 @@ from pathlib import Path
 import numpy as np
 from common import ICP_DISTANCE, MAX_DISTANCE, Truth, align, kept_objects, load_truth, stored_run
 
+from scenetiq.application.perception.mask_clustering import ClusterSettings, cluster_masks
+from scenetiq.application.perception.view_selection import covering_views
+from scenetiq.application.reconstruction.point_cloud_fusion import depth_point_cloud
+from scenetiq.application.reconstruction.reconstruction_layer import VOXEL_SIZE
 from scenetiq.domain.instance_map import ViewMasks
 from scenetiq.domain.scene_geometry import SceneGeometry
 from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
 from scenetiq.evaluation.inputs import mesh_scene
 from scenetiq.evaluation.layer_snapshots import unpack_masks, unpack_views
 from scenetiq.evaluation.overlap import Overlap, overlap_from_labels, transfer_labels
-from scenetiq.perception.mask_clustering import ClusterSettings, cluster_masks
-from scenetiq.perception.view_choice import covering_views
-from scenetiq.reconstruction.layer import VOXEL_SIZE
-from scenetiq.reconstruction.point_cloud import depth_point_cloud
 
 
 @dataclasses.dataclass(frozen=True)

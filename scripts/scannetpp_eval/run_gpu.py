@@ -1,4 +1,5 @@
 import argparse
+import dataclasses
 import json
 import time
 import traceback
@@ -9,6 +10,13 @@ import numpy as np
 from PIL import Image
 
 from scenetiq.api.dependencies import Models
+from scenetiq.application.grounding.query.query_answerer import QueryAnswerer, SearchableScene
+from scenetiq.application.grounding.query.query_parser import VLMQueryParser
+from scenetiq.application.jobs.model_pipeline import ModelPipeline
+from scenetiq.application.perception.perception_layer import PerceptionLayer
+from scenetiq.application.perception.ports import PerceptionMethod
+from scenetiq.application.reconstruction.ports import ReconstructionMethod
+from scenetiq.application.reconstruction.reconstruction_layer import ReconstructionLayer
 from scenetiq.domain.camera import Camera, Viewer, camera_viewer
 from scenetiq.domain.capture import View
 from scenetiq.domain.job import Stage
@@ -25,13 +33,6 @@ from scenetiq.evaluation.replay import (
     viewer_to_json,
 )
 from scenetiq.evaluation.truth_layers import TruthPerception, TruthReconstruction
-from scenetiq.grounding.query.answer import answer_query
-from scenetiq.grounding.query.parser import VLMQueryParser
-from scenetiq.perception.layer import PerceptionLayer
-from scenetiq.perception.ports import PerceptionMethod
-from scenetiq.pipeline import ModelPipeline
-from scenetiq.reconstruction.layer import ReconstructionLayer
-from scenetiq.reconstruction.ports import ReconstructionMethod
 from scenetiq.storage.artifacts import save_reconstruction
 
 GT_WIDTH = 640
@@ -220,17 +221,20 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
     if run != "gt-instances":
         queries = [q for q in queries if q.kind != "nr3d"]
     tick = time.monotonic()
-    if isinstance(models.query_parser, VLMQueryParser):
-        models.query_parser.parse_many([q.text for q in queries])
+    if isinstance(models.query.query_parser, VLMQueryParser):
+        models.query.query_parser.parse_many([q.text for q in queries])
     parse_seconds = time.monotonic() - tick
     to_truth = scene_to_truth(reconstruction.cameras, cameras["cam_to_world"])
     recording = Recording()
-    text_encoder, caption_encoder, parser, matcher = recording.recorders(
-        models.text_encoder, models.caption_encoder, models.query_parser, models.label_matcher
-    )
+    recorded = recording.recorded(models.query)
+    if args.no_rerank:
+        recorded = dataclasses.replace(recorded, reranker=None)
+    system = QueryAnswerer(recorded)
+    no_parser = QueryAnswerer(dataclasses.replace(recorded, query_parser=NoParser()))
     instances = reconstruction.instances
     viewers = [camera_viewer(c.cam_to_world) for c in reconstruction.cameras]
-    reranker = None if args.no_rerank else models.reranker
+    searched = SearchableScene(instances, viewers, reconstruction.crops.get)
+    plain_scene = SearchableScene(instances)
     reranked_count = 0
     answers = []
     replayed = []
@@ -243,26 +247,15 @@ def run_scene(scene: str, run: str, args: argparse.Namespace, models: Models) ->
             {"query_id": query.query_id, "text": text, "viewer": viewer_to_json(viewer)}
         )
         tick = time.monotonic()
-        full = answer_query(
-            text,
-            instances,
-            text_encoder,
-            caption_encoder,
-            parser,
-            matcher,
-            viewer,
-            viewers,
-            reranker,
-            reconstruction.crops.get,
-        )
+        full = system.answer(text, searched, viewer)
         full_seconds = time.monotonic() - tick
         query_seconds.append(full_seconds)
         reranked_count += full.reranked
         tick = time.monotonic()
-        plain = answer_query(text, instances, text_encoder, caption_encoder, NoParser(), matcher)
+        plain = no_parser.answer(text, plain_scene)
         plain_seconds = time.monotonic() - tick
-        image_vectors.append(models.text_encoder.encode(text))
-        caption_vectors.append(models.caption_encoder.encode_query(text))
+        image_vectors.append(models.query.text_encoder.encode(text))
+        caption_vectors.append(models.query.caption_encoder.encode_query(text))
         answers.append(
             {
                 "query_id": query.query_id,
@@ -308,9 +301,10 @@ def main() -> None:
     manifest = json.loads((args.bundle / "manifest.json").read_text())
     scenes = args.scenes or manifest["scenes"]
     models = build_models()
-    if isinstance(models.query_parser, VLMQueryParser):
-        parser = VLMQueryParser(models.query_parser.model, cache_size=PARSE_CACHE_SIZE)
-        models = models._replace(query_parser=parser)
+    parser = models.query.query_parser
+    if isinstance(parser, VLMQueryParser):
+        parser = VLMQueryParser(parser.model, cache_size=PARSE_CACHE_SIZE)
+        models = models._replace(query=dataclasses.replace(models.query, query_parser=parser))
     for scene in scenes:
         for run in args.runs:
             target = args.out / run / scene

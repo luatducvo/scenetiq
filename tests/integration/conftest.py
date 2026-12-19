@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from scenetiq.api.dependencies import Models
+from scenetiq.application.grounding.query.query_answerer import QueryModels
 from scenetiq.config import Settings
 from scenetiq.domain.query import ParsedQuery, QueryObject
 from scenetiq.main import create_app
@@ -75,11 +76,13 @@ def open_backend(root: Path, **overrides: Any) -> tuple[TestClient, FakePipeline
     vectors = {"chair": vector(1.0, 0.0)}
     models = Models(
         pipeline,
-        FakeTextEncoder(vectors),
-        FakeQueryEncoder(vectors),
-        FakeQueryParser(ParsedQuery((QueryObject("a", "chair", categories=("chair",)),), "a")),
-        FakeLabelMatcher({}),
-        reranker,
+        QueryModels(
+            FakeTextEncoder(vectors),
+            FakeQueryEncoder(vectors),
+            FakeQueryParser(ParsedQuery((QueryObject("a", "chair", categories=("chair",)),), "a")),
+            FakeLabelMatcher({}),
+            reranker,
+        ),
     )
     settings = Settings.from_overrides(TOKEN, {"storage_root": str(root), **overrides})
     client = TestClient(create_app(settings, models), headers={"Authorization": f"Bearer {TOKEN}"})

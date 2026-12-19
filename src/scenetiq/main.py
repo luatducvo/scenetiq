@@ -7,18 +7,22 @@ from loguru import logger
 
 from scenetiq.api.dependencies import Models, require_token
 from scenetiq.api.routes import captures, jobs, queries, scenes, system
+from scenetiq.application.jobs.job_runner import JobRunner
 from scenetiq.config import Settings
-from scenetiq.jobs import JobRunner
-from scenetiq.log import configure_logging
+from scenetiq.infrastructure.logging_setup import configure_logging
 from scenetiq.storage.scene_store import SceneStore
 
 
 def build_models() -> Models:
-    from scenetiq.grounding.captioning import VLMCaptioner
-    from scenetiq.grounding.layer import GroundingLayer
-    from scenetiq.grounding.query.labels import VLMLabelMatcher
-    from scenetiq.grounding.query.parser import VLMQueryParser
-    from scenetiq.grounding.query.rerank import VLMReranker
+    from scenetiq.application.grounding.captioning import VLMCaptioner
+    from scenetiq.application.grounding.grounding_layer import GroundingLayer
+    from scenetiq.application.grounding.query.label_gate import VLMLabelMatcher
+    from scenetiq.application.grounding.query.query_answerer import QueryModels
+    from scenetiq.application.grounding.query.query_parser import VLMQueryParser
+    from scenetiq.application.grounding.query.reranker import VLMReranker
+    from scenetiq.application.jobs.model_pipeline import ModelPipeline
+    from scenetiq.application.perception.perception_layer import PerceptionLayer
+    from scenetiq.application.reconstruction.reconstruction_layer import ReconstructionLayer
     from scenetiq.infrastructure.models.da3_reconstructor import DA3Reconstructor
     from scenetiq.infrastructure.models.geocalib_up_estimator import GeoCalibUpEstimator
     from scenetiq.infrastructure.models.open3d_plane_finder import Open3DPlaneFinder
@@ -27,9 +31,6 @@ def build_models() -> Models:
     from scenetiq.infrastructure.models.resident_model import ResidentModelPool
     from scenetiq.infrastructure.models.sam2_masker import SAM2Masker
     from scenetiq.infrastructure.models.siglip2 import SigLIP2
-    from scenetiq.perception.layer import PerceptionLayer
-    from scenetiq.pipeline import ModelPipeline
-    from scenetiq.reconstruction.layer import ReconstructionLayer
 
     siglip = SigLIP2()
     embedder = Qwen3Embedder()
@@ -42,11 +43,13 @@ def build_models() -> Models:
     )
     return Models(
         pipeline,
-        siglip,
-        embedder,
-        VLMQueryParser(qwen_vl),
-        VLMLabelMatcher(qwen_vl),
-        VLMReranker(qwen_vl),
+        QueryModels(
+            siglip,
+            embedder,
+            VLMQueryParser(qwen_vl),
+            VLMLabelMatcher(qwen_vl),
+            VLMReranker(qwen_vl),
+        ),
     )
 
 

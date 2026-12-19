@@ -1,9 +1,13 @@
 import numpy as np
 import numpy.typing as npt
 
+from scenetiq.application.reconstruction.gravity_alignment import (
+    CONVENTIONAL_UP,
+    apply_rotation,
+    rotation_between,
+)
 from scenetiq.domain.instance_map import InstanceMap
 from scenetiq.domain.scene_geometry import FusedGeometry, SceneGeometry, ViewData
-from scenetiq.reconstruction.alignment import CONVENTIONAL_UP, apply_rotation, rotation_between
 
 TRUTH_UP = (0.0, 0.0, 1.0)
 

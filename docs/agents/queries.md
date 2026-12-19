@@ -1,6 +1,6 @@
 # Queries
 
-`answer_query` (`grounding/query/answer.py`) parses the Query, gates and ranks each object, solves the Relations, then reranks. Route on the parsed Query, never on keywords.
+`QueryAnswerer.answer` (`application/grounding/query/query_answerer.py`) parses the Query, gates and ranks each object, solves the Relations, then reranks. Route on the parsed Query, never on keywords.
 
 ## Parser
 
@@ -19,19 +19,19 @@
 
 ## Attributes
 
-- Colour and measure words in a parsed object's English phrase (`attributes.phrase_attributes`; a word that is one of its categories is not read) multiply the gated Instances' factors by `0.5 + 0.5 × score` (`ATTRIBUTE_WEIGHT`). Colour is the palette likelihood of the Instance's median point colour in Lab (`Instance.color`, computed from `points.ply` for Scenes stored without it); measures rank box volume, height, width, footprint aspect or flatness among the gated Instances. A failed parse reads no attributes. On the 588 ScanNet++ `gt-instances` Queries they lift the attribute group from 27.7 to 50.5 Acc@0.25.
+- Colour and measure words in a parsed object's English phrase (`attribute_scoring.phrase_attributes`; a word that is one of its categories is not read) multiply the gated Instances' factors by `0.5 + 0.5 × score` (`ATTRIBUTE_WEIGHT`). Colour is the palette likelihood of the Instance's median point colour in Lab (`Instance.color`, computed from `points.ply` for Scenes stored without it); measures rank box volume, height, width, footprint aspect or flatness among the gated Instances. A failed parse reads no attributes. On the 588 ScanNet++ `gt-instances` Queries they lift the attribute group from 27.7 to 50.5 Acc@0.25.
 
 ## Relations
 
 - A spatial Query scores `Relation × phrase(target)^α × Π phrase(Anchor)^β` (`TARGET_PHRASE_EXPONENT`, `ANCHOR_PHRASE_EXPONENT`), so Anchors are chosen by both. Relation scores stay in [0, 1] and relative to the Scene extent. Targets without a kind are cut by phrase score first; Anchors keep the per-object cap and candidate margins.
 - A target with no candidate empties the answer. An Anchor with no candidate drops the Relations (`run_spatial_query` returns None) and the target is answered as a plain Query, as is a best score of 0. This fallback is worth 7.4 points of ScanRefer top-1 and leaves absent-object rejection at 78%.
-- left/right/in front of/behind and leftmost/rightmost/middle use `QueryIn.viewer` (the viewer camera's position and forward, in Reconstruction coordinates, up is −y). Without one, `answer_query` takes the capture cameras (`load_viewers` reads `cameras.npz`) and `spatial.default_viewer` picks, per Anchor, the camera whose optical axis points most directly at it (the centre of the subject's candidates for Relations without Anchors), the same rule `prepare.py` uses for its Queries; only a Scene without cameras drops them into `unsupported`.
+- left/right/in front of/behind and leftmost/rightmost/middle use `QueryIn.viewer` (the viewer camera's position and forward, in Reconstruction coordinates, up is −y). Without one, `QueryAnswerer` takes the capture cameras (`SearchableScene.capture_viewers`, which `load_viewers` reads from `cameras.npz`) and `relation_solver.default_viewer` picks, per Anchor, the camera whose optical axis points most directly at it (the centre of the subject's candidates for Relations without Anchors), the same rule `prepare.py` uses for its Queries; only a Scene without cameras drops them into `unsupported`.
 - `inside` is the share of the subject's box inside the Anchor's box. Size orderings use box volume, then point count; nearest/farthest break box-gap ties by centre distance.
 - `Constraint.ordinal` (1 to `MAX_ORDINAL`) picks the nth of an ordering (`Relation.takes_ordinal`); `ordering_score` gives 1 at that position and falls off linearly.
 
 ## Reranking
 
-- `rerank.VLMReranker` (`Models.reranker`) runs when `wants_rerank` (a failed parse, several objects, a Relation, `unsupported` parts or attribute words): up to `RERANK_COUNT` top matches with a stored crop (`crops/<id>.jpg`, `grounding.crops.marked_crops`) go to Qwen3-VL with the Query; an enum reply moves its pick first, "none" or a bad reply keeps the order. `replay.py` cannot rerank, so only a GPU run measures it.
+- `reranker.VLMReranker` (`QueryModels.reranker`) runs when `wants_rerank` (a failed parse, several objects, a Relation, `unsupported` parts or attribute words): up to `RERANK_COUNT` top matches with a stored crop (`crops/<id>.jpg`, `instance_crops.marked_crops`) go to Qwen3-VL with the Query; an enum reply moves its pick first, "none" or a bad reply keeps the order. `replay.py` cannot rerank, so only a GPU run measures it.
 
 ## Tuning
 

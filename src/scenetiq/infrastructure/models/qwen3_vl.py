@@ -7,7 +7,7 @@ from typing import Any
 
 from loguru import logger
 
-from scenetiq.grounding.ports import GenerationResult, GenerationStats
+from scenetiq.application.grounding.ports import GenerationResult, GenerationStats
 from scenetiq.infrastructure.models.gpu_memory import free_gpu_memory
 from scenetiq.infrastructure.models.resident_model import ResidentModel
 

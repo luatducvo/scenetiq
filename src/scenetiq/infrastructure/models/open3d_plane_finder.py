@@ -2,8 +2,8 @@ import math
 
 import numpy as np
 
+from scenetiq.application.reconstruction.ports import PlaneCandidate
 from scenetiq.domain.arrays import FloatArray
-from scenetiq.reconstruction.ports import PlaneCandidate
 
 _PLANE_DISTANCE = 0.03
 _MAX_PLANES = 5

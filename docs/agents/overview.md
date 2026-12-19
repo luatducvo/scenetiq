@@ -5,19 +5,19 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 ## Request flow
 
 1. The viewer (`frontend/`) shrinks each photo in the browser (`photos.ts`) and uploads a Capture one View per request (`api/routes/captures.py`).
-2. `POST /scenes` hands the Capture to `jobs.JobRunner`: one job at a time, on a background thread, reporting Stages and notes to SQLite through `_JobReporter`; the viewer polls `/jobs/{id}`.
-3. The job runs `pipeline.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `storage.artifacts.save_reconstruction` writes to the Scene directory.
-4. `POST /scenes/{id}/query` loads the stored Instances and calls `grounding.query.answer.answer_query` with the resident models; the viewer colours the matches.
+2. `POST /scenes` hands the Capture to `application.jobs.JobRunner`: one job at a time, on a background thread, reporting Stages and notes to SQLite through `StoreJobReporter`; the viewer polls `/jobs/{id}`.
+3. The job runs `application.jobs.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `storage.artifacts.save_reconstruction` writes to the Scene directory.
+4. `POST /scenes/{id}/query` loads the stored Instances and calls `QueryAnswerer.answer` (`application.grounding.query`) with the resident models; the viewer colours the matches.
 
 ## Packages
 
 | Path | Role |
 |---|---|
 | `domain/` | Plain types and the rules on them, one module per concept, also the types passed between layers (`SceneGeometry`, `ViewData`, `InstanceMap`, `ViewMasks`, `Match`, `Answer`); no framework imports |
-| `reconstruction/`, `perception/`, `grounding/` | The three layers, each with a `layer.py` |
-| `grounding/query/` | Query answering: parser, label gate, ranking, attributes, spatial solver, reranker |
+| `application/reconstruction/`, `application/perception/`, `application/grounding/` | The three layers, each with its `<layer>_layer.py` and the Protocols it needs in `ports.py` |
+| `application/grounding/query/` | Query answering: `QueryAnswerer`, parser, label gate, ranking, attributes, Relation solver, reranker |
 | `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
-| `pipeline.py`, `jobs.py` | Chain the layers; run them as a job |
+| `application/jobs/` | `ModelPipeline` chains the layers, `JobRunner` runs it as a job |
 | `storage/` | `SceneStore` (SQLite: scenes and job events; uploaded Captures as files) and the Scene directory format |
 | `api/` | FastAPI routes and Pydantic schemas |
 | `main.py`, `config.py`, `log.py` | App factory and model wiring, owner settings, logging |

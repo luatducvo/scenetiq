@@ -7,6 +7,13 @@ from typing import Any
 
 import numpy as np
 
+from scenetiq.application.grounding.query.ports import (
+    LabelMatcher,
+    QueryEncoder,
+    QueryParser,
+    TextEncoder,
+)
+from scenetiq.application.grounding.query.query_answerer import QueryModels
 from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.camera import Viewer
 from scenetiq.domain.instance import Aspect
@@ -20,8 +27,6 @@ from scenetiq.domain.query import (
 )
 from scenetiq.evaluation.alignment import Similarity
 from scenetiq.evaluation.query_set import ViewerPose
-from scenetiq.grounding.query.answer import QueryEncoder, QueryParser, TextEncoder
-from scenetiq.grounding.query.labels import LabelMatcher
 
 
 class ReplayMissError(LookupError): ...
@@ -137,22 +142,19 @@ class Recording:
         }
         return cls(stores["image"], stores["caption"], dict(raw["parses"]), dict(raw["labels"]))
 
-    def recorders(
-        self,
-        text_encoder: TextEncoder,
-        caption_encoder: QueryEncoder,
-        parser: QueryParser,
-        matcher: LabelMatcher,
-    ) -> tuple[TextEncoder, QueryEncoder, QueryParser, LabelMatcher]:
-        return (
-            _RecordingTextEncoder(self, text_encoder),
-            _RecordingQueryEncoder(self, caption_encoder),
-            _RecordingParser(self, parser),
-            _RecordingMatcher(self, matcher),
+    def recorded(self, models: QueryModels) -> QueryModels:
+        if models.label_matcher is None:
+            raise ValueError("recording needs a label matcher")
+        return QueryModels(
+            _RecordingTextEncoder(self, models.text_encoder),
+            _RecordingQueryEncoder(self, models.caption_encoder),
+            _RecordingParser(self, models.query_parser),
+            _RecordingMatcher(self, models.label_matcher),
+            models.reranker,
         )
 
-    def players(self) -> tuple[TextEncoder, QueryEncoder, QueryParser, LabelMatcher]:
-        return (
+    def played(self) -> QueryModels:
+        return QueryModels(
             _PlayedTextEncoder(self),
             _PlayedQueryEncoder(self),
             _PlayedParser(self),

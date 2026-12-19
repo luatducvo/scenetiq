@@ -5,22 +5,17 @@ from typing import Annotated, NamedTuple
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from scenetiq.application.grounding.query.query_answerer import QueryModels
+from scenetiq.application.jobs.job_runner import JobRunner
+from scenetiq.application.jobs.ports import Pipeline
 from scenetiq.config import Settings
 from scenetiq.domain.job import JobStatus
-from scenetiq.grounding.query.answer import QueryEncoder, QueryParser, TextEncoder
-from scenetiq.grounding.query.labels import LabelMatcher
-from scenetiq.grounding.query.rerank import Reranker
-from scenetiq.jobs import JobRunner, Pipeline
 from scenetiq.storage.scene_store import SceneStore
 
 
 class Models(NamedTuple):
     pipeline: Pipeline
-    text_encoder: TextEncoder
-    caption_encoder: QueryEncoder
-    query_parser: QueryParser
-    label_matcher: LabelMatcher
-    reranker: Reranker | None = None
+    query: QueryModels
 
 
 def get_settings(request: Request) -> Settings:

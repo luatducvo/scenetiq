@@ -19,6 +19,7 @@ from common import (
     write_report,
 )
 
+from scenetiq.application.grounding.query.instance_ranking import best_description, standardize
 from scenetiq.domain.instance import Instance
 from scenetiq.evaluation.average_precision import ApSummary, Detection, summarize
 from scenetiq.evaluation.open_ended import (
@@ -36,7 +37,6 @@ from scenetiq.evaluation.query_set import (
     QueryGroup,
     frequency_band,
 )
-from scenetiq.grounding.query.ranking import best_description, standardize
 
 IOUS = (0.25, 0.5)
 RANKINGS = ("system", "hybrid", "image", "caption")
