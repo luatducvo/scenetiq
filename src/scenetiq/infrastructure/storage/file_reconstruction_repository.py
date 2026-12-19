@@ -14,7 +14,7 @@ from scenetiq.infrastructure.storage.scene_directory import (
 )
 
 
-class SceneFiles:
+class FileReconstructionRepository:
     def __init__(self, root: Path) -> None:
         self._root = root / "scenes"
 

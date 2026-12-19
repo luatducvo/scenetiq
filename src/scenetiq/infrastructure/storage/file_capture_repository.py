@@ -7,7 +7,7 @@ from scenetiq.application.errors import UnknownCaptureError
 _TEMP_SUFFIX = ".tmp"
 
 
-class CaptureFiles:
+class FileCaptureRepository:
     def __init__(self, root: Path) -> None:
         self._root = root / "captures"
 

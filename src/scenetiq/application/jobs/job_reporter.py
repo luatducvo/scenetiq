@@ -7,13 +7,13 @@ from collections.abc import Callable
 
 from loguru import logger
 
-from scenetiq.application.jobs.ports import JobStore
+from scenetiq.application.repositories import JobRepository
 from scenetiq.domain.job import JobCancelledError, Stage
 
 
 class StoreJobReporter:
-    def __init__(self, store: JobStore, job_id: str, cancel: threading.Event) -> None:
-        self._store = store
+    def __init__(self, jobs: JobRepository, job_id: str, cancel: threading.Event) -> None:
+        self._jobs = jobs
         self._job_id = job_id
         self._cancel = cancel
         self._stage: Stage | None = None
@@ -26,7 +26,7 @@ class StoreJobReporter:
     def stage(self, stage: Stage) -> None:
         self.checkpoint()
         self.close_stage()
-        self._store.start_stage(self._job_id, stage.value)
+        self._jobs.start_stage(self._job_id, stage.value)
         self._stage, self._stage_started = stage, time.monotonic()
         logger.info("Stage {} started", stage.value)
 
@@ -60,5 +60,5 @@ class StoreJobReporter:
         return tick
 
     def note(self, message: str) -> None:
-        self._store.add_note(self._job_id, message)
+        self._jobs.add_note(self._job_id, message)
         logger.info("Note: {}", message)

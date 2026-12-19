@@ -25,9 +25,11 @@ from scenetiq.infrastructure.models.qwen3_vl import Qwen3VL
 from scenetiq.infrastructure.models.resident_model import ResidentModelPool
 from scenetiq.infrastructure.models.sam2_masker import SAM2Masker
 from scenetiq.infrastructure.models.siglip2 import SigLIP2
-from scenetiq.infrastructure.storage.capture_files import CaptureFiles
-from scenetiq.infrastructure.storage.scene_files import SceneFiles
-from scenetiq.infrastructure.storage.sqlite_scene_store import SqliteSceneStore
+from scenetiq.infrastructure.storage.file_capture_repository import FileCaptureRepository
+from scenetiq.infrastructure.storage.file_reconstruction_repository import (
+    FileReconstructionRepository,
+)
+from scenetiq.infrastructure.storage.sqlite_scene_repository import SqliteSceneRepository
 from scenetiq.presentation.api.dependencies import Backend
 
 
@@ -58,18 +60,18 @@ def build_models() -> Models:
     )
 
 
-def build_backend(settings: Settings, models: Models, store: SqliteSceneStore) -> Backend:
-    captures = CaptureFiles(settings.storage_root)
-    files = SceneFiles(settings.storage_root)
-    runner = JobRunner(store, files, models.pipeline)
+def build_backend(settings: Settings, models: Models, scenes: SqliteSceneRepository) -> Backend:
+    captures = FileCaptureRepository(settings.storage_root)
+    reconstructions = FileReconstructionRepository(settings.storage_root)
+    runner = JobRunner(scenes, reconstructions, models.pipeline)
     return Backend(
-        store=store,
-        scenes=files,
+        scenes=scenes,
+        reconstructions=reconstructions,
         runner=runner,
         start_capture=StartCapture(captures, runner, settings.min_views, settings.max_views),
         add_view=AddView(captures),
-        create_scene=CreateScene(store, captures, files, runner, settings.view_stride),
-        delete_scene=DeleteScene(store, files),
-        cancel_job=CancelJob(store, runner),
-        query_scene=QueryScene(store, files, QueryAnswerer(models.query)),
+        create_scene=CreateScene(scenes, captures, reconstructions, runner, settings.view_stride),
+        delete_scene=DeleteScene(scenes, reconstructions),
+        cancel_job=CancelJob(scenes, runner),
+        query_scene=QueryScene(scenes, reconstructions, QueryAnswerer(models.query)),
     )

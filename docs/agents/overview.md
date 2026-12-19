@@ -6,7 +6,7 @@ Read this first: it maps the whole codebase, then gives the rules every layer sh
 
 1. The viewer (`frontend/`) shrinks each photo in the browser (`features/upload/photos.ts`) and uploads a Capture one View per request (`presentation/api/routes/captures.py`).
 2. `POST /scenes` runs the `CreateScene` use case, which hands the Capture to `application.jobs.JobRunner`: one job at a time, on a background thread, reporting Stages and notes to SQLite through `StoreJobReporter`; the viewer polls `/jobs/{id}`.
-3. The job runs `application.jobs.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `JobRunner` writes to the Scene directory through its `JobOutput` port.
+3. The job runs `application.jobs.ModelPipeline`: the three layers below, then builds the `Reconstruction` that `JobRunner` writes to the Scene directory through the `ReconstructionRepository`.
 4. `POST /scenes/{id}/query` runs the `QueryScene` use case, which loads the stored Instances and calls `QueryAnswerer.answer` (`application.grounding.query`) with the resident models; the viewer colours the matches.
 
 ## Packages
@@ -20,9 +20,10 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 | `application/grounding/query/` | Query answering: `QueryAnswerer`, parser, label gate, ranking, attributes, Relation solver, reranker |
 | `infrastructure/models/` | Every wrapper of a GPU model or of Open3D (DA3, GeoCalib, plane finding, SAM2, SigLIP2, Qwen3-VL, Qwen3-Embedding), `ResidentModel`, GPU memory release |
 | `application/jobs/` | `ModelPipeline` chains the layers, `JobRunner` runs it as a job |
-| `application/use_cases/` | One class per action of the API that changes or combines state (`StartCapture`, `AddView`, `CreateScene`, `DeleteScene`, `CancelJob`, `QueryScene`), and the storage ports they need |
+| `application/use_cases/` | One class per action of the API that changes or combines state (`StartCapture`, `AddView`, `CreateScene`, `DeleteScene`, `CancelJob`, `QueryScene`) |
+| `application/repositories.py` | The Protocols the use cases and the job store and load through: `SceneRepository` and `JobRepository` (both `SqliteSceneRepository`, since a job is a row of its Scene), `CaptureRepository`, `ReconstructionRepository` |
 | `application/errors.py` | Errors the API turns into a status code (`presentation/api/error_handlers.py`) |
-| `infrastructure/storage/` | `SqliteSceneStore` (scenes and job events), `CaptureFiles` (uploaded Captures), `SceneFiles` over the Scene directory format (`scene_directory.py`, `ply_codec.py`) |
+| `infrastructure/storage/` | `SqliteSceneRepository` (scenes and job events), `FileCaptureRepository` (uploaded Captures), `FileReconstructionRepository` over the Scene directory format (`scene_directory.py`, `ply_codec.py`) |
 | `infrastructure/logging_setup.py` | Logging |
 | `presentation/api/` | FastAPI routes and Pydantic schemas; no rule of its own |
 | `bootstrap.py` | The only place that builds the real models and stores and gives them to the code that uses them |

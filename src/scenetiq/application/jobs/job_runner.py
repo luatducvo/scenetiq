@@ -7,16 +7,19 @@ from loguru import logger
 
 from scenetiq.application.errors import JobBusyError
 from scenetiq.application.jobs.job_reporter import StoreJobReporter
-from scenetiq.application.jobs.ports import JobOutput, JobStore, Pipeline
+from scenetiq.application.jobs.ports import Pipeline
+from scenetiq.application.repositories import JobRepository, ReconstructionRepository
 from scenetiq.domain.capture import Capture
 from scenetiq.domain.job import JobCancelledError, JobStatus
 from scenetiq.domain.scene_record import SceneRecord
 
 
 class JobRunner:
-    def __init__(self, store: JobStore, output: JobOutput, pipeline: Pipeline) -> None:
-        self._store = store
-        self._output = output
+    def __init__(
+        self, jobs: JobRepository, reconstructions: ReconstructionRepository, pipeline: Pipeline
+    ) -> None:
+        self._jobs = jobs
+        self._reconstructions = reconstructions
         self._pipeline = pipeline
         self._lock = threading.Lock()
         self._active = False
@@ -75,24 +78,24 @@ class JobRunner:
             self._run_job(record, capture)
 
     def _run_job(self, record: SceneRecord, capture: Capture) -> None:
-        store = self._store
+        jobs = self._jobs
         with self._lock:
             cancel = self._cancel
-        reporter = StoreJobReporter(store, record.job_id, cancel)
+        reporter = StoreJobReporter(jobs, record.job_id, cancel)
         outcome, error = JobStatus.FAILED, "job ended unexpectedly"
         started = time.monotonic()
         logger.info("Job started: {} Views", len(capture.views))
         try:
-            store.start_job(record.job_id)
+            jobs.start_job(record.job_id)
             reconstruction = self._pipeline.run(capture, reporter)
             reporter.checkpoint()
             reporter.close_stage()
-            self._output.save_reconstruction(record.scene_id, reconstruction)
-            store.set_instance_count(record.scene_id, len(reconstruction.instances))
+            self._reconstructions.save_reconstruction(record.scene_id, reconstruction)
+            jobs.set_instance_count(record.scene_id, len(reconstruction.instances))
             outcome, error = JobStatus.SUCCEEDED, None
             logger.success("Job succeeded in {:.1f}s", time.monotonic() - started)
         except JobCancelledError:
-            self._output.delete_scene(record.scene_id)
+            self._reconstructions.delete_scene(record.scene_id)
             outcome, error = JobStatus.CANCELLED, None
             logger.info("Job cancelled at Stage {}", reporter.current_stage)
         except Exception as exc:
@@ -100,4 +103,4 @@ class JobRunner:
             logger.exception("Job failed at Stage {}: {}", reporter.current_stage, error)
         finally:
             self.release()
-            store.finish_job(record.job_id, outcome, error=error)
+            jobs.finish_job(record.job_id, outcome, error=error)

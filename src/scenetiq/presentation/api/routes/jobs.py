@@ -10,10 +10,10 @@ router = APIRouter()
 
 @router.get("/jobs/{job_id}")
 def get_job(backend: BackendDep, job_id: str) -> JobOut:
-    record = backend.store.get_job(job_id)
+    record = backend.scenes.get_job(job_id)
     if record is None:
         raise UnknownJobError
-    events = backend.store.job_events(job_id)
+    events = backend.scenes.job_events(job_id)
     return JobOut(
         job_id=record.job_id,
         scene_id=record.scene_id,

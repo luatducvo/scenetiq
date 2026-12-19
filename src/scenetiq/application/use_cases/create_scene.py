@@ -4,7 +4,11 @@ from pathlib import Path
 
 from scenetiq.application.errors import InvalidRequestError
 from scenetiq.application.jobs.job_runner import JobRunner
-from scenetiq.application.use_cases.ports import CaptureStore, SceneFolders, SceneStore
+from scenetiq.application.repositories import (
+    CaptureRepository,
+    ReconstructionRepository,
+    SceneRepository,
+)
 from scenetiq.domain.capture import Capture, View
 from scenetiq.domain.job import JobStatus
 from scenetiq.domain.scene_record import SceneRecord
@@ -13,15 +17,15 @@ from scenetiq.domain.scene_record import SceneRecord
 class CreateScene:
     def __init__(
         self,
-        store: SceneStore,
-        captures: CaptureStore,
-        folders: SceneFolders,
+        scenes: SceneRepository,
+        captures: CaptureRepository,
+        reconstructions: ReconstructionRepository,
         runner: JobRunner,
         view_stride: int,
     ) -> None:
-        self._store = store
+        self._scenes = scenes
         self._captures = captures
-        self._folders = folders
+        self._reconstructions = reconstructions
         self._runner = runner
         self._view_stride = view_stride
 
@@ -52,11 +56,13 @@ class CreateScene:
             stage=None,
             error=None,
         )
-        self._store.add_scene(record)
+        self._scenes.add_scene(record)
         try:
-            paths = self._captures.move_views(capture_id, self._folders.views_dir(record.scene_id))
+            paths = self._captures.move_views(
+                capture_id, self._reconstructions.views_dir(record.scene_id)
+            )
         except BaseException:
-            self._store.delete_scene(record.scene_id)
-            self._folders.delete_scene(record.scene_id)
+            self._scenes.delete_scene(record.scene_id)
+            self._reconstructions.delete_scene(record.scene_id)
             raise
         return record, paths

@@ -45,7 +45,7 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-class SqliteSceneStore:
+class SqliteSceneRepository:
     def __init__(self, root: Path) -> None:
         root.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()

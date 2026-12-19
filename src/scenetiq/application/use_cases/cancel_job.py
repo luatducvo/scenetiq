@@ -1,15 +1,15 @@
 from scenetiq.application.errors import ConflictError, UnknownJobError
 from scenetiq.application.jobs.job_runner import JobRunner
-from scenetiq.application.use_cases.ports import SceneStore
+from scenetiq.application.repositories import SceneRepository
 
 
 class CancelJob:
-    def __init__(self, store: SceneStore, runner: JobRunner) -> None:
-        self._store = store
+    def __init__(self, scenes: SceneRepository, runner: JobRunner) -> None:
+        self._scenes = scenes
         self._runner = runner
 
     def run(self, job_id: str) -> None:
-        record = self._store.get_job(job_id)
+        record = self._scenes.get_job(job_id)
         if record is None:
             raise UnknownJobError
         if not record.unfinished:

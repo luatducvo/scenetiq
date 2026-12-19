@@ -10,14 +10,14 @@ from scenetiq.application.errors import (
     UnsupportedPhotoError,
 )
 from scenetiq.application.jobs.job_runner import JobRunner
-from scenetiq.application.use_cases.ports import CaptureStore
+from scenetiq.application.repositories import CaptureRepository
 
 _ALLOWED_FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}
 
 
 class StartCapture:
     def __init__(
-        self, captures: CaptureStore, runner: JobRunner, min_views: int, max_views: int
+        self, captures: CaptureRepository, runner: JobRunner, min_views: int, max_views: int
     ) -> None:
         self._captures = captures
         self._runner = runner
@@ -35,7 +35,7 @@ class StartCapture:
 
 
 class AddView:
-    def __init__(self, captures: CaptureStore) -> None:
+    def __init__(self, captures: CaptureRepository) -> None:
         self._captures = captures
 
     def run(self, capture_id: str, index: int, filename: str, photo: BinaryIO) -> None:

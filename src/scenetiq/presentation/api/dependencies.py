@@ -6,10 +6,10 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from scenetiq.application.jobs.job_runner import JobRunner
+from scenetiq.application.repositories import ReconstructionRepository, SceneRepository
 from scenetiq.application.use_cases.cancel_job import CancelJob
 from scenetiq.application.use_cases.create_scene import CreateScene
 from scenetiq.application.use_cases.delete_scene import DeleteScene
-from scenetiq.application.use_cases.ports import SceneReader, SceneStore
 from scenetiq.application.use_cases.query_scene import QueryScene
 from scenetiq.application.use_cases.ready_scene import require_ready_scene
 from scenetiq.application.use_cases.upload_capture import AddView, StartCapture
@@ -18,8 +18,8 @@ from scenetiq.config import Settings
 
 @dataclass(frozen=True)
 class Backend:
-    store: SceneStore
-    scenes: SceneReader
+    scenes: SceneRepository
+    reconstructions: ReconstructionRepository
     runner: JobRunner
     start_capture: StartCapture
     add_view: AddView
@@ -51,6 +51,6 @@ def require_token(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing or invalid token")
 
 
-def ready_scenes(backend: Backend, scene_id: str) -> SceneReader:
-    require_ready_scene(backend.store, scene_id)
-    return backend.scenes
+def ready_reconstructions(backend: Backend, scene_id: str) -> ReconstructionRepository:
+    require_ready_scene(backend.scenes, scene_id)
+    return backend.reconstructions
