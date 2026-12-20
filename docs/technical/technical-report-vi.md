@@ -973,7 +973,7 @@ Một Scene đã lưu giữ embedding của các model đã dựng nó; Query tr
 ### 7.5 Viewer 3D (Three.js)
 
 - Tải `viewer_cloud.bin.gz`, render bằng `THREE.Points`; kích thước điểm là $\max(r/400,\ 0{,}004)$ nhân hệ số người dùng chọn, với $r$ là bán kính bounding sphere; camera đặt hướng `up = (0, −1, 0)` khớp với Stage Aligning.
-- **Chế độ tô theo Instance** (`highlight.ts`): Instance thứ $i$ có hue $(i \cdot 0{,}618034) \bmod 1$ (bước tỉ lệ vàng, để các id liền nhau có màu khác hẳn nhau), độ bão hoà 0,85, luân phiên 3 mức sáng (0,5 / 0,65 / 0,38); điểm không thuộc Instance tô xám. Rê chuột (hoặc chạm trên thiết bị cảm ứng) để xem tên vật (raycast điểm → instance id → tên trong Caption).
+- **Chế độ tô theo Instance** (`highlight.ts`): Instance thứ $i$ có hue $(i \cdot 0{,}618034) \bmod 1$ (bước tỉ lệ vàng, để các id liền nhau có màu khác hẳn nhau), độ bão hoà 0,85, luân phiên 3 mức sáng (0,5 / 0,65 / 0,38); điểm không thuộc Instance tô xám. Rê chuột (hoặc chạm trên thiết bị cảm ứng) để xem tên vật (raycast điểm → instance id → tên trong Caption). Chế độ này dùng được cả khi đang có kết quả Query; kết quả mới sẽ chuyển lại về heatmap. Nút đặt lại xoá Query, tắt chế độ này và đưa camera về vị trí ban đầu.
 - **Heatmap kết quả Query:** mỗi match được tô theo `score` $\in[0,1]$ trên thang HSL từ xanh dương (hue 0,66) đến đỏ (hue 0).
 - Mỗi Query gửi kèm vị trí và hướng của camera đang xem, để trái/phải/trước/sau được hiểu theo góc nhìn của người dùng.
 

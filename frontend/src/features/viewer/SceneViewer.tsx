@@ -12,6 +12,7 @@ import { useSceneQuery } from './useSceneQuery'
 import markSvg from '../../assets/icons/mark.svg'
 import iconArrowLeftSvg from '../../assets/icons/icon-arrow-left.svg'
 import iconSlidersSvg from '../../assets/icons/icon-sliders.svg'
+import iconResetSvg from '../../assets/icons/icon-reset.svg'
 import iconMaximizeSvg from '../../assets/icons/icon-maximize.svg'
 
 interface Props {
@@ -35,10 +36,15 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
   const [pointScale, setPointScale] = usePointScale()
   const [fullscreen, setFullscreen] = useState(false)
   const [showNames, setShowNames] = useState(false)
+  const [resetCount, setResetCount] = useState(0)
   const [showDisplayOptions, setShowDisplayOptions] = useState(false)
   const [hovered, setHovered] = useState<{ hit: PointHit; mode: HoverMode } | null>(null)
 
   useEffect(() => setShowNames(false), [config, sceneId])
+
+  useEffect(() => {
+    if (result) setShowNames(false)
+  }, [result])
 
   useEffect(() => {
     const sync = () => setFullscreen(document.fullscreenElement !== null)
@@ -48,22 +54,28 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
 
   useEffect(() => {
     if (!scene) return
-    const colors =
-      showNames && !result
-        ? namesColors(scene.instanceIds)
-        : highlightColors(scene.baseColors, scene.instanceIds, result?.matches ?? [])
+    const colors = showNames
+      ? namesColors(scene.instanceIds)
+      : highlightColors(scene.baseColors, scene.instanceIds, result?.matches ?? [])
     scene.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   }, [scene, result, showNames])
 
   const hoverable = useMemo<HoverMode | undefined>(() => {
-    if (result) return { shown: new Set(result.matches.map((m) => m.instance_id)) }
-    return showNames ? { shown: null } : undefined
+    if (showNames) return { shown: null }
+    return result ? { shown: new Set(result.matches.map((m) => m.instance_id)) } : undefined
   }, [result, showNames])
 
   const hoverName =
     scene && hovered && hoverable && hovered.mode === hoverable
       ? nameAtPoint(hovered.hit.index, scene.instanceIds, scene.instances, hoverable.shown)
       : null
+
+  function resetScene() {
+    query.clear()
+    setShowNames(false)
+    setHovered(null)
+    setResetCount((count) => count + 1)
+  }
 
   function toggleFullscreen() {
     const change = fullscreen ? document.exitFullscreen() : viewerRef.current?.requestFullscreen()
@@ -78,6 +90,7 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
             geometry={scene.geometry}
             pointScale={pointScale}
             cameraRef={cameraRef}
+            resetCount={resetCount}
             onPointHover={hoverable && ((hit) => setHovered(hit ? { hit, mode: hoverable } : null))}
           />
         </div>
@@ -113,6 +126,16 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
         <div className="viewer-tools">
           <button
             type="button"
+            className="tool-icon-btn"
+            onClick={resetScene}
+            disabled={!scene}
+            title="Reset scene"
+            aria-label="Reset scene"
+          >
+            <img src={iconResetSvg} alt="" width={20} height={20} />
+          </button>
+          <button
+            type="button"
             className={`tool-icon-btn ${showDisplayOptions ? 'tool-btn-active' : ''}`}
             onClick={() => setShowDisplayOptions(!showDisplayOptions)}
             title="Display options"
@@ -136,12 +159,12 @@ export function SceneViewer({ config, sceneId, onBack }: Props) {
             pointScale={pointScale}
             onPointScaleChange={setPointScale}
             showNames={showNames}
-            namesDisabled={!scene || result !== null}
+            namesDisabled={!scene}
             onShowNamesChange={setShowNames}
           />
         )}
 
-        {result && result.matches.length > 0 && (
+        {result && result.matches.length > 0 && !showNames && (
           <div className="heatmap-legend" aria-label="Match colours, best to lower">
             <span className="heatmap-legend-text">Best</span>
             <span className="heatmap-legend-bar" style={{ background: HEATMAP_GRADIENT }} />

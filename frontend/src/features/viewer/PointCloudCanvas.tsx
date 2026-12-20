@@ -14,6 +14,7 @@ interface Props {
   pointScale?: number
   onPointHover?: (hit: PointHit | null) => void
   cameraRef?: MutableRefObject<THREE.Camera | null>
+  resetCount?: number
   children?: ReactNode
 }
 
@@ -38,17 +39,51 @@ function CameraHandle({ handle }: { handle: MutableRefObject<THREE.Camera | null
   return null
 }
 
+interface Controls {
+  target: THREE.Vector3
+  enableDamping: boolean
+  update: () => void
+}
+
+interface HomeViewProps {
+  position: THREE.Vector3
+  target: THREE.Vector3
+  resetCount: number
+}
+
+function HomeView({ position, target, resetCount }: HomeViewProps) {
+  const get = useThree((s) => s.get)
+  useEffect(() => {
+    if (resetCount === 0) return
+    const { camera, controls } = get()
+    if (!controls) return
+    const orbit = controls as unknown as Controls
+    const { enableDamping } = orbit
+    orbit.enableDamping = false
+    orbit.update()
+    camera.position.copy(position)
+    orbit.target.copy(target)
+    orbit.update()
+    orbit.enableDamping = enableDamping
+  }, [get, position, target, resetCount])
+  return null
+}
+
 export function PointCloudCanvas({
   geometry,
   pointScale = 1,
   onPointHover,
   cameraRef,
+  resetCount = 0,
   children,
 }: Props) {
-  const { center, radius } = useMemo(() => {
+  const { center, home, radius } = useMemo(() => {
     geometry.computeBoundingSphere()
     const sphere = geometry.boundingSphere ?? new THREE.Sphere(new THREE.Vector3(), 1)
-    return { center: sphere.center.clone(), radius: Math.max(sphere.radius, 0.1) }
+    const center = sphere.center.clone()
+    const radius = Math.max(sphere.radius, 0.1)
+    const home = new THREE.Vector3(center.x, center.y - radius * 1.6, center.z - radius * 1.2)
+    return { center, home, radius }
   }, [geometry])
 
   const pointSize = Math.max(radius / 400, 0.004) * pointScale
@@ -79,7 +114,7 @@ export function PointCloudCanvas({
   return (
     <Canvas
       camera={{
-        position: [center.x, center.y - radius * 1.6, center.z - radius * 1.2],
+        position: home.toArray(),
         up: [0, -1, 0],
         near: radius / 1000,
         far: radius * 20,
@@ -92,6 +127,7 @@ export function PointCloudCanvas({
       <points geometry={geometry} {...pickHandlers}>
         <pointsMaterial size={pointSize} vertexColors sizeAttenuation />
       </points>
+      <HomeView position={home} target={center} resetCount={resetCount} />
       {children}
       <OrbitControls target={center} makeDefault />
     </Canvas>

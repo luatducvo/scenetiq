@@ -973,7 +973,7 @@ A stored Scene holds the embeddings of the models that built it; a Query on a Sc
 ### 7.5 3D Viewer (Three.js)
 
 - Loads `viewer_cloud.bin.gz` and renders with `THREE.Points`; the point size is $\max(r/400,\ 0.004)$ times a user-chosen factor, where $r$ is the radius of the bounding sphere; the camera is set with `up = (0, −1, 0)` to match the Aligning Stage.
-- **Per-Instance colouring mode** (`highlight.ts`): Instance $i$ has hue $(i \cdot 0.618034) \bmod 1$ (a golden-ratio step, so that consecutive ids get clearly different colours), saturation 0.85, alternating among 3 lightness levels (0.5 / 0.65 / 0.38); points belonging to no Instance are grey. Hovering (or tapping on a touch device) shows the object's name (raycast point → instance id → Caption name).
+- **Per-Instance colouring mode** (`highlight.ts`): Instance $i$ has hue $(i \cdot 0.618034) \bmod 1$ (a golden-ratio step, so that consecutive ids get clearly different colours), saturation 0.85, alternating among 3 lightness levels (0.5 / 0.65 / 0.38); points belonging to no Instance are grey. Hovering (or tapping on a touch device) shows the object's name (raycast point → instance id → Caption name). The mode also works while a Query result is shown; a new result switches back to the heatmap. The reset button clears the Query, turns this mode off and returns the camera to its first position.
 - **Query result heatmap:** each match is coloured by its `score` $\in[0,1]$ on an HSL scale from blue (hue 0.66) to red (hue 0).
 - Each Query is sent with the position and direction of the current viewing camera, so that left/right/front/behind are interpreted from the user's point of view.
 

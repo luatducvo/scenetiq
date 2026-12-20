@@ -37,7 +37,7 @@ export function SearchPanel({ query, ready }: Props) {
           onChange={(e) => setText(e.target.value)}
           disabled={!ready}
         />
-        {text && (
+        {(text || result) && (
           <button type="button" className="search-clear-btn" onClick={clear} title="Clear query">
             <img src={iconXSvg} alt="" width={16} height={16} />
           </button>

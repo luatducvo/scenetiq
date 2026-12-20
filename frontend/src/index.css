@@ -995,6 +995,9 @@ body {
   justify-content: center;
   opacity: 0.6;
 }
+.search-clear-btn img {
+  filter: invert(1);
+}
 .search-clear-btn:hover {
   opacity: 1;
 }
@@ -1095,6 +1098,10 @@ body {
 }
 .tool-icon-btn:hover {
   background-color: var(--bg-subtle);
+}
+.tool-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .tool-btn-active {
   background-color: var(--bg-accent-soft);
