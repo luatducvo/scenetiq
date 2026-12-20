@@ -2,3 +2,4 @@
 bun = "1.5.0"
 mdbook = "latest"
 rust = "latest"
+uv = "0.12.2"
