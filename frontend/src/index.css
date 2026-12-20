@@ -883,12 +883,6 @@ body {
   font-size: 18px;
   color: var(--text-accent);
 }
-.step-preview-note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--text-secondary);
-}
 .step-time {
   flex-shrink: 0;
   min-width: 56px;

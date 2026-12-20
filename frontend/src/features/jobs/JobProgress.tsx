@@ -267,12 +267,6 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
             })}
           </ol>
 
-          {previewsSupported && (
-            <p className="step-preview-note">
-              Hình minh hoạ dùng một căn phòng mẫu, không phải ảnh của bạn.
-            </p>
-          )}
-
           {running && (
             <div className="cloud-note-banner">
               <img src={iconCloudSvg} alt="" width={18} height={18} />
