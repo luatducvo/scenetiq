@@ -45,7 +45,7 @@ def test_a_failed_job_keeps_its_error_and_frees_the_runner(backend: Backend) -> 
     created = backend.create_scene()
     job = backend.finished_job(created["job_id"])
     assert (job["status"], job["error"], job["stage"]) == ("failed", "out of memory", "masking")
-    assert backend.client.get(f"/scenes/{created['scene_id']}/points").status_code == 409
+    assert backend.client.get(f"/scenes/{created['scene_id']}/viewer-cloud").status_code == 409
     assert backend.client.post(f"/jobs/{created['job_id']}/cancel").status_code == 409
     backend.pipeline.error = None
     assert backend.finished_job(backend.create_scene()["job_id"])["status"] == "succeeded"

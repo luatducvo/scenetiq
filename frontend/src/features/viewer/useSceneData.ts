@@ -1,20 +1,15 @@
 import { useEffect, useState } from 'react'
-import * as THREE from 'three'
-import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js'
 import {
-  getInstanceIds,
   getInstances,
-  getPointCloud,
+  getViewerCloud,
   listScenes,
   type BackendConfig,
   type InstanceInfo,
   type SceneSummary,
 } from '../../api/client'
+import { decodeViewerCloud, type ViewerCloud } from './viewerCloud'
 
-interface LoadedScene {
-  geometry: THREE.BufferGeometry
-  baseColors: Float32Array
-  instanceIds: Int32Array
+interface LoadedScene extends ViewerCloud {
   instances: Map<number, InstanceInfo>
 }
 
@@ -33,34 +28,20 @@ export function useSceneData(config: BackendConfig, sceneId: string) {
   }, [config, sceneId])
 
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
+    const { signal } = controller
     setScene(null)
     setError(null)
-    Promise.all([
-      getPointCloud(config, sceneId),
-      getInstanceIds(config, sceneId),
-      getInstances(config, sceneId),
-    ])
-      .then(([ply, instanceIds, instances]) => {
-        if (cancelled) return
-        const geometry = new PLYLoader().parse(ply)
-        const color = geometry.getAttribute('color') as THREE.BufferAttribute | undefined
-        const count = geometry.getAttribute('position').count
-        const baseColors = color
-          ? new Float32Array(color.array as ArrayLike<number>)
-          : new Float32Array(count * 3).fill(0.8)
-        if (!color) geometry.setAttribute('color', new THREE.BufferAttribute(baseColors.slice(), 3))
+    Promise.all([getViewerCloud(config, sceneId, signal), getInstances(config, sceneId, signal)])
+      .then(([cloud, instances]) => {
+        if (signal.aborted) return
         setScene({
-          geometry,
-          baseColors,
-          instanceIds,
+          ...decodeViewerCloud(cloud),
           instances: new Map(instances.map((i) => [i.instance_id, i])),
         })
       })
-      .catch((err) => !cancelled && setError(String(err)))
-    return () => {
-      cancelled = true
-    }
+      .catch((err) => !signal.aborted && setError(String(err)))
+    return () => controller.abort()
   }, [config, sceneId])
 
   useEffect(() => () => scene?.geometry.dispose(), [scene])

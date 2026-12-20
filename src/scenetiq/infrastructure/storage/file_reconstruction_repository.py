@@ -5,8 +5,7 @@ from scenetiq.domain.camera import Viewer
 from scenetiq.domain.instance import Instance
 from scenetiq.domain.reconstruction import Reconstruction
 from scenetiq.infrastructure.storage.scene_directory import (
-    INSTANCE_IDS_FILE,
-    POINTS_FILE,
+    ensure_viewer_cloud,
     load_crop,
     load_instances,
     load_viewers,
@@ -21,11 +20,8 @@ class FileReconstructionRepository:
     def views_dir(self, scene_id: str) -> Path:
         return self._root / scene_id / "views"
 
-    def points_path(self, scene_id: str) -> Path:
-        return self._reconstruction_dir(scene_id) / POINTS_FILE
-
-    def instance_ids_path(self, scene_id: str) -> Path:
-        return self._reconstruction_dir(scene_id) / INSTANCE_IDS_FILE
+    def viewer_cloud_path(self, scene_id: str) -> Path:
+        return ensure_viewer_cloud(self._reconstruction_dir(scene_id))
 
     def save_reconstruction(self, scene_id: str, reconstruction: Reconstruction) -> None:
         save_reconstruction(self._reconstruction_dir(scene_id), reconstruction)

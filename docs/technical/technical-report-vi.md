@@ -119,8 +119,8 @@ flowchart LR
   Q --> API --> QE
   QE --> RM
   MP --> RM
-  ST -- "points.ply, instance_ids.bin, instances" --> V
-  QE -- "matches + score + anchors" --> V
+  ST -- "viewer_cloud.bin.gz, tên Instance" --> V
+  QE -- "matches + score" --> V
 ```
 
 - **Backend:** Python 3.13, FastAPI, chạy trên máy có GPU (một Jupyter GPU runtime, khởi động bằng `notebooks/gpu_server.ipynb`). Mọi route yêu cầu token (`SCENETIQ_TOKEN`).
@@ -874,7 +874,7 @@ $$
 \text{kết quả} = \Bigl\{t : \operatorname{Score}^*(t) \ge 0.5\cdot\max_{t'}\operatorname{Score}^*(t')\Bigr\}
 $$
 
-   Với mỗi Instance target giữ phép gán tốt nhất (đồng thời biết Anchor nào đã thoả, trả về để viewer tô cùng). Sắp theo điểm, hoà thì theo thứ hạng phrase của target.
+   Với mỗi Instance target giữ phép gán tốt nhất (đồng thời biết Anchor nào đã thoả). Sắp theo điểm, hoà thì theo thứ hạng phrase của target.
 6. **Suy biến an toàn:** nếu không tổ hợp nào có điểm dương (ví dụ trong cảnh có sofa nhưng không đèn nào thoả quan hệ), hệ thống trả lời như Plain Query với phrase của target và đặt `relations_applied=false` để giao diện báo cho người dùng.
 
 **Vì sao dùng tích.** Đây là phép AND mềm: một ràng buộc bằng 0 loại cả tổ hợp, và mọi ràng buộc phải được thoả cùng lúc. Điểm phrase cũng vào tích: khi nhiều Anchor cùng thoả quan hệ, Anchor khớp tên hơn được chọn; số mũ $\beta=0{,}5$ làm ảnh hưởng của Anchor nhẹ hơn target.
@@ -896,7 +896,7 @@ $$
 | A | 0,2 m | 0,779 | 1,0 | **0,779** | ✓ |
 | B | 2,5 m | 0,044 | 0,8 | 0,035 | ✗ |
 
-Chỉ đèn A được trả về, kèm Anchor là sofa để viewer tô cùng.
+Chỉ đèn A được trả về, kèm Anchor là sofa.
 
 ### 6.7 Xếp hạng lại bằng Qwen3-VL (`reranker.py`) *(C)*
 
@@ -920,13 +920,9 @@ Bước này dùng trong ứng dụng tương tác; số liệu Grounding ở m�
 | Trường | Ý nghĩa |
 |---|---|
 | `matches[].score` | Plain: $\text{score}_i$ ở mục 6.4 bước (5); Spatial: $\operatorname{Score}^*(t)$. Dùng làm vị trí trên thang màu heatmap |
-| `image_score`, `caption_score`, `caption_aspect` | $s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$: giải thích vì sao khớp |
-| `anchors` | Các Instance làm mốc trong phép gán tốt nhất (id + phrase) |
-| `relations_stated` / `relations_applied` | Query có nêu quan hệ không / quan hệ có được áp dụng không |
-| `unsupported` | Phần câu không biểu diễn được (phủ định, đếm…; Relation theo góc nhìn khi cảnh không có camera nào) |
-| `parse_failed` | Parser thất bại, hệ thống đã dùng toàn bộ câu như một phrase |
+| `relations_applied` | Quan hệ trong Query có được áp dụng không |
 
-`Answer` nội bộ có thêm cờ `reranked` (Qwen3-VL đã chọn lại ứng viên đầu), được ghi trong kết quả đánh giá.
+API chỉ trả về những gì viewer dùng. `Answer` nội bộ còn giữ, phục vụ đánh giá: `image_score`, `caption_score` và `caption_aspect` của mỗi match ($s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$), `anchors` của phép gán tốt nhất, `relations_stated`, `unsupported` (phần câu không biểu diễn được: phủ định, đếm…; Relation theo góc nhìn khi cảnh không có camera nào), `parse_failed` (đã dùng toàn bộ câu như một phrase) và `reranked` (Qwen3-VL đã chọn lại ứng viên đầu).
 
 ---
 
@@ -954,6 +950,7 @@ SQLite: bảng Scene (trạng thái, Stage, lỗi, thời gian, số Instance) v
 |---|---|
 | `points.ply` | PLY nhị phân little-endian: x, y, z float32 + r, g, b uint8 (tự encode/decode) |
 | `instance_ids.bin` | int32 LE, **một giá trị cho mỗi điểm, cùng thứ tự với PLY** ($-1$ = không thuộc Instance) |
+| `viewer_cloud.bin.gz` | Dữ liệu viewer tải về, nén gzip: tọa độ trên lưới 16 bit, màu và instance id, cùng thứ tự điểm; tạo từ hai tệp trên |
 | `instances.json` | Mỗi Instance: id, centroid, bbox_min, bbox_max, Caption (name, synonyms, 4 Aspect), số điểm, độ tin cậy, màu trung vị |
 | `embeddings.npy` | $(N_{\text{inst}}, D)$ embedding Embed 5 Pro |
 | `caption_embeddings.npy` | $(N_{\text{inst}}, 4, D')$: mỗi Instance một hàng cho mỗi Aspect **theo đúng thứ tự enum** identity, appearance, material, use; hàng toàn 0 nghĩa là Aspect trống. Thứ tự này là một phần của định dạng lưu trữ |
@@ -968,16 +965,16 @@ Một Scene đã lưu giữ embedding của các model đã dựng nó; Query tr
 |---|---|
 | `POST /captures`, `POST /captures/{id}/views` | Upload Capture |
 | `POST /scenes`, `GET /scenes`, `DELETE /scenes/{id}` | Tạo, liệt kê, xoá Scene |
-| `GET /scenes/{id}/points`, `GET /scenes/{id}/instance-ids`, `GET /scenes/{id}/instances` | Tải PLY, instance id theo điểm, danh sách Instance (id, centroid, bbox, tên trong Caption) |
+| `GET /scenes/{id}/viewer-cloud`, `GET /scenes/{id}/instances` | Tải point cloud đã nén kèm instance id theo điểm, danh sách Instance (id, tên trong Caption) |
 | `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | Trạng thái, Stage và thời gian từng Stage, ghi chú; huỷ job |
 | `POST /scenes/{id}/query` | Query (kèm camera người xem tuỳ chọn) |
 | `GET /health`, `GET /options` | Trạng thái backend (có job đang chạy không); tham số cho frontend (giới hạn số ảnh, kích thước và chất lượng ảnh upload) |
 
 ### 7.5 Viewer 3D (Three.js)
 
-- Tải `points.ply` + `instance_ids.bin`, render bằng `THREE.Points`; kích thước điểm là $\max(r/400,\ 0{,}004)$ nhân hệ số người dùng chọn, với $r$ là bán kính bounding sphere; camera đặt hướng `up = (0, −1, 0)` khớp với Stage Aligning.
+- Tải `viewer_cloud.bin.gz`, render bằng `THREE.Points`; kích thước điểm là $\max(r/400,\ 0{,}004)$ nhân hệ số người dùng chọn, với $r$ là bán kính bounding sphere; camera đặt hướng `up = (0, −1, 0)` khớp với Stage Aligning.
 - **Chế độ tô theo Instance** (`highlight.ts`): Instance thứ $i$ có hue $(i \cdot 0{,}618034) \bmod 1$ (bước tỉ lệ vàng, để các id liền nhau có màu khác hẳn nhau), độ bão hoà 0,85, luân phiên 3 mức sáng (0,5 / 0,65 / 0,38); điểm không thuộc Instance tô xám. Rê chuột (hoặc chạm trên thiết bị cảm ứng) để xem tên vật (raycast điểm → instance id → tên trong Caption).
-- **Heatmap kết quả Query:** mỗi match được tô theo `score` $\in[0,1]$ trên thang HSL từ xanh dương (hue 0,66) đến đỏ (hue 0); kèm thông tin Anchor của Spatial Query.
+- **Heatmap kết quả Query:** mỗi match được tô theo `score` $\in[0,1]$ trên thang HSL từ xanh dương (hue 0,66) đến đỏ (hue 0).
 - Mỗi Query gửi kèm vị trí và hướng của camera đang xem, để trái/phải/trước/sau được hiểu theo góc nhìn của người dùng.
 
 ---
@@ -1140,6 +1137,6 @@ Chi tiết:
 | Spatial phụ thuộc vào gì? | Bbox và hướng trọng lực. Nếu các View không đồng thuận về hướng lên, cảnh không được xoay và hệ thống báo cho người dùng. Bbox căn theo trục là một xấp xỉ. |
 | Vì sao khoảng cách tương đối với kích thước cảnh? | Thang đo của depth ước lượng có thể lệch, và "gần" phụ thuộc kích thước không gian. |
 | Các hằng số (0,5, 0,9, 0,1…) lấy từ đâu? | Chọn theo kinh nghiệm. Bộ đánh giá ScanNet++ ghi lại mọi lần parse, khớp nhãn và embedding trên GPU; `replay.py` chạy lại phần xếp hạng trên CPU để đo tác động của từng hằng số trên cùng bộ Query. |
-| Trái/phải phụ thuộc góc nhìn, xử lý thế nào? | Frontend gửi kèm vị trí và hướng của camera đang xem; trái/phải/trước/sau được tính theo trục của camera đó trên mặt phẳng ngang. Gọi API không kèm camera thì dùng camera chụp nhìn thẳng nhất vào Anchor làm viewer mặc định; cảnh không có camera nào thì các quan hệ này bị bỏ và báo trong `unsupported`. |
+| Trái/phải phụ thuộc góc nhìn, xử lý thế nào? | Frontend gửi kèm vị trí và hướng của camera đang xem; trái/phải/trước/sau được tính theo trục của camera đó trên mặt phẳng ngang. Gọi API không kèm camera thì dùng camera chụp nhìn thẳng nhất vào Anchor làm viewer mặc định; cảnh không có camera nào thì các quan hệ này bị bỏ và ghi trong `unsupported` của `Answer` nội bộ. |
 | Vì sao ngưỡng MaskClustering thấp hơn bài báo? | Mask SAM2 tự động chia một vật thành nhiều mảnh, nên các mảnh của cùng một vật hiếm khi đạt tỉ lệ chứa 0,8 và đồng thuận 0,9 của bài báo; ngưỡng 0,3 cho phép các mảnh này gộp lại. |
 | Vì sao hai tầng đầu là Protocol? | Để đánh giá từng tầng trên đầu vào ground truth (`gt`, `gt-mesh`, `gt-instances`) và để thay phương pháp dựng hình hay phân đoạn mà không đổi tầng Grounding. |

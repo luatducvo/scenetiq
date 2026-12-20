@@ -23,7 +23,7 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 | `application/use_cases/` | One class per action of the API that changes or combines state (`StartCapture`, `AddView`, `CreateScene`, `DeleteScene`, `CancelJob`, `QueryScene`) |
 | `application/repositories.py` | The Protocols the use cases and the job store and load through: `SceneRepository` and `JobRepository` (both `SqliteSceneRepository`, since a job is a row of its Scene), `CaptureRepository`, `ReconstructionRepository` |
 | `application/errors.py` | Errors the API turns into a status code (`presentation/api/error_handlers.py`) |
-| `infrastructure/storage/` | `SqliteSceneRepository` (scenes and job events), `FileCaptureRepository` (uploaded Captures), `FileReconstructionRepository` over the Scene directory format (`scene_directory.py`, `ply_codec.py`) |
+| `infrastructure/storage/` | `SqliteSceneRepository` (scenes and job events), `FileCaptureRepository` (uploaded Captures), `FileReconstructionRepository` over the Scene directory format (`scene_directory.py`, `ply_codec.py`, `viewer_cloud_codec.py`) |
 | `infrastructure/logging_setup.py` | Logging |
 | `presentation/api/` | FastAPI routes and Pydantic schemas; no rule of its own |
 | `bootstrap.py` | The only place that builds the real models and stores and gives them to the code that uses them |
@@ -63,6 +63,7 @@ Paths are inside `src/scenetiq/` unless they start with another top-level folder
 |---|---|---|
 | `points.ply` | binary little-endian xyz float32 + rgb uint8 | point order and count fixed from Fusing on |
 | `instance_ids.bin` | int32 per point, −1 for none | same order as `points.ply` |
+| `viewer_cloud.bin.gz` | what the viewer downloads: 16-bit grid positions, colours and Instance ids, gzip | made from the two files above, on first request for a Scene stored without it; layout shared with `frontend/src/features/viewer/viewerCloud.ts` |
 | `instances.json` | id, point count, centroid, box, confidence, colour, Caption | |
 | `embeddings.npy` | image embedding per Instance | |
 | `caption_embeddings.npy` | one row per `Aspect`, in enum order, zeros for an empty Aspect | `Aspect` member names and order fixed |

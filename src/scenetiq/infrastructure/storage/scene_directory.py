@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from pathlib import Path
 
 import numpy as np
@@ -9,10 +10,12 @@ from scenetiq.domain.arrays import FloatArray
 from scenetiq.domain.camera import Viewer, camera_viewer
 from scenetiq.domain.instance import Aspect, Caption, Instance
 from scenetiq.domain.reconstruction import Reconstruction
-from scenetiq.infrastructure.storage.ply_codec import encode_ply
+from scenetiq.infrastructure.storage.ply_codec import decode_ply, encode_ply
+from scenetiq.infrastructure.storage.viewer_cloud_codec import encode_viewer_cloud
 
 POINTS_FILE = "points.ply"
 INSTANCE_IDS_FILE = "instance_ids.bin"
+VIEWER_CLOUD_FILE = "viewer_cloud.bin.gz"
 INSTANCES_FILE = "instances.json"
 EMBEDDINGS_FILE = "embeddings.npy"
 CAPTION_EMBEDDINGS_FILE = "caption_embeddings.npy"
@@ -24,6 +27,11 @@ def save_reconstruction(directory: Path, reconstruction: Reconstruction) -> None
     directory.mkdir(parents=True, exist_ok=True)
     (directory / POINTS_FILE).write_bytes(encode_ply(reconstruction.points, reconstruction.colors))
     (directory / INSTANCE_IDS_FILE).write_bytes(reconstruction.instance_ids.astype("<i4").tobytes())
+    (directory / VIEWER_CLOUD_FILE).write_bytes(
+        encode_viewer_cloud(
+            reconstruction.points, reconstruction.colors, reconstruction.instance_ids
+        )
+    )
     instances = reconstruction.instances
     (directory / INSTANCES_FILE).write_text(
         json.dumps(
@@ -65,6 +73,17 @@ def save_reconstruction(directory: Path, reconstruction: Reconstruction) -> None
                 if aspect in inst.caption_embeddings:
                     stored[row, slot] = inst.caption_embeddings[aspect]
         np.save(directory / CAPTION_EMBEDDINGS_FILE, stored)
+
+
+def ensure_viewer_cloud(directory: Path) -> Path:
+    path = directory / VIEWER_CLOUD_FILE
+    if not path.exists():
+        points, colors = decode_ply((directory / POINTS_FILE).read_bytes())
+        instance_ids = np.frombuffer((directory / INSTANCE_IDS_FILE).read_bytes(), dtype="<i4")
+        unfinished = directory / f"{VIEWER_CLOUD_FILE}.{uuid.uuid4().hex}"
+        unfinished.write_bytes(encode_viewer_cloud(points, colors, instance_ids))
+        unfinished.replace(path)
+    return path
 
 
 def load_instances(directory: Path) -> list[Instance]:

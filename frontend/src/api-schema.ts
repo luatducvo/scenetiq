@@ -107,32 +107,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/scenes/{scene_id}/points": {
+    "/scenes/{scene_id}/viewer-cloud": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Points */
-        get: operations["get_points_scenes__scene_id__points_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/scenes/{scene_id}/instance-ids": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Instance Ids */
-        get: operations["get_instance_ids_scenes__scene_id__instance_ids_get"];
+        /** Get Viewer Cloud */
+        get: operations["get_viewer_cloud_scenes__scene_id__viewer_cloud_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -213,18 +196,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AnchorOut */
-        AnchorOut: {
-            /** Instance Id */
-            instance_id: number;
-            /** Phrase */
-            phrase: string;
-        };
-        /**
-         * Aspect
-         * @enum {string}
-         */
-        Aspect: "identity" | "appearance" | "material" | "use";
         /** Body_add_view_captures__capture_id__views_post */
         Body_add_view_captures__capture_id__views_post: {
             /** Index */
@@ -271,24 +242,6 @@ export interface components {
         InstanceOut: {
             /** Instance Id */
             instance_id: number;
-            /** Centroid */
-            centroid: [
-                number,
-                number,
-                number
-            ];
-            /** Bbox Min */
-            bbox_min: [
-                number,
-                number,
-                number
-            ];
-            /** Bbox Max */
-            bbox_max: [
-                number,
-                number,
-                number
-            ];
             /** Name */
             name: string;
         };
@@ -325,13 +278,6 @@ export interface components {
             instance_id: number;
             /** Score */
             score: number;
-            /** Image Score */
-            image_score: number;
-            /** Caption Score */
-            caption_score: number;
-            caption_aspect: components["schemas"]["Aspect"];
-            /** Anchors */
-            anchors: components["schemas"]["AnchorOut"][];
         };
         /** NoteOut */
         NoteOut: {
@@ -365,12 +311,6 @@ export interface components {
             matches: components["schemas"]["MatchOut"][];
             /** Relations Applied */
             relations_applied: boolean;
-            /** Relations Stated */
-            relations_stated: boolean;
-            /** Unsupported */
-            unsupported: string[];
-            /** Parse Failed */
-            parse_failed: boolean;
         };
         /** SceneCreatedOut */
         SceneCreatedOut: {
@@ -638,38 +578,7 @@ export interface operations {
             };
         };
     };
-    get_points_scenes__scene_id__points_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scene_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_instance_ids_scenes__scene_id__instance_ids_get: {
+    get_viewer_cloud_scenes__scene_id__viewer_cloud_get: {
         parameters: {
             query?: never;
             header?: never;

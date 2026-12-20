@@ -247,55 +247,10 @@
         }
       }
     },
-    "/scenes/{scene_id}/points": {
+    "/scenes/{scene_id}/viewer-cloud": {
       "get": {
-        "summary": "Get Points",
-        "operationId": "get_points_scenes__scene_id__points_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "scene_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Scene Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/scenes/{scene_id}/instance-ids": {
-      "get": {
-        "summary": "Get Instance Ids",
-        "operationId": "get_instance_ids_scenes__scene_id__instance_ids_get",
+        "summary": "Get Viewer Cloud",
+        "operationId": "get_viewer_cloud_scenes__scene_id__viewer_cloud_get",
         "security": [
           {
             "HTTPBearer": []
@@ -530,34 +485,6 @@
   },
   "components": {
     "schemas": {
-      "AnchorOut": {
-        "properties": {
-          "instance_id": {
-            "type": "integer",
-            "title": "Instance Id"
-          },
-          "phrase": {
-            "type": "string",
-            "title": "Phrase"
-          }
-        },
-        "type": "object",
-        "required": [
-          "instance_id",
-          "phrase"
-        ],
-        "title": "AnchorOut"
-      },
-      "Aspect": {
-        "type": "string",
-        "enum": [
-          "identity",
-          "appearance",
-          "material",
-          "use"
-        ],
-        "title": "Aspect"
-      },
       "Body_add_view_captures__capture_id__views_post": {
         "properties": {
           "index": {
@@ -661,57 +588,6 @@
             "type": "integer",
             "title": "Instance Id"
           },
-          "centroid": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 3,
-            "minItems": 3,
-            "title": "Centroid"
-          },
-          "bbox_min": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 3,
-            "minItems": 3,
-            "title": "Bbox Min"
-          },
-          "bbox_max": {
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "type": "array",
-            "maxItems": 3,
-            "minItems": 3,
-            "title": "Bbox Max"
-          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -720,9 +596,6 @@
         "type": "object",
         "required": [
           "instance_id",
-          "centroid",
-          "bbox_min",
-          "bbox_max",
           "name"
         ],
         "title": "InstanceOut"
@@ -838,34 +711,12 @@
           "score": {
             "type": "number",
             "title": "Score"
-          },
-          "image_score": {
-            "type": "number",
-            "title": "Image Score"
-          },
-          "caption_score": {
-            "type": "number",
-            "title": "Caption Score"
-          },
-          "caption_aspect": {
-            "$ref": "#/components/schemas/Aspect"
-          },
-          "anchors": {
-            "items": {
-              "$ref": "#/components/schemas/AnchorOut"
-            },
-            "type": "array",
-            "title": "Anchors"
           }
         },
         "type": "object",
         "required": [
           "instance_id",
-          "score",
-          "image_score",
-          "caption_score",
-          "caption_aspect",
-          "anchors"
+          "score"
         ],
         "title": "MatchOut"
       },
@@ -963,30 +814,12 @@
           "relations_applied": {
             "type": "boolean",
             "title": "Relations Applied"
-          },
-          "relations_stated": {
-            "type": "boolean",
-            "title": "Relations Stated"
-          },
-          "unsupported": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Unsupported"
-          },
-          "parse_failed": {
-            "type": "boolean",
-            "title": "Parse Failed"
           }
         },
         "type": "object",
         "required": [
           "matches",
-          "relations_applied",
-          "relations_stated",
-          "unsupported",
-          "parse_failed"
+          "relations_applied"
         ],
         "title": "QueryOut"
       },

@@ -119,8 +119,8 @@ flowchart LR
   Q --> API --> QE
   QE --> RM
   MP --> RM
-  ST -- "points.ply, instance_ids.bin, instances" --> V
-  QE -- "matches + score + anchors" --> V
+  ST -- "viewer_cloud.bin.gz, Instance names" --> V
+  QE -- "matches + score" --> V
 ```
 
 - **Backend:** Python 3.13, FastAPI, running on a machine with a GPU (a Jupyter GPU runtime, started with `notebooks/gpu_server.ipynb`). Every route requires a token (`SCENETIQ_TOKEN`).
@@ -874,7 +874,7 @@ $$
 \text{result} = \Bigl\{t : \operatorname{Score}^*(t) \ge 0.5\cdot\max_{t'}\operatorname{Score}^*(t')\Bigr\}
 $$
 
-   For each target Instance the best assignment is kept (which also tells which Anchors were satisfied; they are returned so that the viewer highlights them too). Sorted by score, ties broken by the phrase rank of the target.
+   For each target Instance the best assignment is kept (which also tells which Anchors were satisfied). Sorted by score, ties broken by the phrase rank of the target.
 6. **Safe degradation:** if no combination has a positive score (for example the scene has a sofa but no lamp satisfies the relation), the system answers as a Plain Query with the target's phrase and sets `relations_applied=false` so that the interface informs the user.
 
 **Why a product.** It is a soft AND: a constraint equal to 0 eliminates the whole combination, and all constraints must be satisfied at once. The phrase scores also enter the product: when several Anchors satisfy the relation, the Anchor that matches the name better is chosen; the exponent $\beta=0.5$ makes the influence of Anchors lighter than that of the target.
@@ -896,7 +896,7 @@ $$
 | A | 0.2 m | 0.779 | 1.0 | **0.779** | ✓ |
 | B | 2.5 m | 0.044 | 0.8 | 0.035 | ✗ |
 
-Only lamp A is returned, with the sofa as its Anchor so that the viewer highlights both.
+Only lamp A is returned, with the sofa as its Anchor.
 
 ### 6.7 Reranking with Qwen3-VL (`reranker.py`) *(C)*
 
@@ -920,13 +920,9 @@ This step is used in the interactive application; the Grounding figures in secti
 | Field | Meaning |
 |---|---|
 | `matches[].score` | Plain: $\text{score}_i$ from section 6.4 step (5); Spatial: $\operatorname{Score}^*(t)$. Used as the position on the heatmap colour scale |
-| `image_score`, `caption_score`, `caption_aspect` | $s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$: explain why it matched |
-| `anchors` | The landmark Instances in the best assignment (id + phrase) |
-| `relations_stated` / `relations_applied` | Whether the Query states a relation / whether the relation was applied |
-| `unsupported` | Parts of the sentence that cannot be represented (negation, counting…; viewer-relative Relations when the scene has no cameras) |
-| `parse_failed` | The parser failed; the system used the whole sentence as one phrase |
+| `relations_applied` | Whether a relation of the Query was applied |
 
-The internal `Answer` also has a `reranked` flag (Qwen3-VL re-chose the first candidate), recorded in the evaluation results.
+The API returns only what the viewer uses. The internal `Answer` also holds, for the evaluation: `image_score`, `caption_score` and `caption_aspect` of each match ($s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$), the `anchors` of the best assignment, `relations_stated`, `unsupported` (parts of the sentence that cannot be represented: negation, counting…; viewer-relative Relations when the scene has no cameras), `parse_failed` (the whole sentence was used as one phrase) and `reranked` (Qwen3-VL re-chose the first candidate).
 
 ---
 
@@ -954,6 +950,7 @@ SQLite: a Scene table (status, Stage, error, timing, number of Instances) and jo
 |---|---|
 | `points.ply` | Little-endian binary PLY: x, y, z float32 + r, g, b uint8 (own encoder/decoder) |
 | `instance_ids.bin` | int32 LE, **one value per point, in the same order as the PLY** ($-1$ = belongs to no Instance) |
+| `viewer_cloud.bin.gz` | What the viewer downloads, gzip: positions on a 16-bit grid, colours and instance ids, in the same point order; made from the two files above |
 | `instances.json` | Each Instance: id, centroid, bbox_min, bbox_max, Caption (name, synonyms, 4 Aspects), number of points, confidence, median colour |
 | `embeddings.npy` | $(N_{\text{inst}}, D)$ Embed 5 Pro embeddings |
 | `caption_embeddings.npy` | $(N_{\text{inst}}, 4, D')$: each Instance has one row per Aspect **in the enum order** identity, appearance, material, use; an all-zero row means an empty Aspect. This order is part of the storage format |
@@ -968,16 +965,16 @@ A stored Scene holds the embeddings of the models that built it; a Query on a Sc
 |---|---|
 | `POST /captures`, `POST /captures/{id}/views` | Capture upload |
 | `POST /scenes`, `GET /scenes`, `DELETE /scenes/{id}` | Create, list, delete Scenes |
-| `GET /scenes/{id}/points`, `GET /scenes/{id}/instance-ids`, `GET /scenes/{id}/instances` | Download the PLY, per-point instance ids, the list of Instances (id, centroid, bbox, Caption name) |
+| `GET /scenes/{id}/viewer-cloud`, `GET /scenes/{id}/instances` | Download the compressed point cloud with per-point instance ids, the list of Instances (id, Caption name) |
 | `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | Status, Stage and time of each Stage, notes; cancel a job |
 | `POST /scenes/{id}/query` | Query (with an optional viewer camera) |
 | `GET /health`, `GET /options` | Backend status (whether a job is running); parameters for the frontend (photo count limits, upload photo size and quality) |
 
 ### 7.5 3D Viewer (Three.js)
 
-- Loads `points.ply` + `instance_ids.bin` and renders with `THREE.Points`; the point size is $\max(r/400,\ 0.004)$ times a user-chosen factor, where $r$ is the radius of the bounding sphere; the camera is set with `up = (0, −1, 0)` to match the Aligning Stage.
+- Loads `viewer_cloud.bin.gz` and renders with `THREE.Points`; the point size is $\max(r/400,\ 0.004)$ times a user-chosen factor, where $r$ is the radius of the bounding sphere; the camera is set with `up = (0, −1, 0)` to match the Aligning Stage.
 - **Per-Instance colouring mode** (`highlight.ts`): Instance $i$ has hue $(i \cdot 0.618034) \bmod 1$ (a golden-ratio step, so that consecutive ids get clearly different colours), saturation 0.85, alternating among 3 lightness levels (0.5 / 0.65 / 0.38); points belonging to no Instance are grey. Hovering (or tapping on a touch device) shows the object's name (raycast point → instance id → Caption name).
-- **Query result heatmap:** each match is coloured by its `score` $\in[0,1]$ on an HSL scale from blue (hue 0.66) to red (hue 0); with the Anchor information of a Spatial Query.
+- **Query result heatmap:** each match is coloured by its `score` $\in[0,1]$ on an HSL scale from blue (hue 0.66) to red (hue 0).
 - Each Query is sent with the position and direction of the current viewing camera, so that left/right/front/behind are interpreted from the user's point of view.
 
 ---
@@ -1140,6 +1137,6 @@ Details:
 | What does the spatial reasoning depend on? | The bboxes and the gravity direction. If the Views do not agree on the up direction, the scene is not rotated and the system notifies the user. The axis-aligned bbox is an approximation. |
 | Why are distances relative to the scene extent? | The scale of estimated depth can be off, and "near" depends on the size of the space. |
 | Where do the constants (0.5, 0.9, 0.1…) come from? | They are chosen empirically. The ScanNet++ evaluation records every parse, label match and embedding on the GPU; `replay.py` reruns the ranking on CPU to measure the effect of each constant on the same Query set. |
-| Left/right depends on the viewpoint; how is it handled? | The frontend sends the position and direction of the current viewing camera; left/right/front/behind are computed along that camera's axes on the horizontal plane. When the API is called without a camera, the capture camera looking most directly at the Anchor is used as the default viewer; if the scene has no cameras, these relations are dropped and reported in `unsupported`. |
+| Left/right depends on the viewpoint; how is it handled? | The frontend sends the position and direction of the current viewing camera; left/right/front/behind are computed along that camera's axes on the horizontal plane. When the API is called without a camera, the capture camera looking most directly at the Anchor is used as the default viewer; if the scene has no cameras, these relations are dropped and recorded in `unsupported` of the internal `Answer`. |
 | Why are the MaskClustering thresholds lower than in the paper? | Automatic SAM2 masks split one object into several parts, so the parts of the same object rarely reach the paper's containment ratio of 0.8 and consensus of 0.9; the 0.3 threshold lets these parts merge. |
 | Why are the first two layers Protocols? | To evaluate each layer on ground-truth input (`gt`, `gt-mesh`, `gt-instances`) and to swap the reconstruction or segmentation method without changing the Grounding layer. |
