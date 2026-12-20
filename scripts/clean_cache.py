@@ -55,6 +55,40 @@ def remove(path: Path) -> None:
         path.unlink()
 
 
+def empty_directories_to_remove(targets: list[Path], root: Path) -> list[Path]:
+    candidates: set[Path] = set()
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        for child in directory.iterdir():
+            if child.is_symlink() or not child.is_dir():
+                continue
+            if child.name in SKIP_DIRS or child.name == ".repos":
+                continue
+            candidates.add(child)
+            pending.append(child)
+
+    for target in targets:
+        parent = target.parent
+        while parent != root:
+            candidates.add(parent)
+            parent = parent.parent
+
+    empty: set[Path] = set()
+    for directory in sorted(candidates, key=lambda path: len(path.parts), reverse=True):
+        if not directory.is_dir() or directory.is_symlink():
+            continue
+        if any(directory == target or target in directory.parents for target in targets):
+            continue
+        children = list(directory.iterdir())
+        if all(
+            child in targets or any(target in child.parents for target in targets) or child in empty
+            for child in children
+        ):
+            empty.add(directory)
+    return sorted(empty, key=lambda path: len(path.parts), reverse=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Delete the Python and frontend caches of the project."
@@ -76,14 +110,24 @@ def main() -> None:
         frontend=not args.python_only,
         node_modules=args.node_modules,
     )
-    if not targets:
+    empty_directories = empty_directories_to_remove(targets, ROOT)
+    if not targets and not empty_directories:
         print("Nothing to clean.")
         return
+
     for path in targets:
         print(("would delete " if args.dry_run else "deleting ") + str(path.relative_to(ROOT)))
         if not args.dry_run:
             remove(path)
-    print(f"{len(targets)} {'found' if args.dry_run else 'deleted'}.")
+    for path in empty_directories:
+        print(
+            ("would delete empty directory " if args.dry_run else "deleting empty directory ")
+            + str(path.relative_to(ROOT))
+        )
+        if not args.dry_run:
+            path.rmdir()
+    total = len(targets) + len(empty_directories)
+    print(f"{total} {'found' if args.dry_run else 'deleted'}.")
 
 
 if __name__ == "__main__":
