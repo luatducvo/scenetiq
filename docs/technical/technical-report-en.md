@@ -311,12 +311,12 @@ This combines **two signal sources**: a semantic signal from the photos (GeoCali
 **Steps (`SAM2Masker.masks_for`, `infrastructure/models/sam2_masker.py`):**
 
 1. **Image preparation:** open the **original photo** and downscale it to a long side of at most 1024 px (`mask_input_size`), instead of using the 504 px DA3 image, to keep small objects.
-2. **SAM2 Automatic Mask Generator** (`sam2.1-hiera-large`): a 48×48 grid of prompt points, `pred_iou_thresh=0.8`, `stability_score_thresh=0.9`, run under `torch.autocast(bfloat16)`. Each photo calls a checkpoint to support cancellation.
-3. **Downscaling the masks to depth resolution** (`downsample_masks`): resize with a box filter; a pixel belongs to the mask when at least half of its area lies inside the mask.
+2. **SAM2 on a point grid** (`sam2.1-hiera-large`, `PointGridSegmenter`): a 48×48 grid of prompt points, 256 points at once (halved when GPU memory runs out), three masks per point. The steps and thresholds are those of SAM2's Automatic Mask Generator: keep masks with predicted IoU above 0.8 and stability of at least 0.9, then box NMS at 0.7. It runs under `torch.autocast(bfloat16)`. Each photo calls a checkpoint to support cancellation.
+3. **Downscaling the masks to depth resolution** (`box_weights`), on the GPU and before the NMS: resize with a box filter; a pixel belongs to the mask when at least half of its area lies inside the mask.
 4. **Mask selection** (`select_masks`): drop masks with an area smaller than 0.1% of the image, sort by predicted IoU in descending order (stable sort), keep at most **255 masks per photo** (`MAX_MASKS_PER_VIEW`).
 5. The SAM2 model is released in `finally`.
 
-Steps 1, 3 and 4 run on other threads (`segment_photos`) while SAM2 works on the next photo, so the GPU does not wait for them.
+Step 1 runs on another thread (`segment_photos`) while SAM2 works on the previous photo. Masks stay on the GPU until the NMS is done and are copied to the CPU once per photo, so the GPU does not wait for the CPU between batches of points.
 
 **Option for the number of masked Views.** `PerceptionLayer(mask_views=n)` masks only $n$ Views, chosen greedily with `view_selection.covering_views`: sample 50 000 points, and at each step choose the View that sees the most points among those not yet seen by two already chosen Views; the remaining Views have no masks. The default configuration masks every View.
 

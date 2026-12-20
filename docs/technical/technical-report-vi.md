@@ -311,12 +311,12 @@ Các model chạy ở hai nơi:
 **Các bước (`SAM2Masker.masks_for`, `infrastructure/models/sam2_masker.py`):**
 
 1. **Chuẩn bị ảnh:** mở **ảnh gốc** và thu về cạnh dài tối đa 1024 px (`mask_input_size`), không dùng ảnh 504 px của DA3, để giữ các vật nhỏ.
-2. **SAM2 Automatic Mask Generator** (`sam2.1-hiera-large`): lưới 48×48 điểm prompt, `pred_iou_thresh=0.8`, `stability_score_thresh=0.9`, chạy dưới `torch.autocast(bfloat16)`. Mỗi ảnh gọi một checkpoint để hỗ trợ huỷ.
-3. **Thu nhỏ mask về độ phân giải depth** (`downsample_masks`): resize bằng box filter; một pixel thuộc mask khi ít nhất một nửa diện tích của nó nằm trong mask.
+2. **SAM2 trên lưới điểm** (`sam2.1-hiera-large`, `PointGridSegmenter`): lưới 48×48 điểm prompt, mỗi lượt 256 điểm (giảm một nửa khi thiếu bộ nhớ GPU), mỗi điểm cho ba mask. Các bước và ngưỡng giống Automatic Mask Generator của SAM2: giữ mask có predicted IoU trên 0,8 và độ ổn định từ 0,9, rồi NMS theo bbox ở ngưỡng 0,7. Chạy dưới `torch.autocast(bfloat16)`. Mỗi ảnh gọi một checkpoint để hỗ trợ huỷ.
+3. **Thu nhỏ mask về độ phân giải depth** (`box_weights`), thực hiện trên GPU và trước NMS: resize bằng box filter; một pixel thuộc mask khi ít nhất một nửa diện tích của nó nằm trong mask.
 4. **Chọn mask** (`select_masks`): bỏ mask có diện tích nhỏ hơn 0,1% ảnh, sắp theo predicted IoU giảm dần (sắp ổn định), giữ tối đa **255 mask mỗi ảnh** (`MAX_MASKS_PER_VIEW`).
 5. Model SAM2 được giải phóng trong `finally`.
 
-Bước 1, 3 và 4 chạy ở thread khác (`segment_photos`) trong lúc SAM2 xử lý ảnh kế tiếp, nên GPU không phải chờ.
+Bước 1 chạy ở thread khác (`segment_photos`) trong lúc SAM2 xử lý ảnh trước đó. Mask nằm trên GPU cho tới khi NMS xong và chỉ được chuyển về CPU một lần mỗi ảnh, nên GPU không phải chờ CPU giữa các lượt điểm.
 
 **Tuỳ chọn số View được mask.** `PerceptionLayer(mask_views=n)` chỉ mask $n$ View, chọn tham lam bằng `view_selection.covering_views`: lấy mẫu 50 000 điểm, mỗi bước chọn View thấy nhiều điểm nhất trong số các điểm chưa được hai View đã chọn nhìn thấy; các View còn lại không có mask. Cấu hình mặc định mask mọi View.
 

@@ -20,16 +20,15 @@ def test_photos_keep_their_order_and_are_segmented_on_the_calling_thread() -> No
         PATHS,
         lambda path: int(path.name),
         segment,
-        lambda found: found + 1,
         lambda: ticks.append(1),
     )
-    assert result == [1, 11, 21, 31, 41, 51]
+    assert result == [0, 10, 20, 30, 40, 50]
     assert threads == {threading.get_ident()}
     assert len(ticks) == len(PATHS)
 
 
 def test_no_photos_give_no_masks() -> None:
-    assert segment_photos([], str, str, str) == []
+    assert segment_photos([], str, str) == []
 
 
 def test_a_cancel_stops_before_the_next_photo() -> None:
@@ -41,13 +40,13 @@ def test_a_cancel_stops_before_the_next_photo() -> None:
         return photo
 
     with pytest.raises(StopIteration):
-        segment_photos(PATHS, lambda path: path.name, segment, str, lambda: next(ticks))
+        segment_photos(PATHS, lambda path: path.name, segment, lambda: next(ticks))
     assert segmented == ["0", "1"]
 
 
-def test_a_failure_while_finishing_is_raised() -> None:
-    def finish(photo: str) -> str:
-        raise ValueError(f"photo {photo}")
+def test_a_photo_that_cannot_be_read_is_raised() -> None:
+    def load(path: Path) -> str:
+        raise ValueError(f"photo {path.name}")
 
     with pytest.raises(ValueError, match="photo 0"):
-        segment_photos(PATHS, lambda path: path.name, str, finish)
+        segment_photos(PATHS, load, str)
