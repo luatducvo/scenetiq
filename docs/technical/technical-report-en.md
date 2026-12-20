@@ -938,7 +938,7 @@ The API returns only what the viewer uses. The internal `Answer` also holds, for
 ### 7.2 JobRunner
 
 - One job at a time (`reserve`/`release`); the job runs in a background thread.
-- `StoreJobReporter` records the current Stage, the start time of each Stage and the notes in SQLite; `progress(total)` returns a checkpoint function that both checks for cancellation and logs progress. The frontend polls `GET /jobs/{id}` to display the progress and the time of each Stage.
+- `StoreJobReporter` records the current Stage, the start time of each Stage and the notes in SQLite; `progress(total)` returns a checkpoint function that both checks for cancellation and logs progress. The frontend polls `GET /jobs/{id}` to display each Stage as one step with a short label, its time and a three.js illustration of its input and output on a sample room, and the error when the job fails.
 - Cancellation: `POST /jobs/{id}/cancel` sets a `threading.Event`; the Pipeline stops at the next checkpoint (`JobCancelledError`), the Scene directory is deleted, and the record and events are kept.
 - When the backend restarts, unfinished jobs are marked as failed.
 

@@ -938,7 +938,7 @@ API chỉ trả về những gì viewer dùng. `Answer` nội bộ còn giữ, p
 ### 7.2 JobRunner
 
 - Mỗi lúc chỉ một job (`reserve`/`release`); job chạy ở thread nền.
-- `StoreJobReporter` ghi Stage hiện tại, thời điểm bắt đầu từng Stage và các ghi chú (note) vào SQLite; `progress(total)` trả về hàm checkpoint vừa kiểm tra huỷ vừa log tiến độ. Frontend poll `GET /jobs/{id}` để hiển thị tiến độ và thời gian từng Stage.
+- `StoreJobReporter` ghi Stage hiện tại, thời điểm bắt đầu từng Stage và các ghi chú (note) vào SQLite; `progress(total)` trả về hàm checkpoint vừa kiểm tra huỷ vừa log tiến độ. Frontend poll `GET /jobs/{id}` để hiển thị mỗi Stage thành một bước có nhãn ngắn, thời gian và hình minh hoạ three.js cho đầu vào, đầu ra trên một căn phòng mẫu, cùng thông báo lỗi khi job hỏng.
 - Huỷ: `POST /jobs/{id}/cancel` bật một `threading.Event`; Pipeline dừng ở checkpoint kế tiếp (`JobCancelledError`), thư mục Scene bị xoá, bản ghi và sự kiện được giữ.
 - Khi backend khởi động lại, các job chưa xong được đánh dấu thất bại.
 

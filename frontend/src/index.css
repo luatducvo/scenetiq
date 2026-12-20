@@ -729,7 +729,7 @@ body {
   padding: 32px 24px 60px;
 }
 .processing-container {
-  max-width: 680px;
+  max-width: 920px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -792,6 +792,9 @@ body {
   transition: width 0.3s ease;
 }
 .processing-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
 }
@@ -820,8 +823,13 @@ body {
 .step-current {
   background-color: var(--bg-accent-soft);
 }
+.step-failed {
+  background-color: var(--bg-danger-soft);
+}
 .step-pending {
   background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 .step-info {
   flex: 1;
@@ -839,13 +847,53 @@ body {
 .step-title-active {
   font-weight: 500;
 }
-.step-desc {
-  font-size: 13px;
-  color: var(--text-muted);
-  line-height: 18px;
-  letter-spacing: -0.065px;
+.step-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.step-row-pending .step-preview {
+  opacity: 0.55;
+}
+.step-preview-figure {
+  margin: 0;
+  width: 168px;
+}
+.step-preview-figure canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+}
+.step-row-current .step-preview-figure canvas {
+  border-color: var(--bg-accent);
+}
+.step-preview-figure figcaption {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+.step-preview-arrow {
+  margin-bottom: 20px;
+  font-size: 18px;
+  color: var(--text-accent);
+}
+.step-preview-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
 }
 .step-time {
+  flex-shrink: 0;
+  min-width: 56px;
+  text-align: right;
+  line-height: 22px;
   font-size: 13px;
   letter-spacing: -0.065px;
 }
@@ -1285,6 +1333,18 @@ input:checked + .switch-slider:before {
 }
 
 @media (max-width: 900px) {
+  .processing-step-row {
+    flex-wrap: wrap;
+  }
+  .step-preview {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+  }
+  .step-preview-figure {
+    flex: 0 1 168px;
+    min-width: 0;
+  }
   .new-scene-layout {
     flex-direction: column;
   }

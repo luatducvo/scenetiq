@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cancelJob, getJob, type BackendConfig, type Job } from '../../api/client'
 import { formatDuration, secondsBetween } from '../../shared/duration'
+import { StepPreview } from './StepPreview'
+import type { PreviewStage } from './previewScenes'
+import { useStepPreviews } from './useStepPreviews'
 import iconArrowLeftSvg from '../../assets/icons/icon-arrow-left.svg'
 import iconCheckSvg from '../../assets/icons/icon-check.svg'
 import iconLoaderSvg from '../../assets/icons/icon-loader.svg'
-import iconEyeSvg from '../../assets/icons/icon-eye.svg'
-import iconTagSvg from '../../assets/icons/icon-tag.svg'
+import iconAlertSvg from '../../assets/icons/icon-alert.svg'
 import iconCloudSvg from '../../assets/icons/icon-cloud.svg'
 
 interface Props {
@@ -18,50 +20,82 @@ interface Props {
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled'])
 
 interface PipelineStep {
-  id: string
-  title: string
-  desc: string
-  backendStages: string[]
-  icon: string
+  stage: PreviewStage
+  action: string
+  input: string
+  output: string
 }
 
 const PIPELINE_STEPS: PipelineStep[] = [
   {
-    id: 'building-3d',
-    title: 'Building 3D',
-    desc: 'Working out where each photo was taken',
-    backendStages: ['reconstructing', 'fusing'],
-    icon: iconCheckSvg,
+    stage: 'reconstructing',
+    action: 'tái tạo không gian 3D',
+    input: 'Ảnh chụp',
+    output: 'Vị trí camera và độ sâu',
   },
   {
-    id: 'leveling-room',
-    title: 'Leveling the room',
-    desc: 'Finding which way is up',
-    backendStages: ['aligning'],
-    icon: iconCheckSvg,
+    stage: 'fusing',
+    action: 'tạo đám mây điểm 3D',
+    input: 'Vị trí camera và độ sâu',
+    output: 'Đám mây điểm 3D',
   },
   {
-    id: 'finding-objects',
-    title: 'Finding objects',
-    desc: 'Spotting each separate thing in the photos',
-    backendStages: ['masking', 'merging'],
-    icon: iconLoaderSvg,
+    stage: 'aligning',
+    action: 'căn chỉnh hướng không gian',
+    input: 'Không gian bị nghiêng',
+    output: 'Không gian đúng hướng',
   },
   {
-    id: 'learning-looks',
-    title: 'Learning how things look',
-    desc: 'So you can search by colour, shape or use',
-    backendStages: ['embedding'],
-    icon: iconEyeSvg,
+    stage: 'masking',
+    action: 'tách vật thể trong ảnh',
+    input: 'Ảnh chụp',
+    output: 'Mask từng vật thể',
   },
   {
-    id: 'naming-objects',
-    title: 'Naming objects',
-    desc: 'Writing a short name for each one',
-    backendStages: ['captioning'],
-    icon: iconTagSvg,
+    stage: 'merging',
+    action: 'tìm các instance trong không gian 3D',
+    input: 'Mask từ nhiều ảnh',
+    output: 'Các instance 3D',
+  },
+  {
+    stage: 'embedding',
+    action: 'trích xuất đặc trưng instance',
+    input: 'Ảnh từng instance',
+    output: 'Vector đặc trưng',
+  },
+  {
+    stage: 'captioning',
+    action: 'tạo mô tả cho instance',
+    input: 'Ảnh từng instance',
+    output: 'Tên và mô tả',
   },
 ]
+
+type StepState = 'completed' | 'current' | 'failed' | 'pending'
+
+function stepLabel(action: string, state: StepState): string {
+  return state === 'current' ? `Đang ${action}` : action[0].toUpperCase() + action.slice(1)
+}
+
+function headline(job: Job | null): string {
+  switch (job?.status) {
+    case 'succeeded':
+      return 'Đã xử lý xong'
+    case 'failed':
+      return 'Xử lý thất bại'
+    case 'cancelled':
+      return 'Đã huỷ xử lý'
+    default:
+      return 'Đang xử lý scene'
+  }
+}
+
+function elapsedText(job: Job | null): string {
+  if (!job) return 'Đang tải tiến độ…'
+  if (!job.started_at) return 'Đang chờ bắt đầu…'
+  const elapsed = formatDuration(secondsBetween(job.started_at, job.finished_at))
+  return TERMINAL.has(job.status) ? `Đã chạy ${elapsed}` : `Đã chạy được ${elapsed}`
+}
 
 function useTick(active: boolean): void {
   const [, setTick] = useState(0)
@@ -77,6 +111,9 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
   const [pollError, setPollError] = useState<string | null>(null)
   const [stopping, setStopping] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
+
+  const stepsRef = useRef<HTMLOListElement>(null)
+  const previewsSupported = useStepPreviews(stepsRef)
 
   useEffect(() => {
     let cancelled = false
@@ -110,10 +147,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
   const isStopping = running && (stopping || job.cancel_requested)
 
   async function handleCancel() {
-    if (
-      !window.confirm('Cancel this job? Its photos and unfinished reconstruction will be deleted.')
-    )
-      return
+    if (!window.confirm('Huỷ xử lý? Ảnh và kết quả đang làm dở sẽ bị xoá.')) return
     setCancelError(null)
     try {
       await cancelJob(config, jobId)
@@ -123,35 +157,30 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
     }
   }
 
-  const currentBackendStage = job?.stage ?? ''
-  let activeStepIndex = 0
-  for (let i = 0; i < PIPELINE_STEPS.length; i++) {
-    if (PIPELINE_STEPS[i].backendStages.includes(currentBackendStage)) {
-      activeStepIndex = i
-      break
-    }
-  }
-  if (job?.status === 'succeeded') {
-    activeStepIndex = PIPELINE_STEPS.length
-  }
-
-  const progressPercent = Math.min(
-    100,
-    Math.max(5, Math.round(((activeStepIndex + 0.5) / PIPELINE_STEPS.length) * 100)),
-  )
-
-  const startedAgo = job?.started_at
-    ? formatDuration(secondsBetween(job.started_at, new Date().toISOString()))
-    : ''
+  const totalSteps = PIPELINE_STEPS.length
+  const succeeded = job?.status === 'succeeded'
+  const stopped = job?.status === 'failed' || job?.status === 'cancelled'
+  const stageIndex = PIPELINE_STEPS.findIndex((step) => step.stage === job?.stage)
+  const completedSteps = succeeded ? totalSteps : Math.max(0, stageIndex)
+  const activeStep = succeeded ? undefined : PIPELINE_STEPS[stageIndex]
+  const progressPercent = activeStep
+    ? ((completedSteps + 0.5) / totalSteps) * 100
+    : (completedSteps / totalSteps) * 100
 
   const timings = new Map(job?.stages.map((s) => [s.stage, s]) ?? [])
+
+  function stepState(index: number): StepState {
+    if (index < completedSteps) return 'completed'
+    if (!activeStep || index > stageIndex) return 'pending'
+    return stopped ? 'failed' : 'current'
+  }
 
   return (
     <div className="processing-page">
       <div className="processing-container">
         <button className="btn btn-ghost back-btn" onClick={onBack} type="button">
           <img src={iconArrowLeftSvg} alt="" width={18} height={18} />
-          <span>Scenes</span>
+          <span>Danh sách scene</span>
         </button>
 
         {pollError && <div className="banner error-banner">{pollError}</div>}
@@ -159,96 +188,99 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
 
         <div className="processing-card">
           <div className="processing-card-header">
-            <h1 className="processing-scene-title">
-              {job?.status === 'failed' ? 'Build failed' : 'Building scene'}
-            </h1>
+            <h1 className="processing-scene-title">{headline(job)}</h1>
             <p className="processing-scene-meta">
-              {startedAgo ? `Started ${startedAgo} ago` : 'Waiting for worker…'}
-              {isStopping && ' · stopping…'}
+              {elapsedText(job)}
+              {isStopping && ' · đang dừng…'}
             </p>
           </div>
+
+          {job?.error && <div className="banner error-banner">{job.error}</div>}
 
           <div className="processing-progress-section">
             <div className="progress-label-row">
               <span className="progress-step-text">
-                Step {Math.min(activeStepIndex + 1, PIPELINE_STEPS.length)} of{' '}
-                {PIPELINE_STEPS.length}
-              </span>
-              <span className="progress-estimate-text">
-                {job?.status === 'succeeded'
-                  ? 'Complete'
-                  : job?.status === 'failed'
-                    ? 'Stopped'
-                    : 'In progress'}
+                {activeStep
+                  ? `Bước ${stageIndex + 1}/${totalSteps}`
+                  : `Đã xong ${completedSteps}/${totalSteps} bước`}
               </span>
             </div>
             <div className="progress-bar-track">
-              <div
-                className="progress-bar-fill"
-                style={{ width: job?.status === 'succeeded' ? '100%' : `${progressPercent}%` }}
-              />
+              <div className="progress-bar-fill" style={{ width: `${progressPercent}%` }} />
             </div>
           </div>
 
-          <div className="processing-steps-list">
+          <ol className="processing-steps-list" ref={stepsRef}>
             {PIPELINE_STEPS.map((step, idx) => {
-              const isCompleted = idx < activeStepIndex
-              const isCurrent = idx === activeStepIndex && running
-              const isPending = idx > activeStepIndex
-
-              let stepDuration = ''
-              for (const stageName of step.backendStages) {
-                const s = timings.get(stageName)
-                if (s?.started_at) {
-                  stepDuration = formatDuration(secondsBetween(s.started_at, s.finished_at))
-                }
-              }
+              const state = stepState(idx)
+              const timing = timings.get(step.stage)
+              const duration = timing
+                ? formatDuration(secondsBetween(timing.started_at, timing.finished_at))
+                : ''
 
               return (
-                <div key={step.id} className="processing-step-row">
-                  <div
-                    className={`step-icon-wrap ${
-                      isCompleted ? 'step-completed' : isCurrent ? 'step-current' : 'step-pending'
-                    }`}
-                  >
-                    {isCompleted && <img src={iconCheckSvg} alt="" width={16} height={16} />}
-                    {isCurrent && (
-                      <img src={iconLoaderSvg} alt="" className="spin" width={16} height={16} />
+                <li
+                  key={step.stage}
+                  className={`processing-step-row step-row-${state}`}
+                  aria-current={state === 'current' ? 'step' : undefined}
+                >
+                  <div className={`step-icon-wrap step-${state}`}>
+                    {state === 'completed' && (
+                      <img src={iconCheckSvg} alt="Đã xong" width={16} height={16} />
                     )}
-                    {isPending && (
-                      <img src={step.icon} alt="" width={16} height={16} style={{ opacity: 0.5 }} />
+                    {state === 'current' && (
+                      <img
+                        src={iconLoaderSvg}
+                        alt="Đang chạy"
+                        className="spin"
+                        width={16}
+                        height={16}
+                      />
                     )}
+                    {state === 'failed' && (
+                      <img src={iconAlertSvg} alt="Dừng tại đây" width={16} height={16} />
+                    )}
+                    {state === 'pending' && idx + 1}
                   </div>
 
                   <div className="step-info">
-                    <span className={`step-title ${isCurrent ? 'step-title-active' : ''}`}>
-                      {step.title}
+                    <span
+                      className={`step-title ${state === 'current' ? 'step-title-active' : ''}`}
+                    >
+                      {stepLabel(step.action, state)}
                     </span>
-                    <span className="step-desc">{step.desc}</span>
                   </div>
+
+                  {previewsSupported && (
+                    <StepPreview stage={step.stage} input={step.input} output={step.output} />
+                  )}
 
                   <div className="step-time">
-                    {isCompleted && stepDuration && (
-                      <span className="step-time-completed">{stepDuration}</span>
-                    )}
-                    {isCurrent && (
-                      <span className="step-time-active">
-                        {stepDuration ? `${stepDuration} so far` : 'working…'}
-                      </span>
+                    {state === 'current' ? (
+                      <span className="step-time-active">{duration}</span>
+                    ) : (
+                      <span className="step-time-completed">{duration}</span>
                     )}
                   </div>
-                </div>
+                </li>
               )
             })}
-          </div>
+          </ol>
 
-          <div className="cloud-note-banner">
-            <img src={iconCloudSvg} alt="" width={18} height={18} />
-            <p className="cloud-note-text">
-              You can close this page. We'll keep working, and the scene shows up in Your scenes
-              when it's ready.
+          {previewsSupported && (
+            <p className="step-preview-note">
+              Hình minh hoạ dùng một căn phòng mẫu, không phải ảnh của bạn.
             </p>
-          </div>
+          )}
+
+          {running && (
+            <div className="cloud-note-banner">
+              <img src={iconCloudSvg} alt="" width={18} height={18} />
+              <p className="cloud-note-text">
+                Bạn có thể đóng trang này, quá trình xử lý vẫn tiếp tục.
+              </p>
+            </div>
+          )}
 
           {running && (
             <div className="processing-card-actions">
@@ -258,7 +290,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
                 onClick={handleCancel}
                 disabled={isStopping}
               >
-                {isStopping ? 'Stopping…' : 'Cancel build'}
+                {isStopping ? 'Đang dừng…' : 'Huỷ xử lý'}
               </button>
             </div>
           )}
