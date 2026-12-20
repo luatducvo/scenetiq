@@ -119,8 +119,8 @@ flowchart LR
   Q --> API --> QE
   QE --> RM
   MP --> RM
-  ST -- "points.ply, instance_ids.bin, instances" --> V
-  QE -- "matches + score + anchors" --> V
+  ST -- "viewer_cloud.bin.gz, tên Instance" --> V
+  QE -- "matches + score" --> V
 ```
 
 - **Backend:** Python 3.13, FastAPI, chạy trên máy có GPU (một Jupyter GPU runtime, khởi động bằng `notebooks/gpu_server.ipynb`). Mọi route yêu cầu token (`SCENETIQ_TOKEN`).
@@ -311,12 +311,12 @@ Các model chạy ở hai nơi:
 **Các bước (`SAM2Masker.masks_for`, `infrastructure/models/sam2_masker.py`):**
 
 1. **Chuẩn bị ảnh:** mở **ảnh gốc** và thu về cạnh dài tối đa 1024 px (`mask_input_size`), không dùng ảnh 504 px của DA3, để giữ các vật nhỏ.
-2. **SAM2 Automatic Mask Generator** (`sam2.1-hiera-large`): lưới 48×48 điểm prompt, `pred_iou_thresh=0.8`, `stability_score_thresh=0.9`, chạy dưới `torch.autocast(bfloat16)`. Mỗi ảnh gọi một checkpoint để hỗ trợ huỷ.
-3. **Thu nhỏ mask về độ phân giải depth** (`downsample_masks`): resize bằng box filter; một pixel thuộc mask khi ít nhất một nửa diện tích của nó nằm trong mask.
+2. **SAM2 trên lưới điểm** (`sam2.1-hiera-large`, `PointGridSegmenter`): lưới 48×48 điểm prompt, mỗi lượt 256 điểm (giảm một nửa khi thiếu bộ nhớ GPU), mỗi điểm cho ba mask. Các bước và ngưỡng giống Automatic Mask Generator của SAM2: giữ mask có predicted IoU trên 0,8 và độ ổn định từ 0,9, rồi NMS theo bbox ở ngưỡng 0,7. Chạy dưới `torch.autocast(bfloat16)`. Mỗi ảnh gọi một checkpoint để hỗ trợ huỷ.
+3. **Thu nhỏ mask về độ phân giải depth** (`box_weights`), thực hiện trên GPU và trước NMS: resize bằng box filter; một pixel thuộc mask khi ít nhất một nửa diện tích của nó nằm trong mask.
 4. **Chọn mask** (`select_masks`): bỏ mask có diện tích nhỏ hơn 0,1% ảnh, sắp theo predicted IoU giảm dần (sắp ổn định), giữ tối đa **255 mask mỗi ảnh** (`MAX_MASKS_PER_VIEW`).
 5. Model SAM2 được giải phóng trong `finally`.
 
-Bước 1, 3 và 4 chạy ở thread khác (`segment_photos`) trong lúc SAM2 xử lý ảnh kế tiếp, nên GPU không phải chờ.
+Bước 1 chạy ở thread khác (`segment_photos`) trong lúc SAM2 xử lý ảnh trước đó. Mask nằm trên GPU cho tới khi NMS xong và chỉ được chuyển về CPU một lần mỗi ảnh, nên GPU không phải chờ CPU giữa các lượt điểm.
 
 **Tuỳ chọn số View được mask.** `PerceptionLayer(mask_views=n)` chỉ mask $n$ View, chọn tham lam bằng `view_selection.covering_views`: lấy mẫu 50 000 điểm, mỗi bước chọn View thấy nhiều điểm nhất trong số các điểm chưa được hai View đã chọn nhìn thấy; các View còn lại không có mask. Cấu hình mặc định mask mọi View.
 
@@ -874,7 +874,7 @@ $$
 \text{kết quả} = \Bigl\{t : \operatorname{Score}^*(t) \ge 0.5\cdot\max_{t'}\operatorname{Score}^*(t')\Bigr\}
 $$
 
-   Với mỗi Instance target giữ phép gán tốt nhất (đồng thời biết Anchor nào đã thoả, trả về để viewer tô cùng). Sắp theo điểm, hoà thì theo thứ hạng phrase của target.
+   Với mỗi Instance target giữ phép gán tốt nhất (đồng thời biết Anchor nào đã thoả). Sắp theo điểm, hoà thì theo thứ hạng phrase của target.
 6. **Suy biến an toàn:** nếu không tổ hợp nào có điểm dương (ví dụ trong cảnh có sofa nhưng không đèn nào thoả quan hệ), hệ thống trả lời như Plain Query với phrase của target và đặt `relations_applied=false` để giao diện báo cho người dùng.
 
 **Vì sao dùng tích.** Đây là phép AND mềm: một ràng buộc bằng 0 loại cả tổ hợp, và mọi ràng buộc phải được thoả cùng lúc. Điểm phrase cũng vào tích: khi nhiều Anchor cùng thoả quan hệ, Anchor khớp tên hơn được chọn; số mũ $\beta=0{,}5$ làm ảnh hưởng của Anchor nhẹ hơn target.
@@ -896,7 +896,7 @@ $$
 | A | 0,2 m | 0,779 | 1,0 | **0,779** | ✓ |
 | B | 2,5 m | 0,044 | 0,8 | 0,035 | ✗ |
 
-Chỉ đèn A được trả về, kèm Anchor là sofa để viewer tô cùng.
+Chỉ đèn A được trả về, kèm Anchor là sofa.
 
 ### 6.7 Xếp hạng lại bằng Qwen3-VL (`reranker.py`) *(C)*
 
@@ -920,13 +920,9 @@ Bước này dùng trong ứng dụng tương tác; số liệu Grounding ở m�
 | Trường | Ý nghĩa |
 |---|---|
 | `matches[].score` | Plain: $\text{score}_i$ ở mục 6.4 bước (5); Spatial: $\operatorname{Score}^*(t)$. Dùng làm vị trí trên thang màu heatmap |
-| `image_score`, `caption_score`, `caption_aspect` | $s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$: giải thích vì sao khớp |
-| `anchors` | Các Instance làm mốc trong phép gán tốt nhất (id + phrase) |
-| `relations_stated` / `relations_applied` | Query có nêu quan hệ không / quan hệ có được áp dụng không |
-| `unsupported` | Phần câu không biểu diễn được (phủ định, đếm…; Relation theo góc nhìn khi cảnh không có camera nào) |
-| `parse_failed` | Parser thất bại, hệ thống đã dùng toàn bộ câu như một phrase |
+| `relations_applied` | Quan hệ trong Query có được áp dụng không |
 
-`Answer` nội bộ có thêm cờ `reranked` (Qwen3-VL đã chọn lại ứng viên đầu), được ghi trong kết quả đánh giá.
+API chỉ trả về những gì viewer dùng. `Answer` nội bộ còn giữ, phục vụ đánh giá: `image_score`, `caption_score` và `caption_aspect` của mỗi match ($s^{\text{img}}_i$, $s^{\text{cap}}_i$, $a^*_i$), `anchors` của phép gán tốt nhất, `relations_stated`, `unsupported` (phần câu không biểu diễn được: phủ định, đếm…; Relation theo góc nhìn khi cảnh không có camera nào), `parse_failed` (đã dùng toàn bộ câu như một phrase) và `reranked` (Qwen3-VL đã chọn lại ứng viên đầu).
 
 ---
 
@@ -942,7 +938,7 @@ Bước này dùng trong ứng dụng tương tác; số liệu Grounding ở m�
 ### 7.2 JobRunner
 
 - Mỗi lúc chỉ một job (`reserve`/`release`); job chạy ở thread nền.
-- `StoreJobReporter` ghi Stage hiện tại, thời điểm bắt đầu từng Stage và các ghi chú (note) vào SQLite; `progress(total)` trả về hàm checkpoint vừa kiểm tra huỷ vừa log tiến độ. Frontend poll `GET /jobs/{id}` để hiển thị tiến độ và thời gian từng Stage.
+- `StoreJobReporter` ghi Stage hiện tại, thời điểm bắt đầu từng Stage và các ghi chú (note) vào SQLite; `progress(total)` trả về hàm checkpoint vừa kiểm tra huỷ vừa log tiến độ. Frontend poll `GET /jobs/{id}` để hiển thị mỗi Stage thành một bước có nhãn ngắn, thời gian và hình minh hoạ three.js cho đầu vào, đầu ra trên một căn phòng mẫu, cùng thông báo lỗi khi job hỏng.
 - Huỷ: `POST /jobs/{id}/cancel` bật một `threading.Event`; Pipeline dừng ở checkpoint kế tiếp (`JobCancelledError`), thư mục Scene bị xoá, bản ghi và sự kiện được giữ.
 - Khi backend khởi động lại, các job chưa xong được đánh dấu thất bại.
 
@@ -954,6 +950,7 @@ SQLite: bảng Scene (trạng thái, Stage, lỗi, thời gian, số Instance) v
 |---|---|
 | `points.ply` | PLY nhị phân little-endian: x, y, z float32 + r, g, b uint8 (tự encode/decode) |
 | `instance_ids.bin` | int32 LE, **một giá trị cho mỗi điểm, cùng thứ tự với PLY** ($-1$ = không thuộc Instance) |
+| `viewer_cloud.bin.gz` | Dữ liệu viewer tải về, nén gzip: tọa độ trên lưới 16 bit, màu và instance id, cùng thứ tự điểm; tạo từ hai tệp trên |
 | `instances.json` | Mỗi Instance: id, centroid, bbox_min, bbox_max, Caption (name, synonyms, 4 Aspect), số điểm, độ tin cậy, màu trung vị |
 | `embeddings.npy` | $(N_{\text{inst}}, D)$ embedding Embed 5 Pro |
 | `caption_embeddings.npy` | $(N_{\text{inst}}, 4, D')$: mỗi Instance một hàng cho mỗi Aspect **theo đúng thứ tự enum** identity, appearance, material, use; hàng toàn 0 nghĩa là Aspect trống. Thứ tự này là một phần của định dạng lưu trữ |
@@ -968,16 +965,16 @@ Một Scene đã lưu giữ embedding của các model đã dựng nó; Query tr
 |---|---|
 | `POST /captures`, `POST /captures/{id}/views` | Upload Capture |
 | `POST /scenes`, `GET /scenes`, `DELETE /scenes/{id}` | Tạo, liệt kê, xoá Scene |
-| `GET /scenes/{id}/points`, `GET /scenes/{id}/instance-ids`, `GET /scenes/{id}/instances` | Tải PLY, instance id theo điểm, danh sách Instance (id, centroid, bbox, tên trong Caption) |
+| `GET /scenes/{id}/viewer-cloud`, `GET /scenes/{id}/instances` | Tải point cloud đã nén kèm instance id theo điểm, danh sách Instance (id, tên trong Caption) |
 | `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | Trạng thái, Stage và thời gian từng Stage, ghi chú; huỷ job |
 | `POST /scenes/{id}/query` | Query (kèm camera người xem tuỳ chọn) |
 | `GET /health`, `GET /options` | Trạng thái backend (có job đang chạy không); tham số cho frontend (giới hạn số ảnh, kích thước và chất lượng ảnh upload) |
 
 ### 7.5 Viewer 3D (Three.js)
 
-- Tải `points.ply` + `instance_ids.bin`, render bằng `THREE.Points`; kích thước điểm là $\max(r/400,\ 0{,}004)$ nhân hệ số người dùng chọn, với $r$ là bán kính bounding sphere; camera đặt hướng `up = (0, −1, 0)` khớp với Stage Aligning.
-- **Chế độ tô theo Instance** (`highlight.ts`): Instance thứ $i$ có hue $(i \cdot 0{,}618034) \bmod 1$ (bước tỉ lệ vàng, để các id liền nhau có màu khác hẳn nhau), độ bão hoà 0,85, luân phiên 3 mức sáng (0,5 / 0,65 / 0,38); điểm không thuộc Instance tô xám. Rê chuột (hoặc chạm trên thiết bị cảm ứng) để xem tên vật (raycast điểm → instance id → tên trong Caption).
-- **Heatmap kết quả Query:** mỗi match được tô theo `score` $\in[0,1]$ trên thang HSL từ xanh dương (hue 0,66) đến đỏ (hue 0); kèm thông tin Anchor của Spatial Query.
+- Tải `viewer_cloud.bin.gz`, render bằng `THREE.Points`; kích thước điểm là $\max(r/400,\ 0{,}004)$ nhân hệ số người dùng chọn, với $r$ là bán kính bounding sphere; camera đặt hướng `up = (0, −1, 0)` khớp với Stage Aligning.
+- **Chế độ tô theo Instance** (`highlight.ts`): Instance thứ $i$ có hue $(i \cdot 0{,}618034) \bmod 1$ (bước tỉ lệ vàng, để các id liền nhau có màu khác hẳn nhau), độ bão hoà 0,85, luân phiên 3 mức sáng (0,5 / 0,65 / 0,38); điểm không thuộc Instance tô xám. Rê chuột (hoặc chạm trên thiết bị cảm ứng) để xem tên vật (raycast điểm → instance id → tên trong Caption). Chế độ này dùng được cả khi đang có kết quả Query; kết quả mới sẽ chuyển lại về heatmap. Nút đặt lại xoá Query, tắt chế độ này và đưa camera về vị trí ban đầu.
+- **Heatmap kết quả Query:** mỗi match được tô theo `score` $\in[0,1]$ trên thang HSL từ xanh dương (hue 0,66) đến đỏ (hue 0).
 - Mỗi Query gửi kèm vị trí và hướng của camera đang xem, để trái/phải/trước/sau được hiểu theo góc nhìn của người dùng.
 
 ---
@@ -1140,6 +1137,6 @@ Chi tiết:
 | Spatial phụ thuộc vào gì? | Bbox và hướng trọng lực. Nếu các View không đồng thuận về hướng lên, cảnh không được xoay và hệ thống báo cho người dùng. Bbox căn theo trục là một xấp xỉ. |
 | Vì sao khoảng cách tương đối với kích thước cảnh? | Thang đo của depth ước lượng có thể lệch, và "gần" phụ thuộc kích thước không gian. |
 | Các hằng số (0,5, 0,9, 0,1…) lấy từ đâu? | Chọn theo kinh nghiệm. Bộ đánh giá ScanNet++ ghi lại mọi lần parse, khớp nhãn và embedding trên GPU; `replay.py` chạy lại phần xếp hạng trên CPU để đo tác động của từng hằng số trên cùng bộ Query. |
-| Trái/phải phụ thuộc góc nhìn, xử lý thế nào? | Frontend gửi kèm vị trí và hướng của camera đang xem; trái/phải/trước/sau được tính theo trục của camera đó trên mặt phẳng ngang. Gọi API không kèm camera thì dùng camera chụp nhìn thẳng nhất vào Anchor làm viewer mặc định; cảnh không có camera nào thì các quan hệ này bị bỏ và báo trong `unsupported`. |
+| Trái/phải phụ thuộc góc nhìn, xử lý thế nào? | Frontend gửi kèm vị trí và hướng của camera đang xem; trái/phải/trước/sau được tính theo trục của camera đó trên mặt phẳng ngang. Gọi API không kèm camera thì dùng camera chụp nhìn thẳng nhất vào Anchor làm viewer mặc định; cảnh không có camera nào thì các quan hệ này bị bỏ và ghi trong `unsupported` của `Answer` nội bộ. |
 | Vì sao ngưỡng MaskClustering thấp hơn bài báo? | Mask SAM2 tự động chia một vật thành nhiều mảnh, nên các mảnh của cùng một vật hiếm khi đạt tỉ lệ chứa 0,8 và đồng thuận 0,9 của bài báo; ngưỡng 0,3 cho phép các mảnh này gộp lại. |
 | Vì sao hai tầng đầu là Protocol? | Để đánh giá từng tầng trên đầu vào ground truth (`gt`, `gt-mesh`, `gt-instances`) và để thay phương pháp dựng hình hay phân đoạn mà không đổi tầng Grounding. |

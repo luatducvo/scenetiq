@@ -1,10 +1,12 @@
+import time
 from collections.abc import Callable, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import numpy.typing as npt
+from loguru import logger
 from PIL import Image
 
 from scenetiq.domain.instance_map import ViewMasks
@@ -15,11 +17,16 @@ MAX_MASKS_PER_VIEW = 255
 
 _MODEL_ID = "facebook/sam2.1-hiera-large"
 _POINTS_PER_SIDE = 48
+_POINTS_PER_BATCH = 256
+_MIN_POINTS_PER_BATCH = 16
+_MASKS_PER_RESIZE = 128
 _MASK_LONG_SIDE = 1024
 _PRED_IOU_THRESH = 0.8
 _STABILITY_SCORE_THRESH = 0.9
+_STABILITY_OFFSET = 1.0
+_BOX_NMS_THRESH = 0.7
 _MIN_AREA_FRACTION = 0.001
-_FINISHING_VIEWS = 2
+_HALF_COVERED = 0.5 - 1e-4
 
 
 def select_masks(
@@ -29,7 +36,7 @@ def select_masks(
     min_area: int = 0,
 ) -> tuple[npt.NDArray[np.uint8], npt.NDArray[np.float32]]:
     s = np.asarray(scores, dtype=np.float32)
-    areas = masks.reshape(len(masks), -1).sum(axis=1)
+    areas = masks.sum(axis=(1, 2))
     candidates = np.flatnonzero(areas >= min_area)
     order = candidates[np.argsort(-s[candidates], kind="stable")][:max_masks]
     return masks[order].astype(np.uint8), s[order]
@@ -42,29 +49,25 @@ def mask_input_size(width: int, height: int, long_side: int) -> tuple[int, int]:
     return max(1, round(width * scale)), max(1, round(height * scale))
 
 
-def downsample_masks(
-    masks: npt.NDArray[np.bool_], width: int, height: int
-) -> npt.NDArray[np.bool_]:
-    if masks.shape[1:] == (height, width):
-        return masks.astype(bool)
-    out = np.zeros((len(masks), height, width), dtype=bool)
-    for i, mask in enumerate(masks):
-        small = Image.fromarray(mask.astype(np.uint8) * 255).resize(
-            (width, height), Image.Resampling.BOX
-        )
-        out[i] = np.asarray(small) >= 128
-    return out
+def box_weights(source: int, target: int) -> npt.NDArray[np.float32]:
+    scale = source / target
+    reach = max(scale, 1.0) / 2
+    centers = (np.arange(target) + 0.5) * scale
+    first = np.maximum((centers - reach + 0.5).astype(int), 0)
+    last = np.minimum((centers + reach + 0.5).astype(int), source)
+    pixels = np.arange(source)
+    inside = (pixels >= first[:, None]) & (pixels < last[:, None])
+    return (inside / inside.sum(axis=1, keepdims=True)).astype(np.float32)
 
 
-def segment_photos[P, R, M](
+def segment_photos[P, M](
     paths: Sequence[Path],
     load: Callable[[Path], P],
-    segment: Callable[[P], R],
-    finish: Callable[[R], M],
+    segment: Callable[[P], M],
     checkpoint: Callable[[], None] | None = None,
 ) -> list[M]:
-    finished: list[Future[M]] = []
-    with ThreadPoolExecutor(1) as loader, ThreadPoolExecutor(_FINISHING_VIEWS) as finisher:
+    segmented: list[M] = []
+    with ThreadPoolExecutor(1) as loader:
         upcoming = loader.submit(load, paths[0]) if paths else None
         for number in range(len(paths)):
             if checkpoint is not None:
@@ -73,52 +76,134 @@ def segment_photos[P, R, M](
             photo = upcoming.result()
             if number + 1 < len(paths):
                 upcoming = loader.submit(load, paths[number + 1])
-            if number >= _FINISHING_VIEWS:
-                finished[number - _FINISHING_VIEWS].result()
-            finished.append(finisher.submit(finish, segment(photo)))
-        return [future.result() for future in finished]
+            segmented.append(segment(photo))
+    return segmented
 
 
 def load_photo(path: Path) -> npt.NDArray[np.uint8]:
     with Image.open(path) as photo:
         rgb = photo.convert("RGB")
     rgb = rgb.resize(mask_input_size(*rgb.size, _MASK_LONG_SIDE))
-    return np.ascontiguousarray(np.asarray(rgb))
+    return np.array(rgb)
 
 
-def view_masks(records: list[dict[str, Any]], width: int, height: int) -> ViewMasks:
-    if not records:
-        return ViewMasks(
-            masks=np.zeros((0, height, width), dtype=np.uint8),
-            scores=np.zeros(0, dtype=np.float32),
+class PointGridSegmenter:
+    def __init__(self, predictor: Any, synchronize: Callable[[], None]) -> None:
+        self.points_per_batch = _POINTS_PER_BATCH
+        self.model_seconds = 0.0
+        self.mask_seconds = 0.0
+        self._predictor = predictor
+        self._synchronize = synchronize
+
+    def segment(self, photo: npt.NDArray[np.uint8], width: int, height: int) -> ViewMasks:
+        import torch
+
+        while True:
+            try:
+                return self._segment(photo, width, height)
+            except torch.OutOfMemoryError:
+                if self.points_per_batch <= _MIN_POINTS_PER_BATCH:
+                    raise
+            self.points_per_batch //= 2
+            logger.warning("SAM2 ran out of GPU memory; {} points at once", self.points_per_batch)
+            free_gpu_memory()
+
+    def _segment(self, photo: npt.NDArray[np.uint8], width: int, height: int) -> ViewMasks:
+        import torch
+        from sam2.utils.amg import build_point_grid
+        from torchvision.ops import nms
+
+        started = self._now()
+        self._predictor.set_image(photo)
+        photo_height, photo_width = photo.shape[:2]
+        grid = build_point_grid(_POINTS_PER_SIDE) * np.array([photo_width, photo_height])
+        points = self._predictor._transforms.transform_coords(
+            torch.as_tensor(grid, dtype=torch.float32, device=self._predictor.device),
+            normalize=True,
+            orig_hw=(photo_height, photo_width),
         )
-    masks = downsample_masks(
-        np.stack([r["segmentation"] for r in records]).astype(bool), width, height
-    )
-    scores = np.array([r["predicted_iou"] for r in records], dtype=np.float32)
-    kept, kept_scores = select_masks(
-        masks, scores, min_area=int(_MIN_AREA_FRACTION * height * width)
-    )
-    return ViewMasks(masks=kept, scores=kept_scores)
+        rows = self._on_device(box_weights(photo_height, height))
+        columns = self._on_device(box_weights(photo_width, width)).T
+        found = []
+        for batch in points.split(self.points_per_batch):
+            logits, ious = self._decode(batch)
+            decoded = self._now()
+            self.model_seconds += decoded - started
+            for part, part_ious in zip(
+                logits.split(_MASKS_PER_RESIZE), ious.split(_MASKS_PER_RESIZE), strict=True
+            ):
+                found.append(
+                    self._stable_masks(part, part_ious, (photo_height, photo_width), rows, columns)
+                )
+            started = self._now()
+            self.mask_seconds += started - decoded
+        masks, boxes, scores = (torch.cat(parts) for parts in zip(*found, strict=True))
+        kept = nms(boxes, scores, _BOX_NMS_THRESH)
+        selected, selected_scores = select_masks(
+            masks[kept].cpu().numpy(),
+            scores[kept].cpu().numpy(),
+            min_area=int(_MIN_AREA_FRACTION * height * width),
+        )
+        self.mask_seconds += self._now() - started
+        return ViewMasks(masks=selected, scores=selected_scores)
+
+    def _decode(self, points: Any) -> tuple[Any, Any]:
+        import torch
+
+        model, features = self._predictor.model, self._predictor._features
+        labels = torch.ones((len(points), 1), dtype=torch.int, device=points.device)
+        sparse, dense = model.sam_prompt_encoder(
+            points=(points[:, None], labels), boxes=None, masks=None
+        )
+        logits, ious, _, _ = model.sam_mask_decoder(
+            image_embeddings=features["image_embed"],
+            image_pe=model.sam_prompt_encoder.get_dense_pe(),
+            sparse_prompt_embeddings=sparse,
+            dense_prompt_embeddings=dense,
+            multimask_output=True,
+            repeat_image=True,
+            high_res_features=features["high_res_feats"],
+        )
+        good = ious > _PRED_IOU_THRESH
+        return logits[good], ious[good]
+
+    def _stable_masks(
+        self, logits: Any, ious: Any, photo_size: tuple[int, int], rows: Any, columns: Any
+    ) -> tuple[Any, Any, Any]:
+        import torch
+        from sam2.utils.amg import batched_mask_to_box, calculate_stability_score
+
+        resized = torch.nn.functional.interpolate(
+            logits[:, None].float(), photo_size, mode="bilinear", align_corners=False
+        )[:, 0]
+        stable = calculate_stability_score(resized, 0.0, _STABILITY_OFFSET)
+        kept = stable >= _STABILITY_SCORE_THRESH
+        masks = resized[kept] > 0.0
+        with torch.autocast(masks.device.type, enabled=False):
+            covered = rows @ masks.float() @ columns
+        return covered >= _HALF_COVERED, batched_mask_to_box(masks).float(), ious[kept].float()
+
+    def _on_device(self, weights: npt.NDArray[np.float32]) -> Any:
+        import torch
+
+        return torch.as_tensor(weights, device=self._predictor.device)
+
+    def _now(self) -> float:
+        self._synchronize()
+        return time.perf_counter()
 
 
 class SAM2Masker:
     def __init__(self) -> None:
-        self._generator: Any = None
+        self._predictor: Any = None
 
     def _load(self) -> Any:
-        if self._generator is None:
-            from sam2.automatic_mask_generator import SAM2AutomaticMaskGenerator
+        if self._predictor is None:
             from sam2.build_sam import build_sam2_hf
+            from sam2.sam2_image_predictor import SAM2ImagePredictor
 
-            model = build_sam2_hf(_MODEL_ID, device="cuda")
-            self._generator = SAM2AutomaticMaskGenerator(
-                model,
-                points_per_side=_POINTS_PER_SIDE,
-                pred_iou_thresh=_PRED_IOU_THRESH,
-                stability_score_thresh=_STABILITY_SCORE_THRESH,
-            )
-        return self._generator
+            self._predictor = SAM2ImagePredictor(build_sam2_hf(_MODEL_ID, device="cuda"))
+        return self._predictor
 
     def masks_for(
         self,
@@ -129,7 +214,7 @@ class SAM2Masker:
         try:
             return self._generate(view_data, image_paths, checkpoint)
         finally:
-            self._generator = None
+            self._predictor = None
             free_gpu_memory()
 
     def _generate(
@@ -140,13 +225,26 @@ class SAM2Masker:
     ) -> list[ViewMasks]:
         import torch
 
-        generator = self._load()
+        segmenter = PointGridSegmenter(self._load(), torch.cuda.synchronize)
         _, height, width, _ = view_data.images.shape
+        torch.cuda.reset_peak_memory_stats()
+        started = time.perf_counter()
         with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
-            return segment_photos(
+            found = segment_photos(
                 image_paths,
                 load_photo,
-                generator.generate,
-                lambda records: view_masks(records, width, height),
+                lambda photo: segmenter.segment(photo, width, height),
                 checkpoint,
             )
+        logger.info(
+            "Masked {} Views in {:.1f} s: SAM2 {:.1f} s, mask filtering {:.1f} s; "
+            "{} points at once, peak GPU memory {:.1f} GiB on {}",
+            len(found),
+            time.perf_counter() - started,
+            segmenter.model_seconds,
+            segmenter.mask_seconds,
+            segmenter.points_per_batch,
+            torch.cuda.max_memory_allocated() / 2**30,
+            torch.cuda.get_device_name(),
+        )
+        return found

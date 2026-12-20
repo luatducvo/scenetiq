@@ -30,33 +30,20 @@ def delete_scene(backend: BackendDep, scene_id: str) -> None:
     backend.delete_scene.run(scene_id)
 
 
-@router.get("/scenes/{scene_id}/points", response_class=FileResponse, responses=BINARY_RESPONSE)
-def get_points(backend: BackendDep, scene_id: str) -> FileResponse:
-    path = ready_reconstructions(backend, scene_id).points_path(scene_id)
-    return FileResponse(path, media_type="application/octet-stream")
-
-
 @router.get(
-    "/scenes/{scene_id}/instance-ids", response_class=FileResponse, responses=BINARY_RESPONSE
+    "/scenes/{scene_id}/viewer-cloud", response_class=FileResponse, responses=BINARY_RESPONSE
 )
-def get_instance_ids(backend: BackendDep, scene_id: str) -> FileResponse:
-    path = ready_reconstructions(backend, scene_id).instance_ids_path(scene_id)
-    return FileResponse(path, media_type="application/octet-stream")
+def get_viewer_cloud(backend: BackendDep, scene_id: str) -> FileResponse:
+    path = ready_reconstructions(backend, scene_id).viewer_cloud_path(scene_id)
+    return FileResponse(
+        path, media_type="application/octet-stream", headers={"Content-Encoding": "gzip"}
+    )
 
 
 @router.get("/scenes/{scene_id}/instances")
 def get_instances(backend: BackendDep, scene_id: str) -> list[InstanceOut]:
     instances = ready_reconstructions(backend, scene_id).load_instances(scene_id)
-    return [
-        InstanceOut(
-            instance_id=inst.instance_id,
-            centroid=inst.centroid.tolist(),
-            bbox_min=inst.bbox_min.tolist(),
-            bbox_max=inst.bbox_max.tolist(),
-            name=inst.caption.name,
-        )
-        for inst in instances
-    ]
+    return [InstanceOut(instance_id=i.instance_id, name=i.caption.name) for i in instances]
 
 
 def _scene_summary(record: SceneRecord) -> SceneOut:

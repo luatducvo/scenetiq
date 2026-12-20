@@ -2,7 +2,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from scenetiq.domain.instance import Aspect
 from scenetiq.domain.job import JobStatus
 
 ID_PATTERN = "^[0-9a-f]{32}$"
@@ -81,9 +80,6 @@ class JobOut(BaseModel):
 
 class InstanceOut(BaseModel):
     instance_id: int
-    centroid: tuple[float, float, float]
-    bbox_min: tuple[float, float, float]
-    bbox_max: tuple[float, float, float]
     name: str
 
 
@@ -97,18 +93,9 @@ class QueryIn(BaseModel):
     viewer: ViewerIn | None = None
 
 
-class AnchorOut(BaseModel):
-    instance_id: int
-    phrase: str
-
-
 class MatchOut(BaseModel):
     instance_id: int
     score: float
-    image_score: float
-    caption_score: float
-    caption_aspect: Aspect
-    anchors: list[AnchorOut]
 
 
 class CancelOut(BaseModel):
@@ -119,6 +106,3 @@ class CancelOut(BaseModel):
 class QueryOut(BaseModel):
     matches: list[MatchOut]
     relations_applied: bool
-    relations_stated: bool
-    unsupported: list[str]
-    parse_failed: bool

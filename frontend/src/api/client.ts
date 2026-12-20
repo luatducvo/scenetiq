@@ -192,21 +192,24 @@ export async function listScenes(cfg: BackendConfig): Promise<SceneSummary[]> {
   return (await request(cfg, '/scenes')).json()
 }
 
-export async function getPointCloud(cfg: BackendConfig, sceneId: string): Promise<ArrayBuffer> {
-  return (await request(cfg, `/scenes/${sceneId}/points`)).arrayBuffer()
+export async function getViewerCloud(
+  cfg: BackendConfig,
+  sceneId: string,
+  signal: AbortSignal,
+): Promise<ArrayBuffer> {
+  return (await request(cfg, `/scenes/${sceneId}/viewer-cloud`, { signal })).arrayBuffer()
 }
 
 export async function deleteScene(cfg: BackendConfig, sceneId: string): Promise<void> {
   await request(cfg, `/scenes/${sceneId}`, { method: 'DELETE' })
 }
 
-export async function getInstanceIds(cfg: BackendConfig, sceneId: string): Promise<Int32Array> {
-  const buf = await (await request(cfg, `/scenes/${sceneId}/instance-ids`)).arrayBuffer()
-  return new Int32Array(buf)
-}
-
-export async function getInstances(cfg: BackendConfig, sceneId: string): Promise<InstanceInfo[]> {
-  return (await request(cfg, `/scenes/${sceneId}/instances`)).json()
+export async function getInstances(
+  cfg: BackendConfig,
+  sceneId: string,
+  signal: AbortSignal,
+): Promise<InstanceInfo[]> {
+  return (await request(cfg, `/scenes/${sceneId}/instances`, { signal })).json()
 }
 
 export type QueryViewer = Schemas['ViewerIn']

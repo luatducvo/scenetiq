@@ -46,6 +46,7 @@ export function useSceneQuery(
     latestQuery.current += 1
     setQuerying(false)
     setResult(null)
+    setError(null)
     setText('')
   }
 

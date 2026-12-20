@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from loguru import logger
 
 from scenetiq.bootstrap import Models, build_backend, build_models
@@ -29,6 +30,7 @@ def create_app(settings: Settings, models: Models) -> FastAPI:
         logger.info("SceneTIQ stopped")
 
     app = FastAPI(title="SceneTIQ", lifespan=lifespan, dependencies=[Depends(require_token)])
+    app.add_middleware(GZipMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

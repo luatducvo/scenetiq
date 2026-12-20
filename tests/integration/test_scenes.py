@@ -7,6 +7,7 @@ from scenetiq.domain.instance import Caption
 from tests.integration.conftest import Backend
 from tests.support.factories import make_instance
 from tests.support.pipelines import small_reconstruction
+from tests.support.viewer_cloud import decode_viewer_cloud
 
 
 @pytest.fixture
@@ -29,6 +30,7 @@ def test_the_scene_directory_keeps_its_format(backend: Backend, scene_id: str) -
         "instance_ids.bin",
         "instances.json",
         "points.ply",
+        "viewer_cloud.bin.gz",
     ]
     rows = json.loads((directory / "instances.json").read_text())
     assert rows[0] == {
@@ -54,22 +56,35 @@ def test_the_scene_directory_keeps_its_format(backend: Backend, scene_id: str) -
         assert cameras.files == ["cam_to_world"]
 
 
-def test_points_and_instance_ids_are_served_in_the_same_order(
+def test_the_viewer_cloud_holds_points_colors_and_instance_ids(
     backend: Backend, scene_id: str
 ) -> None:
-    points = backend.client.get(f"/scenes/{scene_id}/points")
-    assert points.headers["content-type"] == "application/octet-stream"
-    header, _, body = points.content.partition(b"end_header\n")
-    assert b"element vertex 3" in header
-    assert len(body) == 3 * 15
-    ids = backend.client.get(f"/scenes/{scene_id}/instance-ids").content
-    assert np.frombuffer(ids, dtype="<i4").tolist() == [0, 1, -1]
+    reply = backend.client.get(f"/scenes/{scene_id}/viewer-cloud")
+    assert reply.headers["content-type"] == "application/octet-stream"
+    assert reply.headers["content-encoding"] == "gzip"
+    expected = small_reconstruction()
+    points, colors, ids = decode_viewer_cloud(reply.content)
+    assert np.allclose(points, expected.points, atol=1e-4)
+    assert np.array_equal(colors, expected.colors)
+    assert ids.tolist() == [0, 1, -1]
+
+
+def test_a_scene_stored_without_a_viewer_cloud_gets_one(backend: Backend, scene_id: str) -> None:
+    path = backend.root / "scenes" / scene_id / "reconstruction" / "viewer_cloud.bin.gz"
+    stored = path.read_bytes()
+    path.unlink()
+    assert backend.client.get(f"/scenes/{scene_id}/viewer-cloud").status_code == 200
+    assert path.read_bytes() == stored
+
+
+def test_a_large_json_reply_is_compressed(backend: Backend) -> None:
+    reply = backend.client.get("/openapi.json")
+    assert reply.headers["content-encoding"] == "gzip"
 
 
 def test_instances_are_listed(backend: Backend, scene_id: str) -> None:
     rows = backend.client.get(f"/scenes/{scene_id}/instances").json()
-    assert [(r["instance_id"], r["name"]) for r in rows] == [(0, "chair"), (1, "table")]
-    assert rows[1]["bbox_min"] == [2.0, 0.0, 0.0]
+    assert rows == [{"instance_id": 0, "name": "chair"}, {"instance_id": 1, "name": "table"}]
 
 
 def test_a_query_returns_the_matching_instance(backend: Backend, scene_id: str) -> None:
@@ -79,20 +94,8 @@ def test_a_query_returns_the_matching_instance(backend: Backend, scene_id: str) 
     )
     assert reply.status_code == 200
     assert reply.json() == {
-        "matches": [
-            {
-                "instance_id": 0,
-                "score": 1.0,
-                "image_score": 1.0,
-                "caption_score": 1.0,
-                "caption_aspect": "identity",
-                "anchors": [],
-            }
-        ],
+        "matches": [{"instance_id": 0, "score": 1.0}],
         "relations_applied": False,
-        "relations_stated": False,
-        "unsupported": [],
-        "parse_failed": False,
     }
 
 
@@ -115,7 +118,7 @@ def test_a_query_without_stored_embeddings_conflicts(backend: Backend) -> None:
 
 
 def test_an_unknown_scene_is_not_found(backend: Backend) -> None:
-    for path in ("points", "instance-ids", "instances"):
+    for path in ("viewer-cloud", "instances"):
         assert backend.client.get(f"/scenes/unknown/{path}").status_code == 404
     assert backend.client.post("/scenes/unknown/query", json={"text": " "}).status_code == 404
     assert backend.client.delete("/scenes/unknown").status_code == 404

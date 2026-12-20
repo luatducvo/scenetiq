@@ -96,6 +96,7 @@ src.exclude = [ ".repos", "frontend" ]
 analysis.allowed-unresolved-imports = [
   "open3d.**",
   "torch.**",
+  "torchvision.**",
   "sam2.**",
   "geocalib.**",
   "depth_anything_3.**",
