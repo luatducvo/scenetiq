@@ -774,11 +774,6 @@ body {
   font-weight: 500;
   letter-spacing: -0.07px;
 }
-.progress-estimate-text {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
 .progress-bar-track {
   height: 8px;
   background-color: var(--bg-subtle);

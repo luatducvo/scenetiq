@@ -21,7 +21,8 @@ const TERMINAL = new Set(['succeeded', 'failed', 'cancelled'])
 
 interface PipelineStep {
   stage: PreviewStage
-  action: string
+  title: string
+  activeTitle: string
   input: string
   output: string
 }
@@ -29,72 +30,75 @@ interface PipelineStep {
 const PIPELINE_STEPS: PipelineStep[] = [
   {
     stage: 'reconstructing',
-    action: 'tái tạo không gian 3D',
-    input: 'Ảnh chụp',
-    output: 'Vị trí camera và độ sâu',
+    title: 'Reconstruct the 3D space',
+    activeTitle: 'Reconstructing the 3D space',
+    input: 'Photos',
+    output: 'Camera poses and depth',
   },
   {
     stage: 'fusing',
-    action: 'tạo đám mây điểm 3D',
-    input: 'Vị trí camera và độ sâu',
-    output: 'Đám mây điểm 3D',
+    title: 'Build the point cloud',
+    activeTitle: 'Building the point cloud',
+    input: 'Camera poses and depth',
+    output: '3D point cloud',
   },
   {
     stage: 'aligning',
-    action: 'căn chỉnh hướng không gian',
-    input: 'Không gian bị nghiêng',
-    output: 'Không gian đúng hướng',
+    title: 'Level the space',
+    activeTitle: 'Leveling the space',
+    input: 'Tilted space',
+    output: 'Upright space',
   },
   {
     stage: 'masking',
-    action: 'tách vật thể trong ảnh',
-    input: 'Ảnh chụp',
-    output: 'Mask từng vật thể',
+    title: 'Separate objects in the photos',
+    activeTitle: 'Separating objects in the photos',
+    input: 'Photo',
+    output: 'Object masks',
   },
   {
     stage: 'merging',
-    action: 'tìm các instance trong không gian 3D',
-    input: 'Mask từ nhiều ảnh',
-    output: 'Các instance 3D',
+    title: 'Find the 3D Instances',
+    activeTitle: 'Finding the 3D Instances',
+    input: 'Masks from many photos',
+    output: '3D Instances',
   },
   {
     stage: 'embedding',
-    action: 'trích xuất đặc trưng instance',
-    input: 'Ảnh từng instance',
-    output: 'Vector đặc trưng',
+    title: 'Extract Instance features',
+    activeTitle: 'Extracting Instance features',
+    input: 'Instance photos',
+    output: 'Feature vectors',
   },
   {
     stage: 'captioning',
-    action: 'tạo mô tả cho instance',
-    input: 'Ảnh từng instance',
-    output: 'Tên và mô tả',
+    title: 'Describe each Instance',
+    activeTitle: 'Describing each Instance',
+    input: 'Instance photos',
+    output: 'Names and descriptions',
   },
 ]
 
 type StepState = 'completed' | 'current' | 'failed' | 'pending'
 
-function stepLabel(action: string, state: StepState): string {
-  return state === 'current' ? `Đang ${action}` : action[0].toUpperCase() + action.slice(1)
-}
-
 function headline(job: Job | null): string {
   switch (job?.status) {
     case 'succeeded':
-      return 'Đã xử lý xong'
+      return 'Scene built'
     case 'failed':
-      return 'Xử lý thất bại'
+      return 'Build failed'
     case 'cancelled':
-      return 'Đã huỷ xử lý'
+      return 'Build cancelled'
     default:
-      return 'Đang xử lý scene'
+      return 'Building scene'
   }
 }
 
 function elapsedText(job: Job | null): string {
-  if (!job) return 'Đang tải tiến độ…'
-  if (!job.started_at) return 'Đang chờ bắt đầu…'
+  if (!job) return 'Loading progress…'
+  if (!job.started_at) return 'Waiting for worker…'
   const elapsed = formatDuration(secondsBetween(job.started_at, job.finished_at))
-  return TERMINAL.has(job.status) ? `Đã chạy ${elapsed}` : `Đã chạy được ${elapsed}`
+  return TERMINAL.has(job.status) ? `Took ${elapsed}` : `Running for ${elapsed}`
 }
 
 function useTick(active: boolean): void {
@@ -147,7 +151,10 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
   const isStopping = running && (stopping || job.cancel_requested)
 
   async function handleCancel() {
-    if (!window.confirm('Huỷ xử lý? Ảnh và kết quả đang làm dở sẽ bị xoá.')) return
+    if (
+      !window.confirm('Cancel this job? Its photos and unfinished reconstruction will be deleted.')
+    )
+      return
     setCancelError(null)
     try {
       await cancelJob(config, jobId)
@@ -180,7 +187,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
       <div className="processing-container">
         <button className="btn btn-ghost back-btn" onClick={onBack} type="button">
           <img src={iconArrowLeftSvg} alt="" width={18} height={18} />
-          <span>Danh sách scene</span>
+          <span>Scenes</span>
         </button>
 
         {pollError && <div className="banner error-banner">{pollError}</div>}
@@ -191,7 +198,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
             <h1 className="processing-scene-title">{headline(job)}</h1>
             <p className="processing-scene-meta">
               {elapsedText(job)}
-              {isStopping && ' · đang dừng…'}
+              {isStopping && ' · stopping…'}
             </p>
           </div>
 
@@ -201,8 +208,8 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
             <div className="progress-label-row">
               <span className="progress-step-text">
                 {activeStep
-                  ? `Bước ${stageIndex + 1}/${totalSteps}`
-                  : `Đã xong ${completedSteps}/${totalSteps} bước`}
+                  ? `Step ${stageIndex + 1} of ${totalSteps}`
+                  : `${completedSteps} of ${totalSteps} steps done`}
               </span>
             </div>
             <div className="progress-bar-track">
@@ -226,19 +233,19 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
                 >
                   <div className={`step-icon-wrap step-${state}`}>
                     {state === 'completed' && (
-                      <img src={iconCheckSvg} alt="Đã xong" width={16} height={16} />
+                      <img src={iconCheckSvg} alt="Done" width={16} height={16} />
                     )}
                     {state === 'current' && (
                       <img
                         src={iconLoaderSvg}
-                        alt="Đang chạy"
+                        alt="Running"
                         className="spin"
                         width={16}
                         height={16}
                       />
                     )}
                     {state === 'failed' && (
-                      <img src={iconAlertSvg} alt="Dừng tại đây" width={16} height={16} />
+                      <img src={iconAlertSvg} alt="Stopped here" width={16} height={16} />
                     )}
                     {state === 'pending' && idx + 1}
                   </div>
@@ -247,7 +254,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
                     <span
                       className={`step-title ${state === 'current' ? 'step-title-active' : ''}`}
                     >
-                      {stepLabel(step.action, state)}
+                      {state === 'current' ? step.activeTitle : step.title}
                     </span>
                   </div>
 
@@ -270,9 +277,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
           {running && (
             <div className="cloud-note-banner">
               <img src={iconCloudSvg} alt="" width={18} height={18} />
-              <p className="cloud-note-text">
-                Bạn có thể đóng trang này, quá trình xử lý vẫn tiếp tục.
-              </p>
+              <p className="cloud-note-text">You can close this page. The build keeps running.</p>
             </div>
           )}
 
@@ -284,7 +289,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
                 onClick={handleCancel}
                 disabled={isStopping}
               >
-                {isStopping ? 'Đang dừng…' : 'Huỷ xử lý'}
+                {isStopping ? 'Stopping…' : 'Cancel build'}
               </button>
             </div>
           )}
