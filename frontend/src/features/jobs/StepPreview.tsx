@@ -22,7 +22,7 @@ export function StepPreview({ stage, input, output }: Props) {
   return (
     <div className="step-preview">
       {figure('input', input)}
-      <span className="step-preview-arrow" aria-label="tạo ra">
+      <span className="step-preview-arrow" aria-label="becomes">
         →
       </span>
       {figure('output', output)}

@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
 
-SKIP_DIRS = {".venv", "venv", "env", "node_modules", ".git", "database"}
+SKIP_DIRS = {".venv", "venv", "env", "node_modules", ".git", ".repos", "database"}
 PYTHON_DIR_NAMES = {"__pycache__", ".ipynb_checkpoints"}
 PYTHON_ROOT_DIRS = [".ruff_cache", ".pytest_cache", ".mypy_cache", ".pyright", "build", "htmlcov"]
 PYTHON_FILE_SUFFIXES = {".pyc", ".pyo"}
@@ -55,38 +55,15 @@ def remove(path: Path) -> None:
         path.unlink()
 
 
-def empty_directories_to_remove(targets: list[Path], root: Path) -> list[Path]:
-    candidates: set[Path] = set()
-    pending = [root]
-    while pending:
-        directory = pending.pop()
-        for child in directory.iterdir():
-            if child.is_symlink() or not child.is_dir():
-                continue
-            if child.name in SKIP_DIRS or child.name == ".repos":
-                continue
-            candidates.add(child)
-            pending.append(child)
-
-    for target in targets:
-        parent = target.parent
-        while parent != root:
-            candidates.add(parent)
-            parent = parent.parent
-
-    empty: set[Path] = set()
-    for directory in sorted(candidates, key=lambda path: len(path.parts), reverse=True):
-        if not directory.is_dir() or directory.is_symlink():
-            continue
-        if any(directory == target or target in directory.parents for target in targets):
-            continue
-        children = list(directory.iterdir())
-        if all(
-            child in targets or any(target in child.parents for target in targets) or child in empty
-            for child in children
-        ):
-            empty.add(directory)
-    return sorted(empty, key=lambda path: len(path.parts), reverse=True)
+def directories_left_empty(targets: list[Path], root: Path) -> list[Path]:
+    removed = set(targets)
+    parents = {parent for target in targets for parent in target.parents if root in parent.parents}
+    emptied: list[Path] = []
+    for directory in sorted(parents, key=lambda path: len(path.parts), reverse=True):
+        if all(child in removed for child in directory.iterdir()):
+            removed.add(directory)
+            emptied.append(directory)
+    return emptied
 
 
 def main() -> None:
@@ -110,7 +87,7 @@ def main() -> None:
         frontend=not args.python_only,
         node_modules=args.node_modules,
     )
-    empty_directories = empty_directories_to_remove(targets, ROOT)
+    empty_directories = directories_left_empty(targets, ROOT)
     if not targets and not empty_directories:
         print("Nothing to clean.")
         return

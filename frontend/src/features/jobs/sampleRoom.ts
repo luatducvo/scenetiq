@@ -36,9 +36,9 @@ export interface SampleRoom {
 
 export const SAMPLE_INSTANCES: SampleInstance[] = [
   { name: 'Sofa', color: '#2e86ab', anchor: [-1.6, 1.25, -0.2] },
-  { name: 'Bàn', color: '#76b041', anchor: [-0.3, 0.15, 1] },
-  { name: 'Ghế', color: '#e4572e', anchor: [1.3, 1.45, 0.05] },
-  { name: 'Đèn', color: '#a05cc8', anchor: [1.39, 2.1, -1.5] },
+  { name: 'Table', color: '#76b041', anchor: [-0.3, 0.15, 1] },
+  { name: 'Chair', color: '#e4572e', anchor: [1.3, 1.45, 0.05] },
+  { name: 'Lamp', color: '#a05cc8', anchor: [1.39, 2.1, -1.5] },
 ]
 
 const BACKGROUND = -1
