@@ -616,13 +616,12 @@
           "stage": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Stage"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Stage"
+            ]
           },
           "error": {
             "anyOf": [
@@ -729,13 +728,12 @@
           "stage": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Stage"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Stage"
+            ]
           },
           "message": {
             "type": "string",
@@ -930,11 +928,23 @@
         ],
         "title": "SceneOut"
       },
+      "Stage": {
+        "type": "string",
+        "enum": [
+          "reconstructing",
+          "fusing",
+          "aligning",
+          "masking",
+          "merging",
+          "embedding",
+          "captioning"
+        ],
+        "title": "Stage"
+      },
       "StageOut": {
         "properties": {
           "stage": {
-            "type": "string",
-            "title": "Stage"
+            "$ref": "#/components/schemas/Stage"
           },
           "started_at": {
             "type": "string",

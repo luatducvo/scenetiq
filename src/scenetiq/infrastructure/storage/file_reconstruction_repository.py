@@ -20,7 +20,7 @@ class FileReconstructionRepository:
     def views_dir(self, scene_id: str) -> Path:
         return self._root / scene_id / "views"
 
-    def viewer_cloud_path(self, scene_id: str) -> Path:
+    def ensure_viewer_cloud(self, scene_id: str) -> Path:
         return ensure_viewer_cloud(self._reconstruction_dir(scene_id))
 
     def save_reconstruction(self, scene_id: str, reconstruction: Reconstruction) -> None:

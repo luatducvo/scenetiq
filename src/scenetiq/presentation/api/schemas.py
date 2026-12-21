@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from scenetiq.domain.job import JobStatus
+from scenetiq.domain.job import JobStatus, Stage
 
 ID_PATTERN = "^[0-9a-f]{32}$"
 BINARY_RESPONSE: dict[int | str, dict[str, Any]] = {
@@ -54,14 +54,14 @@ class SceneOut(BaseModel):
 
 
 class StageOut(BaseModel):
-    stage: str
+    stage: Stage
     started_at: str
     finished_at: str | None
 
 
 class NoteOut(BaseModel):
     at: str
-    stage: str | None
+    stage: Stage | None
     message: str
 
 
@@ -69,7 +69,7 @@ class JobOut(BaseModel):
     job_id: str
     scene_id: str
     status: JobStatus
-    stage: str | None
+    stage: Stage | None
     error: str | None
     started_at: str | None
     finished_at: str | None

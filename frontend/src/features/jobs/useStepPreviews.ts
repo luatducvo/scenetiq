@@ -1,4 +1,5 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Stage } from '../../api/client'
 import * as THREE from 'three'
 import {
   createPreviewScenes,
@@ -7,7 +8,6 @@ import {
   PREVIEW_WIDTH,
   type PreviewScene,
   type PreviewSide,
-  type PreviewStage,
 } from './previewScenes'
 
 const FRAME_INTERVAL_MS = 1000 / 30
@@ -27,8 +27,27 @@ function isOnScreen(element: Element): boolean {
   return bottom > 0 && top < window.innerHeight
 }
 
-export function useStepPreviews(container: RefObject<HTMLElement | null>): boolean {
+export type RegisterPreview = (
+  canvas: HTMLCanvasElement,
+  stage: Stage,
+  side: PreviewSide,
+) => () => void
+
+interface PreviewTarget {
+  stage: Stage
+  side: PreviewSide
+}
+
+export function useStepPreviews(): { supported: boolean; register: RegisterPreview } {
   const [supported, setSupported] = useState(true)
+  const canvases = useRef(new Map<HTMLCanvasElement, PreviewTarget>())
+
+  const register = useCallback<RegisterPreview>((canvas, stage, side) => {
+    canvases.current.set(canvas, { stage, side })
+    return () => {
+      canvases.current.delete(canvas)
+    }
+  }, [])
 
   useEffect(() => {
     const renderer = createRenderer()
@@ -37,17 +56,14 @@ export function useStepPreviews(container: RefObject<HTMLElement | null>): boole
       return
     }
     const scenes = createPreviewScenes()
-    const targets: { context: CanvasRenderingContext2D; preview: PreviewScene }[] = []
-    container.current?.querySelectorAll<HTMLCanvasElement>('canvas[data-stage]').forEach((el) => {
-      const context = el.getContext('2d')
-      const preview = scenes[el.dataset.stage as PreviewStage][el.dataset.side as PreviewSide]
-      if (context) targets.push({ context, preview })
-    })
+    const shown = canvases.current
 
     function draw(seconds: number, everything: boolean) {
       if (!renderer) return
-      for (const { context, preview } of targets) {
-        if (!everything && !isOnScreen(context.canvas)) continue
+      for (const [canvas, { stage, side }] of shown) {
+        const context = canvas.getContext('2d')
+        if (!context || (!everything && !isOnScreen(canvas))) continue
+        const preview: PreviewScene = scenes[stage][side]
         preview.animate(seconds)
         renderer.render(preview.scene, preview.camera)
         context.globalCompositeOperation = 'copy'
@@ -78,7 +94,7 @@ export function useStepPreviews(container: RefObject<HTMLElement | null>): boole
       renderer.dispose()
       renderer.forceContextLoss()
     }
-  }, [container])
+  }, [])
 
-  return supported
+  return { supported, register }
 }

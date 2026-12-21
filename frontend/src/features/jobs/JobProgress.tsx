@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { cancelJob, getJob, type BackendConfig, type Job } from '../../api/client'
+import { useEffect, useState } from 'react'
+import { cancelJob, getJob, type BackendConfig, type Job, type Stage } from '../../api/client'
 import { formatDuration, secondsBetween } from '../../shared/duration'
 import { StepPreview } from './StepPreview'
-import type { PreviewStage } from './previewScenes'
 import { useStepPreviews } from './useStepPreviews'
 import iconArrowLeftSvg from '../../assets/icons/icon-arrow-left.svg'
 import iconCheckSvg from '../../assets/icons/icon-check.svg'
@@ -20,7 +19,7 @@ interface Props {
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled'])
 
 interface PipelineStep {
-  stage: PreviewStage
+  stage: Stage
   title: string
   activeTitle: string
   input: string
@@ -116,8 +115,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
   const [stopping, setStopping] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
 
-  const stepsRef = useRef<HTMLOListElement>(null)
-  const previewsSupported = useStepPreviews(stepsRef)
+  const previews = useStepPreviews()
 
   useEffect(() => {
     let cancelled = false
@@ -217,7 +215,7 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
             </div>
           </div>
 
-          <ol className="processing-steps-list" ref={stepsRef}>
+          <ol className="processing-steps-list">
             {PIPELINE_STEPS.map((step, idx) => {
               const state = stepState(idx)
               const timing = timings.get(step.stage)
@@ -258,8 +256,13 @@ export function JobProgress({ config, jobId, onSucceeded, onBack }: Props) {
                     </span>
                   </div>
 
-                  {previewsSupported && (
-                    <StepPreview stage={step.stage} input={step.input} output={step.output} />
+                  {previews.supported && (
+                    <StepPreview
+                      stage={step.stage}
+                      input={step.input}
+                      output={step.output}
+                      register={previews.register}
+                    />
                   )}
 
                   <div className="step-time">
