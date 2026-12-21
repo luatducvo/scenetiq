@@ -34,7 +34,7 @@ def delete_scene(backend: BackendDep, scene_id: str) -> None:
     "/scenes/{scene_id}/viewer-cloud", response_class=FileResponse, responses=BINARY_RESPONSE
 )
 def get_viewer_cloud(backend: BackendDep, scene_id: str) -> FileResponse:
-    path = ready_reconstructions(backend, scene_id).viewer_cloud_path(scene_id)
+    path = ready_reconstructions(backend, scene_id).ensure_viewer_cloud(scene_id)
     return FileResponse(
         path, media_type="application/octet-stream", headers={"Content-Encoding": "gzip"}
     )
