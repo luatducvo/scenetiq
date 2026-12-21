@@ -87,13 +87,41 @@ def load_photo(path: Path) -> npt.NDArray[np.uint8]:
     return np.array(rgb)
 
 
+class CudaStopwatch:
+    def __init__(self) -> None:
+        self._laps: list[tuple[str, Any, Any]] = []
+        self._last: Any = None
+
+    def start(self) -> None:
+        self._last = self._record()
+
+    def lap(self, part: str) -> None:
+        now = self._record()
+        self._laps.append((part, self._last, now))
+        self._last = now
+
+    def seconds(self, part: str) -> float:
+        import torch
+
+        torch.cuda.synchronize()
+        laps = [begin.elapsed_time(end) for name, begin, end in self._laps if name == part]
+        milliseconds = sum(laps)
+        return milliseconds / 1000
+
+    @staticmethod
+    def _record() -> Any:
+        import torch
+
+        event = torch.cuda.Event(enable_timing=True)
+        event.record()
+        return event
+
+
 class PointGridSegmenter:
-    def __init__(self, predictor: Any, synchronize: Callable[[], None]) -> None:
+    def __init__(self, predictor: Any, stopwatch: CudaStopwatch) -> None:
         self.points_per_batch = _POINTS_PER_BATCH
-        self.model_seconds = 0.0
-        self.mask_seconds = 0.0
         self._predictor = predictor
-        self._synchronize = synchronize
+        self._stopwatch = stopwatch
 
     def segment(self, photo: npt.NDArray[np.uint8], width: int, height: int) -> ViewMasks:
         import torch
@@ -113,7 +141,7 @@ class PointGridSegmenter:
         from sam2.utils.amg import build_point_grid
         from torchvision.ops import nms
 
-        started = self._now()
+        self._stopwatch.start()
         self._predictor.set_image(photo)
         photo_height, photo_width = photo.shape[:2]
         grid = build_point_grid(_POINTS_PER_SIDE) * np.array([photo_width, photo_height])
@@ -127,16 +155,14 @@ class PointGridSegmenter:
         found = []
         for batch in points.split(self.points_per_batch):
             logits, ious = self._decode(batch)
-            decoded = self._now()
-            self.model_seconds += decoded - started
+            self._stopwatch.lap("model")
             for part, part_ious in zip(
                 logits.split(_MASKS_PER_RESIZE), ious.split(_MASKS_PER_RESIZE), strict=True
             ):
                 found.append(
                     self._stable_masks(part, part_ious, (photo_height, photo_width), rows, columns)
                 )
-            started = self._now()
-            self.mask_seconds += started - decoded
+            self._stopwatch.lap("masks")
         masks, boxes, scores = (torch.cat(parts) for parts in zip(*found, strict=True))
         kept = nms(boxes, scores, _BOX_NMS_THRESH)
         selected, selected_scores = select_masks(
@@ -144,7 +170,7 @@ class PointGridSegmenter:
             scores[kept].cpu().numpy(),
             min_area=int(_MIN_AREA_FRACTION * height * width),
         )
-        self.mask_seconds += self._now() - started
+        self._stopwatch.lap("masks")
         return ViewMasks(masks=selected, scores=selected_scores)
 
     def _decode(self, points: Any) -> tuple[Any, Any]:
@@ -188,10 +214,6 @@ class PointGridSegmenter:
 
         return torch.as_tensor(weights, device=self._predictor.device)
 
-    def _now(self) -> float:
-        self._synchronize()
-        return time.perf_counter()
-
 
 class SAM2Masker:
     def __init__(self) -> None:
@@ -225,7 +247,8 @@ class SAM2Masker:
     ) -> list[ViewMasks]:
         import torch
 
-        segmenter = PointGridSegmenter(self._load(), torch.cuda.synchronize)
+        stopwatch = CudaStopwatch()
+        segmenter = PointGridSegmenter(self._load(), stopwatch)
         _, height, width, _ = view_data.images.shape
         torch.cuda.reset_peak_memory_stats()
         started = time.perf_counter()
@@ -241,8 +264,8 @@ class SAM2Masker:
             "{} points at once, peak GPU memory {:.1f} GiB on {}",
             len(found),
             time.perf_counter() - started,
-            segmenter.model_seconds,
-            segmenter.mask_seconds,
+            stopwatch.seconds("model"),
+            stopwatch.seconds("masks"),
             segmenter.points_per_batch,
             torch.cuda.max_memory_allocated() / 2**30,
             torch.cuda.get_device_name(),
