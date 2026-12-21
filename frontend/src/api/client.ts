@@ -8,6 +8,7 @@ export interface BackendConfig {
 }
 
 export type Job = Schemas['JobOut']
+export type Stage = Schemas['Stage']
 export type SceneSummary = Schemas['SceneOut']
 export type BackendOptions = Schemas['OptionsOut']
 export type InstanceInfo = Schemas['InstanceOut']

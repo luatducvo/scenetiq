@@ -1,8 +1,6 @@
 import * as THREE from 'three'
+import type { Stage } from '../../api/client'
 import { createSampleRoom, SAMPLE_INSTANCES, type SampleRoom, type SampleView } from './sampleRoom'
-
-export type PreviewStage =
-  'reconstructing' | 'fusing' | 'aligning' | 'masking' | 'merging' | 'embedding' | 'captioning'
 
 export type PreviewSide = 'input' | 'output'
 
@@ -196,7 +194,7 @@ const room = (...content: THREE.Object3D[]) => previewOf(content, [4.6, 4, 5.6],
 const wide = (...content: THREE.Object3D[]) =>
   previewOf(content, [6.2, 5.6, 7.4], [0.7, 0.8, 0.9], 0.2)
 
-export function createPreviewScenes(): Record<PreviewStage, Record<PreviewSide, PreviewScene>> {
+export function createPreviewScenes(): Record<Stage, Record<PreviewSide, PreviewScene>> {
   const sample = createSampleRoom()
   const { views, highlights } = sample
   const cameras = () => wide(...views.map(frustum), floorGrid())

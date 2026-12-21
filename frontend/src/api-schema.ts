@@ -252,8 +252,7 @@ export interface components {
             /** Scene Id */
             scene_id: string;
             status: components["schemas"]["JobStatus"];
-            /** Stage */
-            stage: string | null;
+            stage: components["schemas"]["Stage"] | null;
             /** Error */
             error: string | null;
             /** Started At */
@@ -283,8 +282,7 @@ export interface components {
         NoteOut: {
             /** At */
             at: string;
-            /** Stage */
-            stage: string | null;
+            stage: components["schemas"]["Stage"] | null;
             /** Message */
             message: string;
         };
@@ -344,10 +342,14 @@ export interface components {
             /** Instance Count */
             instance_count: number | null;
         };
+        /**
+         * Stage
+         * @enum {string}
+         */
+        Stage: "reconstructing" | "fusing" | "aligning" | "masking" | "merging" | "embedding" | "captioning";
         /** StageOut */
         StageOut: {
-            /** Stage */
-            stage: string;
+            stage: components["schemas"]["Stage"];
             /** Started At */
             started_at: string;
             /** Finished At */
