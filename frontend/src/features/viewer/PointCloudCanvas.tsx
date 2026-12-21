@@ -1,6 +1,13 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type ComponentRef,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react'
 import * as THREE from 'three'
 
 export interface PointHit {
@@ -39,36 +46,6 @@ function CameraHandle({ handle }: { handle: MutableRefObject<THREE.Camera | null
   return null
 }
 
-interface Controls {
-  target: THREE.Vector3
-  enableDamping: boolean
-  update: () => void
-}
-
-interface HomeViewProps {
-  position: THREE.Vector3
-  target: THREE.Vector3
-  resetCount: number
-}
-
-function HomeView({ position, target, resetCount }: HomeViewProps) {
-  const get = useThree((s) => s.get)
-  useEffect(() => {
-    if (resetCount === 0) return
-    const { camera, controls } = get()
-    if (!controls) return
-    const orbit = controls as unknown as Controls
-    const { enableDamping } = orbit
-    orbit.enableDamping = false
-    orbit.update()
-    camera.position.copy(position)
-    orbit.target.copy(target)
-    orbit.update()
-    orbit.enableDamping = enableDamping
-  }, [get, position, target, resetCount])
-  return null
-}
-
 export function PointCloudCanvas({
   geometry,
   pointScale = 1,
@@ -85,6 +62,20 @@ export function PointCloudCanvas({
     const home = new THREE.Vector3(center.x, center.y - radius * 1.6, center.z - radius * 1.2)
     return { center, home, radius }
   }, [geometry])
+
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
+
+  useEffect(() => {
+    const orbit = controls.current
+    if (resetCount === 0 || !orbit) return
+    const { enableDamping } = orbit
+    orbit.enableDamping = false
+    orbit.update()
+    orbit.object.position.copy(home)
+    orbit.target.copy(center)
+    orbit.update()
+    orbit.enableDamping = enableDamping
+  }, [resetCount, home, center])
 
   const pointSize = Math.max(radius / 400, 0.004) * pointScale
   const lastPointerType = useRef<string>('mouse')
@@ -127,9 +118,8 @@ export function PointCloudCanvas({
       <points geometry={geometry} {...pickHandlers}>
         <pointsMaterial size={pointSize} vertexColors sizeAttenuation />
       </points>
-      <HomeView position={home} target={center} resetCount={resetCount} />
       {children}
-      <OrbitControls target={center} makeDefault />
+      <OrbitControls ref={controls} target={center} makeDefault />
     </Canvas>
   )
 }
